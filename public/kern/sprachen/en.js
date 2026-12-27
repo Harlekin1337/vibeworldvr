@@ -1,5 +1,9 @@
 // English. Left the German words of the code, right what the room shows. {0} is filled in while running. To add a language: copy this file, translate the right side and the sentences below, and name it in ../sprache.js.
 export const worte = {
+  // the start page
+  'Hier denkst du dein Vorhaben in Ruhe durch: Deine KI stellt eine Frage nach der anderen, und aus deinen Antworten wächst eine Karte um dich herum.':
+    'Think your project through in VR: your AI asks one question at a time, and your answers grow into a map around you.',
+  'Die KI bringst du selbst mit. Ohne sie kannst du dich umsehen.': 'You bring your own AI. Without one you can look around.',
   // ---- the map: what a decision changes
   '{0}: leichter': '{0}: easier',
   '{0}: schwerer': '{0}: harder',

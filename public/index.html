@@ -117,9 +117,46 @@
         opacity: 0;
         pointer-events: none;
       }
+      #wofuer {
+        font-size: 26px;
+        line-height: 1.35;
+        text-align: center;
+        max-width: 25em;
+        margin: 0;
+        text-shadow: 0 1px 10px #000;
+      }
+      #tor {
+        background: linear-gradient(transparent 28%, #04070ccc 60%);
+      }
+      #tor #sag {
+        font-size: 16px;
+        opacity: 0.85;
+      }
+      #mitki {
+        font-size: 17px;
+        text-align: center;
+        margin: -8px 0 0;
+        color: #dccbb6;
+        text-shadow: 0 1px 8px #000;
+      }
       #ort {
         font-size: 15px;
         pointer-events: auto;
+        text-align: center;
+      }
+      #ort summary {
+        cursor: pointer;
+        opacity: 0.75;
+        list-style: none;
+        padding: 6px 12px;
+      }
+      #ort summary::after {
+        content: ' ▾';
+      }
+      #ort summary:hover,
+      #ort summary:focus-visible,
+      #ort[open] summary {
+        opacity: 1;
       }
       #tor.weg #ort {
         pointer-events: none;
@@ -139,11 +176,16 @@
     <div id="platz"></div>
     <div id="sprachen"></div>
     <div id="tor">
+      <p
+        id="wofuer"
+        data-wort="Hier denkst du dein Vorhaben in Ruhe durch: Deine KI stellt eine Frage nach der anderen, und aus deinen Antworten wächst eine Karte um dich herum."
+      ></p>
+      <p id="mitki" data-wort="Die KI bringst du selbst mit. Ohne sie kannst du dich umsehen."></p>
       <div id="sag" role="status"></div>
-      <label id="ort"
-        ><span>Environment</span>
-        <select id="place"></select
-      ></label>
+      <details id="ort">
+        <summary>Environment</summary>
+        <select id="place"></select>
+      </details>
       <div class="reihe">
         <button id="brille" class="haupt" disabled data-wort="In die Brille"></button
         ><button id="stimme" disabled data-wort="Stimme koppeln"></button
