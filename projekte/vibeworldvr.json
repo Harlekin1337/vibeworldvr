@@ -1,0 +1,67 @@
+{
+  "app": "VibeWorldVR",
+  "aktiv": true,
+  "orte": [
+    {
+      "id": "himmel",
+      "name": "Himmel und Wasser",
+      "art": "bild",
+      "satz": "Nebel, Mond, Sterne und das spiegelnde Wasser",
+      "hier": "Vier Stimmungen gibt es im Bedienfeld unter „Umgebung“",
+      "themen": ["aussehen"],
+      "verbunden": ["klang"]
+    },
+    {
+      "id": "gestalten",
+      "name": "Gestalten",
+      "art": "figur",
+      "satz": "Orb, Rabe und alles, worin ich dir begegne",
+      "hier": "Du wechselst sie im Bedienfeld unter „Gestalt“",
+      "themen": ["gestalt"],
+      "verbunden": ["draht", "klang"]
+    },
+    {
+      "id": "bedienfeld",
+      "name": "Bedienfeld",
+      "art": "oberflaeche",
+      "satz": "Das Menü für Gestalt, Musik, Lautstärke und Umgebung",
+      "hier": "Du öffnest es mit „Menü“ auf der Uhr",
+      "themen": ["uhr-am-handgelenk"],
+      "verbunden": ["erschaffen", "klang"]
+    },
+    {
+      "id": "erschaffen",
+      "name": "Erschaffen",
+      "art": "logik",
+      "satz": "Dinge aus Funken entstehen lassen, greifen, werfen",
+      "hier": "Du wählst sie im Bedienfeld unter „Erschaffen“",
+      "verbunden": ["bewegung"]
+    },
+    {
+      "id": "bewegung",
+      "name": "Hände und Fliegen",
+      "art": "bewegung",
+      "satz": "Controller, Handgesten und das Reisen",
+      "hier": "Zeig auf einen Ort und drück den Trigger, dann reist du",
+      "themen": ["reise-statt-arbeit"],
+      "verbunden": []
+    },
+    {
+      "id": "klang",
+      "name": "Musik und Klang",
+      "art": "klang",
+      "satz": "Standardmusik, deine Stücke, Radio und Naturklänge",
+      "hier": "Zeig auf die Säulen und drück ab, dann wählst du Musik",
+      "verbunden": []
+    },
+    {
+      "id": "draht",
+      "name": "Draht zu Claude",
+      "art": "verbindung",
+      "satz": "Meine Rückfragen an dich und alles, was uns verbindet",
+      "hier": "Hier wird auch am Raum selbst gebaut",
+      "themen": ["werkstatt", "gedankenkarte"],
+      "verbunden": ["bedienfeld"]
+    }
+  ]
+}

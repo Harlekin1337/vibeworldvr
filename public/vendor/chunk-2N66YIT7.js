@@ -1,0 +1,1 @@
+function E(S,n){return 64+Math.max(S*25*4,n*14*4)}function O(S,n){if(!Number.isFinite(S)||!Number.isFinite(n)||S<=0||n<S*2)return null;let _=n/2-S;return _===0?[[0,0,0],[0,0,0]]:[[0,-_,0],[0,_,0]]}export{E as a,O as b};

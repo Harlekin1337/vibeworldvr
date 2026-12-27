@@ -1,0 +1,1 @@
+function _(){return typeof __IWSDK_DEV_TOOLS__<"u"?__IWSDK_DEV_TOOLS__:!import.meta.env||import.meta.env.DEV!==!1}function e(){return typeof __IWSDK_WORKERS__>"u"||__IWSDK_WORKERS__}export{_ as a,e as b};

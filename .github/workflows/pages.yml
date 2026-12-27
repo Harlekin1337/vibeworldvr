@@ -1,0 +1,22 @@
+# Puts the room online as a web page (GitHub Pages). It runs only when you start it by hand:
+# 1. Settings > Pages > Source: "GitHub Actions"   2. Actions > "Online version" > Run workflow
+name: Online version
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: seite
+        uses: actions/deploy-pages@v4

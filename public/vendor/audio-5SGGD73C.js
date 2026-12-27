@@ -1,0 +1,1 @@
+import{b as r}from"./chunk-TE4KTJSW.js";import"./chunk-WGSQ5ZBL.js";import{d as o}from"./chunk-PHMWEYMX.js";import"./chunk-U2OGDBKJ.js";import"./chunk-E4LGIJDE.js";import"./chunk-MM223FAD.js";import"./chunk-4PP3U7QJ.js";import"./chunk-WOT6VMZA.js";function n(t){t.registerComponent(o).registerSystem(r)}export{n as install};

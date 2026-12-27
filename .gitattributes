@@ -1,0 +1,8 @@
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.funken binary
+*.nebel binary
+public/vendor/** linguist-vendored
+public/eingabe/** linguist-vendored
+public/kern/funken-wasm.js linguist-generated

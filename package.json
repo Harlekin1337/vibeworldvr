@@ -1,0 +1,15 @@
+{
+  "name": "vibeworldvr",
+  "version": "0.7.3",
+  "private": true,
+  "description": "VR environment for the Quest 3 (WebXR) for developing ideas with an AI agent: mind map, questions, portals. Early tech demo.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

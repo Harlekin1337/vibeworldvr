@@ -1,0 +1,7 @@
+Package {
+    name: "funken"
+    version: "0.1.0"
+    entry: "funken.wurzel"
+    caps: []
+    ffi: Ffi { symbols: ["b_*"] }
+}

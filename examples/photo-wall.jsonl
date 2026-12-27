@@ -1,0 +1,36 @@
+{"app":"Photo wall","satz":"An app where a family hangs pictures on one shared wall","text":"An invented example, so that the map has something to show."}
+{"punkt":"The wall","art":"thema","satz":"All pictures hang here, this is the first thing you see","bereich":"oberflaeche"}
+{"punkt":"Arrange freely","zu":"The wall","satz":"Every picture can be dragged, turned and enlarged","text":"It should feel like a real pinboard: nothing snaps, nothing rearranges itself."}
+{"punkt":"People","art":"thema","satz":"Who takes part and who may see what","bereich":"anmeldung"}
+{"punkt":"Invite by link","haengt":3,"zu":"People","satz":"Grandma should not need an account"}
+{"punkt":"Who may delete?","zu":"People","art":"frage","satz":"Only whoever hung the picture up, or everybody?"}
+{"punkt":"Memories","art":"thema","satz":"The app brings old pictures back by itself","bereich":"inhalt"}
+{"punkt":"A year ago today","zu":"Memories","satz":"In the morning an old picture hangs at the front"}
+{"punkt":"Storage","art":"thema","satz":"Where the pictures live and how they stay safe","bereich":"daten"}
+{"punkt":"Pictures stay private","zu":"Storage","art":"entscheidung","satz":"No picture goes to outside services"}
+{"weg":["A year ago today","Storage"],"wie":"braucht","haengt":1,"weil":"old pictures have to be stored with their date"}
+{"punkt":"Date taken","zu":"Storage","satz":"Every picture keeps the day it was taken"}
+{"weg":["A year ago today","Date taken"],"wie":"braucht","haengt":3,"weil":"otherwise nobody knows what happened a year ago"}
+{"punkt":"Arrange freely","satz":"Every picture can be dragged, turned and enlarged"}
+{"punkt":"Add a note","haengt":1,"zu":"The wall","satz":"A short note stuck next to the picture"}
+{"punkt":"Recognise faces","zu":"Memories","art":"idee","vorschlag":true,"satz":"Find pictures by person"}
+{"weg":["Recognise faces","Pictures stay private"],"wie":"widerspricht","weil":"good recognition mostly runs at outside services"}
+{"punkt":"Upload","art":"thema","satz":"How a picture gets from the phone to the wall","bereich":"verbindung"}
+{"punkt":"Share button","zu":"Upload","satz":"Two taps and the picture hangs"}
+{"punkt":"Large videos","zu":"Upload","art":"huerde","satz":"Videos fill the storage quickly"}
+{"weg":["Large videos","Storage"],"wie":"widerspricht","weil":"space is limited"}
+{"punkt":"Several walls","zu":"The wall","satz":"One for each holiday or family"}
+{"weg":["Several walls","Invite by link"],"wie":"passt","weil":"every wall gets its own link"}
+{"weg":["Invite by link","Storage"],"wie":"braucht","haengt":3,"weil":"pictures must be reachable without an account"}
+{"punkt":"Quiet music","haengt":1,"zu":"Memories","vorschlag":true,"satz":"A sound that suits the season"}
+{"punkt":"Review as a film","zu":"A year ago today","satz":"At the end of the year everything plays as a short film"}
+{"weg":["Review as a film","Arrange freely"],"wie":"passt","weil":"the arrangement gives the order"}
+{"punkt":"Children","zu":"People","art":"idee","satz":"A wall of their own where nothing can get lost"}
+{"stand":"Arrange freely","ist":"entschieden"}
+{"stand":"Date taken","ist":"entschieden"}
+{"hier":"A year ago today"}
+{"geprueft":["Date taken","Invite by link","Arrange freely"],"ergebnis":"passt"}
+{"punkt":"Invite by link","satz":"Grandma should not need an account, one tap is enough","text":"The link opens the wall at once. Whoever has it sees the pictures and may add their own."}
+{"geprueft":"Pictures stay private","ergebnis":"fraglich","durch":"Invite by link","weil":"anyone with the link could see the pictures"}
+{"punkt":"Does a link expire?","zu":"Invite by link","art":"frage","satz":"After a day, or is it valid for ever?"}
+{"hier":"Invite by link"}

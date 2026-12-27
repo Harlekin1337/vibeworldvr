@@ -1,0 +1,75 @@
+# VibeWorldVR
+
+Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er schreibt sie in eine Mindmap um dich herum, stellt Rückfragen, die du durch Zeigen beantwortest, und zeigt dir Bilder und Websites im Raum. Frühe Tech-Demo.
+
+![Der Rabe, eine der Gestalten, zeigt auf ein Ziel und fliegt hin](docs/raven.webp)
+
+Ich habe das mit Claude gebaut, das meiste davon in einer Nacht (27. Dezember 2026). Ich habe beschrieben, was ich haben will, Claude hat den Code geschrieben. Erwarte bitte eine Tech-Demo: Die Steuerung ist noch ungelenk, nichts ist fertig, und ein guter Teil lief bisher nur in einer simulierten Quest. Ich veröffentliche es, weil ich hoffe, dass es andere auf Ideen bringt.
+
+Die [englische README](README.md) ist ausführlicher. Roadmap und Anleitungen gibt es nur auf Englisch.
+
+## Die KI ist nicht dabei
+
+VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arbeitest. Mit der KI redest du in ihrer eigenen App, außerhalb des Raums. Sie verändert den Raum, indem sie kleine Dateien in diesen Ordner schreibt.
+
+- **Mit KI:** Du brauchst einen eigenen Agenten mit eigenem Konto, und er braucht Zugriff auf diesen Ordner. Ich habe bisher nur Claude benutzt. Die Nutzung rechnet der Anbieter deiner KI ab.
+- **Ohne KI:** Der Raum läuft. Du kannst dich bewegen, die eingebauten Objekte erschaffen, Musik hören und die Umgebung wechseln. Für Mindmap, Rückfragen und alles, was auf Zuruf gebaut wird, brauchst du einen Agenten.
+
+Drei Dinge haben eine Sprache, unabhängig voneinander:
+
+| | |
+|---|---|
+| Gespräch mit deiner KI | jede Sprache, die deine KI versteht |
+| Texte im Raum | Deutsch oder Englisch, je nach Browser, sonst Englisch. Du kannst jederzeit umschalten |
+| „Suchen“ an der Uhr | Spracherkennung in Chrome, ohne KI. Sie erwartet die Sprache, auf die der Raum eingestellt ist |
+
+## Was du tun kannst
+
+![Die Mindmap mit einem Beispielprojekt](docs/mindmap.jpg)
+
+- **Mindmap:** Dein Agent legt für jede Idee einen Punkt an, während ihr redet, und verbindet, was voneinander abhängt. Widerspricht eine neue Idee einer älteren, wird die ältere orange und nennt den Grund. Zeigst du auf einen Punkt, fliegst du hin und kannst die Einzelheiten lesen. Das Bild zeigt das erfundene Beispiel, das beiliegt.
+- **Rückfragen:** Der Agent stellt dir zwei bis vier Antworten als leuchtende Kugeln hin. Du zeigst auf eine und hältst den Trigger eine Sekunde.
+- **Portale:** Bilder, Zeichnungen und Websites öffnen sich als schwebende Fenster. Klicken und Scrollen geht, Tippen nicht.
+- **Bereiche eines Projekts:** Jeder Teil bekommt eine Form am Horizont, zu der du fliegen kannst. Dort siehst du auch, woran der Agent gerade arbeitet.
+- **Objekte:** Acht eingebaute Dinge kannst du erschaffen, greifen, werfen, vergrößern und löschen. Dein Agent kann neue ergänzen, während du im Raum bist.
+
+Mein Wunsch ist, dass daraus eine Entwicklungsumgebung in VR wird, in der man eine App von der ersten Idee bis zur laufenden Fassung bringt. Davon gibt es bisher nur die ersten Teile.
+
+## Eigene Umgebungen
+
+Du kannst alles um dich herum austauschen: Himmel, Boden, Licht. Beschreib einem Coding-Agenten, was du willst, oder kopiere die Beispieldatei, ändere sie und ergänze eine Zeile in einer Liste. Beides erklärt [die Anleitung](docs/make-an-environment.md). Vier Umgebungen sind dabei, ausgewählt wird auf der Startseite. Standard ist der Nebelsee, das Bild zeigt die anderen drei: eine Salzebene (das Beispiel zum Kopieren), eine Tiefsee und ein Schwarzes Loch.
+
+![Salzebene, Tiefsee, Schwarzes Loch](docs/places.jpg)
+
+## Starten
+
+Installiere [Node.js](https://nodejs.org) ab Version 20.11. Unter Windows genügt dann ein Doppelklick auf `Start VibeWorldVR.cmd`. Sonst `node server.mjs` aufrufen und <http://localhost:4880> in Chrome öffnen. „Am Bildschirm ansehen“ geht ohne Brille.
+
+### In der Brille, mit Virtual Desktop
+
+Der PC berechnet den Raum, [Virtual Desktop](https://www.vrdesktop.net/) überträgt ihn in die Brille. Nur auf diesem Weg lief der Raum bisher in einer echten Brille (Quest 3). Du brauchst:
+
+- einen PC mit Windows 10 oder 11, VR-tauglicher Grafikkarte (bei mir eine RTX 2070 Super) und Chrome
+- den PC per Kabel an einem 5-GHz-Router, die Brille im selben Netz
+- die App Virtual Desktop aus dem Store deiner Brille. Sie ist ein kostenpflichtiges Programm eines anderen Entwicklers, 24,99 US-Dollar für die Quest (Dezember 2026). „Virtual Desktop Classic“ auf Steam ist ein anderes Produkt für ältere Brillen
+- die kostenlose Streamer-App von [vrdesktop.net](https://www.vrdesktop.net/) auf dem PC
+
+So geht es:
+
+1. Virtual Desktop in der Brille starten und mit dem PC verbinden.
+2. Am PC `Start VibeWorldVR.cmd` doppelklicken. SteamVR ist nicht nötig.
+3. „In die Brille“ drücken.
+
+Meta Quest Link, Steam Link und SteamVR habe ich nicht ausprobiert. Mit dem Hersteller von Virtual Desktop hat dieses Projekt nichts zu tun.
+
+### Steuerung
+
+Zeig auf die Gestalt und drück den Trigger, dann öffnet sich das Bedienfeld. Wähl dort unter „Erschaffen“ ein Objekt und halte den Trigger, während du ins Leere zeigst. A oder X halten fliegt, B oder Y löscht das gehaltene Objekt. Die Uhr siehst du auf dem linken Handrücken. Die [vollständige Tabelle](README.md#controls) steht in der englischen README. Es gibt keinen Schutz gegen Motion Sickness. Wenn dir in VR leicht schlecht wird, fang langsam an.
+
+## Mitmachen
+
+Die [Roadmap](ROADMAP.md) zeigt, was ich vorhabe, und sie kann sich ändern. Hast du eine eigene Idee, mach ein Issue auf (gern auf Deutsch), schick einen Pull Request oder forke das Projekt. Näheres steht in [CONTRIBUTING.md](CONTRIBUTING.md). Ich bin gespannt, wohin dieses Projekt führt.
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Klänge, Controller-Modelle und Bibliotheken haben eigene Lizenzen, aufgelistet in [CREDITS.md](CREDITS.md).

@@ -1,0 +1,26 @@
+# VibeWorldVR
+A VR environment (WebXR, Quest 3) that shows what a person and an AI agent are working on: mind map, questions, portals, tasks. Early tech demo. The room speaks English and German. Names in the code are German, comments English; "Gast" is the person in the room.
+
+- Start: `node server.mjs` (this PC only, port 4880). Check: `node --test`. No build step, no dependencies.
+- Reports from the headset: `leistung.log` (frames per second), `fehler.log` (errors). Read them first when something stutters or is missing.
+- Change it live: replace files in `public/kern`, then raise the number in `public/fassung.json`. The running room swaps only the parts that changed. These wait for the next opening: luft, musik, ohr, zeiger, bewegung, gelaende and `index.html`.
+- Environments: `public/kern/umgebung/`, listed in `places.js`. If somebody wants their own, read `docs/make-an-environment.md` and copy `example.js`; do not rebuild `nebelsee.js`.
+- Companion: `werkzeug/formen.mjs` sculpts raven and lion, `leben.js` moves them, `ki.js` changes between them.
+- Words: the German words in the code are the keys, `T('…')` from `kern/sprache.js`, translated in `kern/sprachen/en.js`. Change a German text in the code and you change the key in en.js too. `musik.js`, `ohr.js`, `zeiger.js` and `bewegung.js` must not import `sprache.js`. See `docs/add-a-language.md`.
+
+## Rules
+- Every state can be started. The aim is a steady 72 frames per second in the headset.
+- Solid shapes only far away, dim in the haze. What is close consists of particles and light. A user's own environment does not have to follow this.
+- Real recordings instead of synthetic sounds. Nothing pops into being. At most three flashes a second.
+- No foreign scripts from the net. The grip button of the controllers stays unused.
+- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
+
+## Put a thing into the room
+Create `public/dinge/name.js`. It appears in front of the visitor and can be grabbed. The shape is only the blueprint, `lichtding.js` turns it into particles. How to build one: `public/kern/formen.js`.
+
+## Show, ask, take notes
+Write everything the visitor will read in the language they speak with you.
+- Picture, website or drawing as a portal: `docs/portals.md`
+- Ask a question in the room and wait for the choice: see the top of `frage.mjs`
+- Mind map: `docs/concept-map.md`
+- Work in progress as a light: `stand/<name>.json` with `{"titel":"…","was":"…","zustand":"arbeitet|fertig|braucht","ort":"<id from projekte/>"}` (title, what, state: working, finished, needs you). Use `braucht` only when the visitor can really do something, and always say what.

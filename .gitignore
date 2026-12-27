@@ -1,0 +1,19 @@
+# what the room writes while it runs: private, stays on your PC
+*.log
+*.neu
+neustart
+/gast.json
+/threads.json
+/threads-orte.json
+/stufe.json
+/stand/
+/fragen/
+/antworten/
+/konzept/
+/portale/
+/portal-browser/
+/browser/
+/musik/
+/public/dinge/
+node_modules/
+/sprache.txt

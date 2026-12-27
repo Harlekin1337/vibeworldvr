@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VibeWorldVR</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #05080e;
+        overflow: hidden;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        color: #f1e4d3;
+      }
+      #platz,
+      #platz canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #tor {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        align-content: end;
+        justify-items: center;
+        gap: 18px;
+        padding: 0 24px 7vh;
+        pointer-events: none;
+        transition: opacity 1.2s;
+        background: linear-gradient(transparent 55%, #04070ccc);
+      }
+      #tor.weg {
+        opacity: 0;
+      }
+      #tor button {
+        pointer-events: auto;
+      }
+      #tor.weg button {
+        pointer-events: none;
+      }
+      .reihe {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      button {
+        font: 500 20px/1 inherit;
+        font-family: inherit;
+        color: #f7ead9;
+        background: #0d1522d9;
+        border: 1px solid #ffb87055;
+        border-radius: 999px;
+        padding: 18px 28px;
+        cursor: pointer;
+        transition:
+          background 0.25s,
+          border-color 0.25s;
+      }
+      button:hover,
+      button:focus-visible {
+        background: #2a2118e6;
+        border-color: #ffc48a;
+        outline: none;
+      }
+      button.haupt {
+        background: #ffb870;
+        color: #1c1208;
+        border-color: #ffb870;
+      }
+      button.haupt:hover {
+        background: #ffcb93;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button.an {
+        border-color: #8fe0a8;
+        color: #c9f5d5;
+      }
+      #sag {
+        min-height: 1.5em;
+        font-size: 18px;
+        text-align: center;
+        max-width: 46em;
+        color: #dccbb6;
+        text-shadow: 0 1px 8px #000;
+      }
+      #sprachen {
+        position: fixed;
+        top: 20px;
+        right: 24px;
+        display: flex;
+        gap: 6px;
+        transition: opacity 1.2s;
+      }
+      #sprachen button {
+        font-size: 15px;
+        padding: 10px 16px;
+        background: none;
+        border-color: transparent;
+        opacity: 0.75;
+      }
+      #sprachen button.an {
+        opacity: 1;
+        border-color: #ffb87055;
+        color: #f7ead9;
+      }
+      body:has(#tor.weg) #sprachen {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #ort {
+        font-size: 15px;
+        pointer-events: auto;
+      }
+      #tor.weg #ort {
+        pointer-events: none;
+      }
+      #place {
+        font: inherit;
+        color: inherit;
+        background: #1c1626;
+        border: 1px solid #ffffff33;
+        border-radius: 10px;
+        padding: 7px 10px;
+        margin-left: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="platz"></div>
+    <div id="sprachen"></div>
+    <div id="tor">
+      <div id="sag" role="status"></div>
+      <label id="ort"
+        ><span>Environment</span>
+        <select id="place"></select
+      ></label>
+      <div class="reihe">
+        <button id="brille" class="haupt" disabled data-wort="In die Brille"></button
+        ><button id="stimme" disabled data-wort="Stimme koppeln"></button
+        ><button id="schirm" disabled data-wort="Am Bildschirm ansehen"></button>
+      </div>
+    </div>
+    <script type="module">
+      // At the PC the plain, long proven way into the headset (XRWebGLLayer), known to work. The newer projection layers stay for the Quest browser.
+      if (window.XRWebGLBinding && !/OculusBrowser/.test(navigator.userAgent) && !new URLSearchParams(location.search).has('schichten'))
+        delete XRWebGLBinding.prototype.createProjectionLayer;
+      // The drawing context belongs to the headset's graphics card from the start. Asked for later, the browser may throw everything away and prepare it all again, right while entering.
+      {
+        const alt = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (art, o) {
+          return (art === 'webgl2' ? alt.call(this, art, { ...o, xrCompatible: true }) : null) ?? alt.call(this, art, o);
+        };
+      }
+      // The server names the room's code by its fingerprint; that is what lets an update come live into the running room. An older server does not know this: then as before.
+      const holeStand = () =>
+          fetch('./stand.json?sprache=' + (localStorage.getItem('sprache') ?? ''), { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        stand = await holeStand();
+      // The lines that stay open go to the second name of this same PC: a browser opens only six at once to one name, and used up lines would silently hold back every report and every update.
+      // Without the little server (GitHub Pages, any web host) the room runs by itself. What needs the server stays silent instead of asking in vain.
+      if (!stand) {
+        const alt = window.fetch,
+          nurMitServer = /\/(leistung|fehler|threads|portale|werkstatt|konzept)(\/[\w/-]*)?$/;
+        window.fetch = (u, o) =>
+          typeof u === 'string' && nurMitServer.test(new URL(u, location.href).pathname)
+            ? Promise.resolve(new Response('null', { status: 404 }))
+            : alt(u, o);
+        window.EventSource = class extends EventTarget {
+          close() {}
+        };
+      }
+      globalThis.LEITUNG = stand && location.hostname === 'localhost' ? `http://127.0.0.1:${location.port}` : '.';
+      // The words. After another language was chosen in the running room, the same file is asked once more and then answers in the new one.
+      globalThis.HAUSSPRACHE = stand?.sprache;
+      let T, worte;
+      const holeWorte = async () => {
+        worte = await import('./kern/sprache.js?fuer=' + (localStorage.getItem('sprache') ?? ''));
+        T = worte.T;
+        for (const b of document.querySelectorAll('[data-wort]')) b.textContent = T(b.dataset.wort);
+        for (const b of document.querySelectorAll('#sprachen button')) b.classList.toggle('an', b.lang === worte.sprache);
+      };
+      await holeWorte();
+      const { baueRaum } = await import(stand?.raum ?? './kern/raum.js'),
+        tausch = stand && (await import(stand.tausch));
+      const melde = (t) => fetch('./fehler', { method: 'POST', body: JSON.stringify({ was: String(t).slice(0, 1500) }) }).catch(() => {});
+      addEventListener('error', (e) => melde(e.error?.stack ?? e.message));
+      addEventListener('unhandledrejection', (e) => melde(e.reason?.stack ?? e.reason));
+      {
+        const alt = console.error;
+        let n = 0;
+        console.error = (...a) => {
+          alt(...a);
+          if (n++ < 20) melde(a.map((x) => x?.stack ?? x).join(' '));
+        };
+      }
+      const $ = (i) => document.getElementById(i),
+        sag = (t, ...w) => {
+          $('sag').textContent = T(t, ...w);
+        },
+        halt = () => new Promise((r) => setTimeout(r, 30));
+      // Only one room at a time: a second one, forgotten in the background, would take half of the graphics card. The newest window wins, except while the headset is in the other one.
+      let abgeloest = null;
+      if (navigator.locks && !new URLSearchParams(location.search).has('ruhe')) {
+        const funk = new BroadcastChannel('vibeworldvr'),
+          frag = () =>
+            new Promise((r) => {
+              funk.onmessage = (e) => e.data === 'in der Brille' && r(true);
+              funk.postMessage('wer da?');
+              setTimeout(r, 400, false);
+            });
+        const nimm = (o) =>
+          new Promise((ja) =>
+            navigator.locks
+              .request('vibeworldvr', o, (l) => {
+                ja(!!l);
+                if (l) return new Promise(() => {});
+              })
+              .catch(() => abgeloest?.()),
+          );
+        if (!(await nimm({ ifAvailable: true }))) {
+          while (await frag()) {
+            sag('Der Raum läuft schon in der Brille, in einem anderen Fenster. Dieses Fenster kann zu.');
+            await new Promise((r) => setTimeout(r, 5000));
+          }
+          await nimm({ steal: true });
+        }
+        funk.onmessage = (e) => {
+          if (e.data === 'wer da?' && window.raum?.welt.session) funk.postMessage('in der Brille');
+        };
+      }
+      try {
+        await halt();
+        const raum = (window.raum = (sag('Der Raum wird gebaut …'), await baueRaum($('platz'), sag))),
+          xr = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(() => false);
+        $('stimme').disabled = $('schirm').disabled = false;
+        $('stimme').hidden = !stand;
+        $('brille').disabled = !xr;
+        sag(
+          xr
+            ? 'Der Raum ist bereit.'
+            : stand
+              ? 'Der Raum ist bereit. Noch keine Brille gefunden: Brille verbinden (zum Beispiel mit Virtual Desktop), dann diese Seite neu laden.'
+              : 'Der Raum ist bereit. Für VR diese Seite im Browser der Brille öffnen.',
+        );
+        // another language, chosen here or in the panel of the room: the room exchanges its words live, like a new version
+        if (tausch)
+          globalThis.erneuern = async () => {
+            const e = await tausch.tausche(raum, await holeStand());
+            if (e.was === 'getauscht') {
+              await holeWorte();
+              sag('Der Raum ist bereit.');
+            }
+            return e;
+          };
+        for (const [k, s] of Object.entries(worte.SPRACHEN)) {
+          const b = document.createElement('button');
+          b.lang = k;
+          b.textContent = s.name;
+          b.classList.toggle('an', k === worte.sprache);
+          b.onclick = () => raum.sprache(k);
+          $('sprachen').append(b);
+        }
+        // the headset may be connected later: the button wakes up by itself
+        const pruefe = async () => {
+          if ($('brille').disabled && (await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false))) {
+            $('brille').disabled = false;
+            sag('Der Raum ist bereit.');
+          }
+        };
+        setInterval(pruefe, 3000);
+        // Entering is written down step by step, and nobody may be stuck in the headset: when no picture arrives for ten seconds, the room lets go by itself.
+        $('brille').onclick = async () => {
+          const X = raum.welt.renderer.xr,
+            g = raum.welt.renderer.getContext(),
+            t0 = performance.now(),
+            schritte = [],
+            schritt = (n) => {
+              schritte.push([n, Math.round(performance.now() - t0)]);
+            };
+          let S = null,
+            n = 0,
+            letztes = t0;
+          const zeiten = [],
+            alle = [];
+          const um = (o, f) => {
+            const eigen = Object.hasOwn(o, f),
+              alt = o[f];
+            o[f] = function (...a) {
+              schritt(f + ' an');
+              let r;
+              try {
+                r = alt.apply(o, a);
+              } catch (e) {
+                schritt(f + ' FEHLER ' + e.message);
+                throw e;
+              }
+              if (r?.then)
+                r.then(
+                  () => schritt(f + ' fertig'),
+                  (e) => schritt(f + ' FEHLER ' + e.message),
+                );
+              else schritt(f + ' fertig');
+              return r;
+            };
+            alle.push(() => {
+              if (eigen) o[f] = alt;
+              else delete o[f];
+            });
+          };
+          const melde = (was, mehr = {}) =>
+            fetch('./leistung', { method: 'POST', body: JSON.stringify({ eintritt: was, schritte, ...mehr }) }).catch(() => {});
+          um(g, 'makeXRCompatible');
+          const Rq = navigator.xr.requestSession;
+          navigator.xr.requestSession = async (...a) => {
+            schritt('Sitzung an');
+            const s = (S = await Rq.apply(navigator.xr, a));
+            schritt('Sitzung da');
+            letztes = performance.now();
+            um(s, 'requestReferenceSpace');
+            um(s, 'updateRenderState');
+            s.addEventListener('end', () => {
+              schritt('Sitzung zu Ende');
+              S = null;
+            });
+            s.addEventListener('visibilitychange', () => schritt('Sicht ' + s.visibilityState));
+            const zaehle = () => {
+              const j = performance.now();
+              if (n < 40) zeiten.push(Math.round(j - letztes));
+              if (++n === 40) {
+                const l = X.getBaseLayer();
+                melde('gelungen', {
+                  zeiten,
+                  art: l?.constructor?.name,
+                  bild: [l?.framebufferWidth ?? l?.textureWidth, l?.framebufferHeight ?? l?.textureHeight],
+                  hz: s.frameRate,
+                });
+              }
+              letztes = j;
+              if (S === s) s.requestAnimationFrame(zaehle);
+            };
+            s.requestAnimationFrame(zaehle);
+            return s;
+          };
+          const verloren = () => schritt('Grafik verloren'),
+            wieder = () => schritt('Grafik wieder da'),
+            c = raum.welt.renderer.domElement;
+          c.addEventListener('webglcontextlost', verloren);
+          c.addEventListener('webglcontextrestored', wieder);
+          const auf = () => {
+            clearInterval(wache);
+            navigator.xr.requestSession = Rq;
+            alle.forEach((f) => f());
+            c.removeEventListener('webglcontextlost', verloren);
+            c.removeEventListener('webglcontextrestored', wieder);
+          };
+          const wache = setInterval(() => {
+            if (!S) {
+              if (schritte.at(-1)?.[0] === 'Sitzung zu Ende') auf();
+              return;
+            }
+            const j = performance.now();
+            if (S.visibilityState === 'hidden') letztes = j;
+            if (j - letztes > 10000 || raum.kaputt > 60) {
+              melde('abgebrochen', { bilder: n, zeiten, kaputt: raum.kaputt });
+              S.end().catch(() => {});
+              auf();
+              setTimeout(
+                () =>
+                  sag('Die Brille bekam keine Bilder, deshalb hat sich der Raum selbst beendet. Der Bericht für Claude ist gespeichert.'),
+                700,
+              );
+            }
+          }, 500);
+          raum.musik.an();
+          raum.welt.launchXR();
+          while (raum.welt.sessionRequestPending && performance.now() - t0 < 60000) await halt();
+          if (raum.welt.session) $('tor').classList.add('weg');
+          else {
+            if (!n) melde('nicht gelungen');
+            auf();
+            sag('Die Brille hat nicht geantwortet. Virtual Desktop verbinden und noch einmal drücken.');
+          }
+        };
+        $('schirm').onclick = () => {
+          raum.musik.an();
+          $('tor').classList.add('weg');
+        };
+        $('stimme').onclick = async () => {
+          raum.musik.an();
+          sag(
+            '1. „Gesamter Bildschirm“ wählen.  2. Das Vorschaubild anklicken, erst dann geht der Knopf.  3. Systemton einschalten.  4. „Teilen“.',
+          );
+          const ok = await raum.ohr.koppleTon();
+          if (ok) {
+            await raum.ohr.koppleMikro();
+            $('stimme').classList.add('an');
+            $('stimme').textContent = T(($('stimme').dataset.wort = 'Stimme gekoppelt'));
+            sag('Gekoppelt. Sobald Claude am PC spricht, bewegt sich die Gestalt mit.');
+          } else sag(raum.ohr.meldung);
+        };
+        raum.welt.renderer.xr.addEventListener('sessionend', () => {
+          $('tor').classList.remove('weg');
+          sag('Der Raum ist bereit.');
+        });
+        // the button is only a second way: it leaves once the measuring on this PC has really heard Claude
+        setInterval(() => {
+          const l = raum.draht.lage;
+          $('stimme').hidden = !stand || (l.quelle === 'messung' && !raum.ohr.gekoppelt);
+          if (!raum.ohr.gekoppelt)
+            $('stimme').title = T(l.verbunden ? 'Gespräch erkannt, Claudes Stimme noch nicht gehört' : 'Noch kein Gespräch erkannt');
+        }, 1000);
+        addEventListener('keydown', (e) => {
+          if (e.code === 'Escape') $('tor').classList.remove('weg');
+        });
+        // things that Claude puts into the folder `dinge` appear in the room by themselves
+        if (!new URLSearchParams(location.search).has('ruhe')) {
+          const q = new EventSource(LEITUNG + '/ereignisse');
+          const neuLaden = () => {
+            raum.neu = true;
+            if (!raum.welt.session) sag('Es gibt eine neue Fassung. Diese Seite neu laden (F5), dann ist sie da.');
+          };
+          let kennt = stand?.fassung;
+          const pruefeNeu = async (immer) => {
+            const s = tausch && (await holeStand());
+            if (!s) return immer && neuLaden();
+            if (!immer && s.fassung === kennt) return;
+            kennt = s.fassung;
+            if (document.hidden && !raum.welt.session && !raum.ohr.gekoppelt && !raum.dinge.liste.length) return location.reload();
+            /* nobody is looking and nothing would be lost: a hidden window draws no pictures, so nothing could be exchanged in it */ const e =
+              await tausch.tausche(raum, s);
+            if (raum.neu) neuLaden();
+            else if (e.was === 'getauscht' && !raum.welt.session) sag('Der Raum wurde gerade erneuert.');
+          };
+          q.addEventListener('fassung', () => pruefeNeu(true));
+          q.onopen = () => pruefeNeu(false);
+          /* after a gap in the line something may have been missed */ q.addEventListener('ding', async (e) => {
+            const { datei, stand } = JSON.parse(e.data);
+            try {
+              const m = await import(`./dinge/${encodeURIComponent(datei)}?${stand}`);
+              raum.lege(m.default);
+            } catch (f) {
+              console.error('Ding', datei, f);
+            }
+          });
+        }
+        // another window took over: this one falls silent and lets everything go
+        abgeloest = () => {
+          window.close();
+          location.replace('./zu.html');
+        };
+        window.fertig = true;
+      } catch (e) {
+        console.error(e);
+        sag('Der Raum konnte nicht starten: {0}', e.message);
+      }
+    </script>
+  </body>
+</html>

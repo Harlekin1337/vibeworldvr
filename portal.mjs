@@ -1,0 +1,660 @@
+// The portals, on the side of the little server: Claude writes one small file, and an opening of light appears in front of the visitor with a picture or a living website behind it.
+//   portale/<id>.json   { "titel": "…", "bild": "plan.png" }              a picture that lies in the same folder
+//                       { "titel": "…", "seite": "https://…" }            a website, shown live and operated from the room
+//                       { "titel": "…", "seite": "grafik.html" }          something drawn by Claude itself, lies in the same folder
+//                       "zu": true closes it. The visitor's own closing writes the same word into the file.
+// A website cannot be hung into a VR picture by the browser itself. So a second Chrome without a window shows it and sends its picture, and the room sends pointing, clicking and scrolling back.
+// That Chrome has an empty profile of its own (portal-browser), never the visitor's accounts. It is steered through a pipe, no port is opened, and it ends together with this server.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import { join } from 'node:path';
+const kurz = (s, n) =>
+    String(s ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, n),
+  NAME = /^[\w-]{1,60}$/,
+  BILD = /^[\w-]{1,60}\.(jpg|jpeg|png|webp|avif)$/i,
+  EIGEN = /^[\w-]{1,60}\.(html|svg|gif)$/i,
+  BEI = /^[\w-]{1,60}\.(html|svg|gif|css|js|json|jpg|jpeg|png|webp|avif|woff2)$/i;
+const ART = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  html: 'text/html; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  woff2: 'font/woff2',
+};
+const GILT = 2 * 3600000,
+  MEHR = 3; // a portal nobody closed is not opened again hours later; at most three at a time
+// few words across, so that a page can be read from two metres away; the picture itself is finer by DICHT
+const DICHT = 1.6,
+  FORM = { breit: [960, 660], hoch: [430, 860] };
+
+export function liesPortale(ordner, jetzt = Date.now()) {
+  let namen = [];
+  try {
+    namen = fs.readdirSync(ordner);
+  } catch {
+    return [];
+  }
+  const aus = [];
+  for (const f of namen) {
+    if (!f.endsWith('.json') || !NAME.test(f.slice(0, -5))) continue;
+    try {
+      const p = join(ordner, f),
+        s = fs.statSync(p);
+      if (s.size > 8192 || jetzt - s.mtimeMs > GILT) continue;
+      const d = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+      if (d.zu === true) continue;
+      const o = { id: f.slice(0, -5), titel: kurz(d.titel, 60), ort: NAME.test(d.ort) ? d.ort : null, seit: Math.round(s.mtimeMs) };
+      if (BILD.test(d.bild)) {
+        const b = fs.statSync(join(ordner, d.bild), { throwIfNoEntry: false });
+        if (!b || b.size > 4e7) continue;
+        aus.push({ ...o, art: 'bild', bild: d.bild, stand: Math.round(b.mtimeMs) });
+      } else if (EIGEN.test(d.seite)) {
+        const b = fs.statSync(join(ordner, d.seite), { throwIfNoEntry: false });
+        if (b) aus.push({ ...o, art: 'seite', seite: d.seite, form: FORM[d.form] ? d.form : 'breit', stand: Math.round(b.mtimeMs) });
+      } else {
+        const u = new URL(d.seite);
+        if (u.protocol === 'https:' || u.protocol === 'http:')
+          aus.push({
+            ...o,
+            art: 'seite',
+            seite: u.href,
+            form: FORM[d.form] ? d.form : 'breit',
+            hell: d.hell === true,
+            fliesst: d.fliesst === true,
+            stand: 0,
+          });
+      }
+    } catch {}
+  }
+  return aus
+    .sort((a, b) => b.seit - a.seit)
+    .slice(0, MEHR)
+    .reverse();
+}
+
+// ---- the browser without a window
+export function chromePfad() {
+  const p = process.env,
+    w = 'Google/Chrome/Application/chrome.exe';
+  return [
+    p.PORTAL_CHROME,
+    ...(process.platform === 'win32'
+      ? [
+          p.ProgramFiles && join(p.ProgramFiles, w),
+          p['ProgramFiles(x86)'] && join(p['ProgramFiles(x86)'], w),
+          p.LOCALAPPDATA && join(p.LOCALAPPDATA, w),
+          p['ProgramFiles(x86)'] && join(p['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
+        ]
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium']),
+  ].find((x) => x && fs.existsSync(x));
+}
+function baueBrowser(hier, eigene, { mehr = [], neues }) {
+  let kind = null,
+    bereit = null,
+    n = 0,
+    kennung = null;
+  const wartet = new Map(),
+    seiten = new Map(),
+    ziele = new Map(); // seiten: id -> page, ziele: session -> page
+  const ruf = (method, params = {}, sessionId) =>
+      new Promise((ja, nein) => {
+        if (!kind) return nein(new Error('Browser ist zu'));
+        const id = ++n;
+        wartet.set(id, [ja, nein]);
+        kind.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+      }),
+    still = (...a) => ruf(...a).catch(() => {});
+  const ende = (k) => {
+    if (k !== kind) return;
+    kind = null;
+    bereit = null;
+    for (const [, nein] of wartet.values()) nein(new Error('Browser beendet'));
+    wartet.clear();
+    ziele.clear();
+    for (const s of seiten.values()) {
+      clearTimeout(s.ruhe);
+      clearTimeout(s.quittung);
+      s.S = null;
+      s.zustand = 'fehler';
+      s.wort = 'Der Browser hat sich beendet';
+      s.wecke();
+    }
+    neues();
+  };
+  const starte = () =>
+    (bereit ??= (async () => {
+      const pfad = chromePfad();
+      if (!pfad) throw new Error('Chrome nicht gefunden');
+      const k = (kind = spawn(
+        pfad,
+        [
+          '--headless=new',
+          '--remote-debugging-pipe',
+          '--user-data-dir=' + join(hier, 'portal-browser'),
+          '--no-first-run',
+          '--no-default-browser-check',
+          '--hide-scrollbars',
+          '--mute-audio',
+          '--disable-gpu',
+          '--num-raster-threads=2',
+          '--disable-extensions',
+          '--disable-sync',
+          '--disable-background-networking',
+          '--accept-lang=' + raumsprache.liste(),
+          '--force-device-scale-factor=' + DICHT,
+          ...mehr,
+          'about:blank',
+        ],
+        { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true },
+      ));
+      try {
+        os.setPriority(k.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {} // the headset always comes first
+      let teile = [];
+      k.stdio[3].on('error', () => {});
+      k.stdio[4].on('error', () => {});
+      k.stdio[4].on('data', (d) => {
+        let a = 0,
+          i;
+        while ((i = d.indexOf(0, a)) >= 0) {
+          teile.push(d.subarray(a, i));
+          const t = Buffer.concat(teile).toString('utf8');
+          teile = [];
+          a = i + 1;
+          try {
+            hoere(JSON.parse(t));
+          } catch (e) {
+            console.error('Portal', e.message);
+          }
+        }
+        if (a < d.length) teile.push(d.subarray(a));
+      });
+      k.on('error', () => ende(k));
+      k.on('exit', () => ende(k));
+      await ruf('Target.setDiscoverTargets', { discover: true });
+      await still('Browser.setDownloadBehavior', { behavior: 'deny' });
+      kennung = (await ruf('Browser.getVersion')).userAgent.replace('Headless', '');
+    })().catch((e) => {
+      kind?.kill();
+      throw e;
+    }));
+  const nimm = (s, daten, art) => {
+    s.bild = Buffer.from(daten, 'base64');
+    s.typ = art;
+    s.n++;
+    s.wecke();
+  };
+  // the renderers of that Chrome set their own priority; they are put behind the headset as well
+  const leise = async () => {
+    for (const p of (await still('SystemInfo.getProcessInfo'))?.processInfo ?? [])
+      try {
+        os.setPriority(p.id, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {}
+  };
+  // While the visitor scrolls, the picture is quick and coarse; everything else (a word lighting up, a page that moves by itself) comes as a sharp still, at most three a second. As soon as the page rests, one flawless still follows, for reading.
+  const knipse = async (s) => {
+    s.ruhe = null;
+    try {
+      const m = s.n,
+        t = await ruf('Runtime.evaluate', { expression: 'document.title', returnByValue: true }, s.S).catch(() => null);
+      if (typeof t?.result?.value === 'string' && kurz(t.result.value, 60) !== s.name) {
+        s.name = kurz(t.result.value, 60);
+        neues();
+      }
+      s.knipst = Date.now();
+      const b = await ruf('Page.captureScreenshot', { format: 'png' }, s.S);
+      if (s.n !== m) return;
+      if (s.still === b.data && s.typ === 'image/png') return;
+      s.still = b.data;
+      nimm(s, b.data, 'image/png');
+    } catch {}
+  };
+  const ruhe = (s, ms = 320) => {
+      clearTimeout(s.ruhe);
+      s.ruhe = setTimeout(knipse, ms, s);
+    },
+    bald = (s) => {
+      s.ruhe ??= setTimeout(knipse, Math.max(90, (s.knipst ?? 0) + 330 - Date.now()), s);
+    };
+  const hoere = (m) => {
+    if (m.id) {
+      const w = wartet.get(m.id);
+      wartet.delete(m.id);
+      return m.error ? w?.[1](new Error(m.error.message)) : w?.[0](m.result);
+    }
+    const s = ziele.get(m.sessionId),
+      p = m.params;
+    if (m.method === 'Target.targetInfoChanged' || m.method === 'Target.targetCreated') {
+      const t = p.targetInfo,
+        x = [...seiten.values()].find((x) => x.ziel === t.targetId);
+      if (x) {
+        x.url = t.url;
+        if (t.title && !t.url.includes(t.title)) x.name = kurz(t.title, 60);
+        neues();
+      } else if (t.type === 'page' && t.openerId && [...seiten.values()].some((x) => x.ziel === t.openerId))
+        still('Target.closeTarget', { targetId: t.targetId });
+      return;
+    }
+    if (!s) return;
+    if (m.method === 'Page.screencastFrame') {
+      const j = Date.now(),
+        warte = Math.max(0, 60 - (j - (s.zuletzt ?? 0)));
+      s.zuletzt = j;
+      s.quittung = setTimeout(() => still('Page.screencastFrameAck', { sessionId: p.sessionId }, s.S), warte);
+      if (p.data === s.rahmen) return;
+      s.rahmen = p.data;
+      /* taking a still sends the same picture once more */ if (s.zustand === 'laedt' || s.fliesst || j - (s.rollt ?? 0) < 600) {
+        nimm(s, p.data, 'image/jpeg');
+        if (s.zustand !== 'laedt') ruhe(s);
+      } else bald(s);
+    } else if (m.method === 'Page.windowOpen') {
+      if (/^https?:/.test(p.url)) gehe(s, p.url);
+    } // a link that wants a new window stays in the same portal
+    else if (m.method === 'Page.javascriptDialogOpening')
+      still('Page.handleJavaScriptDialog', { accept: p.type === 'alert' || p.type === 'beforeunload' }, s.S);
+    else if (m.method === 'Page.loadEventFired') {
+      if (s.zustand === 'laedt') {
+        s.zustand = 'da';
+        neues();
+      }
+      ruhe(s);
+      leise();
+    } else if (m.method === 'Inspector.targetCrashed') {
+      s.zustand = 'fehler';
+      s.wort = 'Die Seite ist abgestürzt';
+      neues();
+    }
+  };
+  const gehe = async (s, url) => {
+    s.zustand = 'laedt';
+    s.wort = '';
+    neues();
+    clearTimeout(s.geduld);
+    s.geduld = setTimeout(() => {
+      if (s.zustand === 'laedt') {
+        s.zustand = 'da';
+        neues();
+        ruhe(s);
+      }
+    }, 6000);
+    try {
+      const a = await ruf('Page.navigate', { url }, s.S);
+      if (a.errorText && a.errorText !== 'net::ERR_ABORTED') {
+        s.zustand = 'fehler';
+        s.wort = /NAME_NOT|INTERNET|CONNECTION|TIMED|ADDRESS|TUNNEL|PROXY/.test(a.errorText)
+          ? 'Die Seite ist nicht erreichbar'
+          : 'Die Seite lässt sich nicht öffnen';
+        neues();
+      }
+    } catch (e) {
+      if (s.S) {
+        s.zustand = 'fehler';
+        s.wort = 'Die Seite lässt sich nicht öffnen';
+        neues();
+      }
+    }
+  };
+  return {
+    seiten,
+    get laeuft() {
+      return !!kind;
+    },
+    async oeffne(id, d) {
+      const [w, h] = FORM[d.form],
+        s = {
+          id,
+          w,
+          h,
+          fliesst: EIGEN.test(d.seite) || d.fliesst === true,
+          n: 0,
+          bild: null,
+          typ: '',
+          zustand: 'laedt',
+          wort: '',
+          url: '',
+          name: '',
+          horcht: new Set(),
+          wecke() {
+            for (const f of [...s.horcht]) f();
+          },
+        };
+      seiten.set(id, s);
+      try {
+        await starte();
+        if (seiten.get(id) !== s) return;
+        s.ziel = (await ruf('Target.createTarget', { url: 'about:blank' })).targetId;
+        if (seiten.get(id) !== s) return still('Target.closeTarget', { targetId: s.ziel });
+        s.S = (await ruf('Target.attachToTarget', { targetId: s.ziel, flatten: true })).sessionId;
+        ziele.set(s.S, s);
+        await ruf('Page.enable', {}, s.S);
+        await ruf('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: DICHT, mobile: false }, s.S);
+        await still('Emulation.setUserAgentOverride', { userAgent: kennung, acceptLanguage: raumsprache.liste() }, s.S);
+        if (!d.hell) await still('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, s.S); // a white page is glaring in the headset; those that have a dark dress put it on
+        if (EIGEN.test(d.seite)) await still('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 1 } }, s.S);
+        await ruf('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: w, maxHeight: h }, s.S);
+        await gehe(s, EIGEN.test(d.seite) ? eigene(d.seite) : d.seite);
+      } catch (e) {
+        s.zustand = 'fehler';
+        s.wort = e.message.includes('Chrome') ? e.message : 'Der Browser startet nicht';
+        s.wecke();
+        neues();
+      }
+    },
+    gehe: (id, d) => {
+      const s = seiten.get(id);
+      if (s?.S) gehe(s, EIGEN.test(d.seite) ? eigene(d.seite) : d.seite);
+    },
+    schliesse(id) {
+      const s = seiten.get(id);
+      if (!s) return;
+      seiten.delete(id);
+      ziele.delete(s.S);
+      clearTimeout(s.ruhe);
+      clearTimeout(s.quittung);
+      clearTimeout(s.geduld);
+      s.wecke();
+      if (s.ziel) still('Target.closeTarget', { targetId: s.ziel });
+    },
+    aus() {
+      for (const id of [...seiten.keys()]) this.schliesse(id);
+      const k = kind;
+      if (k) {
+        still('Browser.close');
+        setTimeout(() => {
+          if (k.exitCode === null) k.kill();
+        }, 2000).unref();
+      }
+    },
+    async tu(id, d) {
+      const s = seiten.get(id);
+      if (!s?.S) return;
+      const x = Math.max(0, Math.min(0.9999, +d.x || 0)) * s.w,
+        y = Math.max(0, Math.min(0.9999, +d.y || 0)) * s.h,
+        m = (type, o = {}) => ruf('Input.dispatchMouseEvent', { type, x, y, ...o }, s.S);
+      try {
+        if (d.tu === 'zeig') await m('mouseMoved');
+        else if (d.tu === 'klick') {
+          await m('mouseMoved');
+          await m('mousePressed', { button: 'left', clickCount: 1, buttons: 1 });
+          await m('mouseReleased', { button: 'left', clickCount: 1 });
+          ruhe(s);
+        } else if (d.tu === 'rad') {
+          s.rollt = Date.now();
+          await m('mouseWheel', { deltaX: 0, deltaY: Math.max(-1500, Math.min(1500, +d.dy || 0)) });
+          ruhe(s);
+        } else if (d.tu === 'zurueck') {
+          const v = await ruf('Page.getNavigationHistory', {}, s.S),
+            e = v.entries[v.currentIndex - 1];
+          if (e && e.url !== 'about:blank') await ruf('Page.navigateToHistoryEntry', { entryId: e.id }, s.S);
+        }
+      } catch {}
+    },
+  };
+}
+
+// the language the room is shown in (told by the page); searching and web pages follow it
+const raumsprache = {
+  jetzt: 'en',
+  liste: () => (raumsprache.jetzt === 'de' ? 'de-DE,de,en' : raumsprache.jetzt === 'en' ? 'en-US,en' : raumsprache.jetzt + ',en'),
+};
+export function portale(
+  hier,
+  port,
+  {
+    mehr = [],
+    suche = (s) => `https://duckduckgo.com/?kl=${raumsprache.jetzt === 'de' ? 'de-de' : 'wt-wt'}&kae=d&q=` + encodeURIComponent(s),
+  } = {},
+) {
+  const ordner = join(hier, 'portale'),
+    hoerer = new Set();
+  fs.mkdirSync(ordner, { recursive: true });
+  let liste = [],
+    steht = '',
+    ruht = null;
+  const oeffentlich = () =>
+    JSON.stringify(
+      liste.map((p) => {
+        const s = p.art === 'seite' ? browser.seiten.get(p.id) : null;
+        let wo = '';
+        try {
+          wo = EIGEN.test(p.seite) ? '' : new URL(s?.url && s.url !== 'about:blank' ? s.url : p.seite).host.replace(/^www\./, '');
+        } catch {}
+        return {
+          id: p.id,
+          art: p.art,
+          titel: p.titel || s?.name || '',
+          ort: p.ort,
+          seit: p.seit,
+          stand: p.stand,
+          wo,
+          licht: p.art === 'seite' && EIGEN.test(p.seite),
+          form: s ? s.w / s.h : null,
+          zustand: s?.zustand ?? (p.art === 'bild' ? 'da' : 'laedt'),
+          wort: s?.wort ?? '',
+        };
+      }),
+    );
+  const sende = () => {
+      const j = oeffentlich();
+      if (j === steht) return;
+      steht = j;
+      for (const r of hoerer) r.write(`event: portale\ndata: ${j}\n\n`);
+    },
+    browser = baueBrowser(hier, (f) => `http://127.0.0.1:${port}/portale/datei/${f}`, { mehr, neues: () => sende() });
+  const kennt = new Map(),
+    schau = () => {
+      const jetzt = hoerer.size ? liesPortale(ordner) : [];
+      if (hoerer.size) liste = jetzt; // nobody in the room: no browser either
+      for (const [id, alt] of kennt) {
+        const p = jetzt.find((p) => p.id === id);
+        if (!p || p.art !== 'seite' || p.form !== alt.form) {
+          browser.schliesse(id);
+          kennt.delete(id);
+        }
+      }
+      for (const p of jetzt)
+        if (p.art === 'seite') {
+          const alt = kennt.get(p.id),
+            s = browser.seiten.get(p.id);
+          kennt.set(p.id, p);
+          if (!alt) browser.oeffne(p.id, p);
+          else if (alt.seit !== p.seit && !s?.S) {
+            browser.schliesse(p.id);
+            browser.oeffne(p.id, p);
+          } else if (alt.seite !== p.seite || alt.stand !== p.stand) browser.gehe(p.id, p);
+        }
+      if (kennt.size) {
+        clearTimeout(ruht);
+        ruht = null;
+      } else if (browser.laeuft && !ruht)
+        ruht = setTimeout(() => {
+          ruht = null;
+          if (!kennt.size) browser.aus();
+        }, 60000);
+      sende();
+    };
+  let warte = null;
+  try {
+    fs.watch(ordner, () => {
+      clearTimeout(warte);
+      warte = setTimeout(schau, 150);
+    }).on('error', () => {});
+  } catch {}
+  setInterval(schau, 3000).unref();
+  process.on('exit', () => browser.laeuft && browser.aus());
+  const gib = (r, c, d) => {
+    r.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    r.end(JSON.stringify(d));
+  };
+  const schreibe = (id, d) => {
+    const w = join(ordner, id + '.json');
+    fs.writeFileSync(w + '.neu', JSON.stringify(d, null, 1));
+    fs.renameSync(w + '.neu', w);
+  };
+  // The visitor looks something up himself: words for a search, or an address
+  const oeffnet = (d) => {
+    if (kurz(d?.suche, 200)) {
+      const s = kurz(d.suche, 200);
+      return { titel: s, seite: suche(s) };
+    }
+    try {
+      const u = new URL(d.seite);
+      return u.protocol === 'https:' || u.protocol === 'http:' ? { titel: kurz(d.titel, 60), seite: u.href } : null;
+    } catch {
+      return null;
+    }
+  };
+  const griff = (weg, q, r) => {
+    if (weg === '/portale' && q.method === 'GET') {
+      gib(r, 200, JSON.parse(oeffentlich()));
+      return true;
+    }
+    const b = /^\/portale\/bild\/([\w-]{1,60})$/.exec(weg);
+    if (b && q.method === 'GET') {
+      const p = liste.find((p) => p.id === b[1]),
+        n = Number(new URL(q.url, 'http://x').searchParams.get('n') ?? 0);
+      if (!p) {
+        r.writeHead(410);
+        r.end();
+        return true;
+      }
+      if (p.art === 'bild') {
+        fs.readFile(join(ordner, p.bild), (e, d) => {
+          if (e) return gib(r, 404, {});
+          r.writeHead(200, {
+            'content-type': ART[p.bild.split('.').pop().toLowerCase()],
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+          });
+          r.end(d);
+        });
+        return true;
+      }
+      // the picture of a page: the answer waits until there is a newer one, so nothing is asked in vain and nothing piles up
+      const s = browser.seiten.get(p.id);
+      if (!s) {
+        r.writeHead(204);
+        r.end();
+        return true;
+      }
+      let uhr = null;
+      const gibt = () => {
+        s.horcht.delete(gibt);
+        clearTimeout(uhr);
+        if (r.writableEnded || r.destroyed) return;
+        if (s.n === n || !s.bild) {
+          r.writeHead(204);
+          return r.end();
+        }
+        r.writeHead(200, { 'content-type': s.typ, 'cache-control': 'no-store', 'x-n': s.n, 'content-length': s.bild.length });
+        r.end(s.bild);
+      };
+      if (s.bild && s.n !== n) gibt();
+      else {
+        s.horcht.add(gibt);
+        uhr = setTimeout(gibt, 1500);
+        r.on('close', () => {
+          s.horcht.delete(gibt);
+          clearTimeout(uhr);
+        });
+      }
+      return true;
+    }
+    // Claude's own pages: they may draw and move, but stand apart from the room (a sandbox without the room's name)
+    const f = /^\/portale\/datei\/(.+)$/.exec(weg);
+    if (f && q.method === 'GET') {
+      if (!BEI.test(f[1])) {
+        gib(r, 404, {});
+        return true;
+      }
+      fs.readFile(join(ordner, f[1]), (e, d) => {
+        if (e) return gib(r, 404, {});
+        r.writeHead(200, {
+          'content-type': ART[f[1].split('.').pop().toLowerCase()],
+          'cache-control': 'no-store',
+          'access-control-allow-origin': '*',
+          'content-security-policy': 'sandbox allow-scripts',
+        });
+        r.end(d);
+      });
+      return true;
+    }
+    if ((weg === '/portale/tu' || weg === '/portale/zu' || weg === '/portale/auf' || weg === '/portale/sprache') && q.method === 'POST') {
+      if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) {
+        gib(r, 403, {});
+        return true;
+      }
+      let t = '';
+      q.on('data', (d) => {
+        t += d;
+        if (t.length > 2048) q.destroy();
+      });
+      q.on('end', async () => {
+        let d;
+        try {
+          d = JSON.parse(t);
+        } catch {
+          return gib(r, 400, {});
+        }
+        if (weg === '/portale/sprache') {
+          if (/^[a-z]{2,3}$/.test(d?.sprache)) raumsprache.jetzt = d.sprache;
+          return gib(r, 200, {});
+        }
+        if (weg === '/portale/auf') {
+          const a = oeffnet(d);
+          if (!a) return gib(r, 400, {});
+          try {
+            schreibe('nachsehen', { ...a, von: 'Gast' });
+          } catch (e) {
+            console.error('Portal', e.message);
+            return gib(r, 500, {});
+          }
+          gib(r, 200, { id: 'nachsehen' });
+          return schau();
+        }
+        const p = liste.find((p) => p.id === d?.id);
+        if (!p) return gib(r, 404, {});
+        if (weg === '/portale/tu') {
+          await browser.tu(p.id, d);
+          return gib(r, 200, {});
+        }
+        try {
+          schreibe(p.id, {
+            ...JSON.parse(fs.readFileSync(join(ordner, p.id + '.json'), 'utf8').replace(/^\uFEFF/, '')),
+            zu: true,
+            von: 'Gast',
+          });
+        } catch (e) {
+          console.error('Portal', e.message);
+          return gib(r, 500, {});
+        }
+        gib(r, 200, {});
+        schau();
+      });
+      return true;
+    }
+    return false;
+  };
+  // the news travel on the line that the room holds open anyway
+  griff.leitung = (q, r) => {
+    hoerer.add(r);
+    schau();
+    r.write(`event: portale\ndata: ${(steht = oeffentlich())}\n\n`);
+    q.on('close', () => {
+      hoerer.delete(r);
+      if (!hoerer.size) setTimeout(() => hoerer.size || schau(), 8000).unref();
+    });
+  };
+  return griff;
+}

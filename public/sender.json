@@ -1,0 +1,16 @@
+[
+ {"name": "Swiss Classic", "url": "https://stream.srg-ssr.ch/m/rsc_de/mp3_128", "art": "Klassik"},
+ {"name": "BR-Klassik", "url": "https://dispatcher.rndfnk.com/br/brklassik/live/mp3/high", "art": "Klassik"},
+ {"name": "Klassik Radio", "url": "https://stream.klassikradio.de/live/mp3-128", "art": "Klassik"},
+ {"name": "Ambient Radio", "url": "https://stream.laut.fm/ambient", "art": "Ruhig"},
+ {"name": "FluxFM Chillout", "url": "https://streams.fluxfm.de/chillout/mp3-128/", "art": "Ruhig"},
+ {"name": "FluxFM Chillhop", "url": "https://streams.fluxfm.de/Chillhop/mp3-128/", "art": "Ruhig"},
+ {"name": "Lofi Beats", "url": "https://stream.laut.fm/lofi-beats", "art": "Ruhig"},
+ {"name": "LoFi Focus", "url": "https://stream.bigfm.de/lofifocus/mp3-128", "art": "Ruhig"},
+ {"name": "Swiss Jazz", "url": "https://stream.srg-ssr.ch/m/rsj/mp3_128", "art": "Jazz und Welt"},
+ {"name": "FIP Jazz", "url": "https://icecast.radiofrance.fr/fipjazz-midfi.mp3", "art": "Jazz und Welt"},
+ {"name": "FIP Welt", "url": "https://icecast.radiofrance.fr/fipworld-midfi.mp3", "art": "Jazz und Welt"},
+ {"name": "FIP Electro", "url": "https://icecast.radiofrance.fr/fipelectro-midfi.mp3", "art": "Elektronisch"},
+ {"name": "FIP", "url": "https://icecast.radiofrance.fr/fip-midfi.mp3", "art": "Jazz und Welt"},
+ {"name": "Synthwave", "url": "https://stream.laut.fm/synthwave", "art": "Elektronisch"}
+]

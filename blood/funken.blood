@@ -1,0 +1,188 @@
+/// Die Funken des Raums. Sie kreisen um den Orb; wird etwas erschaffen, ziehen sie dorthin, zeichnen seine Form nach
+/// und kehren heim. Dazu der Atem des Orbs: aus der Lautstaerke der Stimme wird eine ruhige, glaubhafte Bewegung.
+namespace funken
+
+/// So lange braucht ein Funke, bis er sitzt, leuchtet und wieder geht (Sekunden).
+pub const SITZT: f32 = 1.7
+pub const GEHT: f32 = 3.1
+
+/// Was fuer alle Funken gleich ist: Ort des Orbs, Zeit, Zeitschritt und wie laut er gerade spricht.
+pub struct Lage {
+    ox: f32
+    oy: f32
+    oz: f32
+    zeit: f32
+    dt: f32
+    rede: f32
+}
+
+/// Ein Zeitschritt. `ziel` und `uhr` gehoeren zusammen: `uhr` unter -90 heisst frei (kreist um den Orb), sonst zaehlt sie
+/// ab dem Start hoch; negative Werte sind die Wartezeit bis zum Abflug. `art` haelt je Funke Radius, Winkel und Neigung.
+pub fn schritt(mut p: [f32], mut v: [f32], ziel: [f32], mut uhr: [f32], art: [f32], mut hell: [f32], l: Lage) {
+    let dt = l.dt
+    for i in 0..uhr.len() {
+        let k = i * 3
+        let r = art[k]
+        let w = art[k + 1]
+        let n = art[k + 2]
+        let x = p[k]
+        let y = p[k + 1]
+        let z = p[k + 2]
+        let t = uhr[i]
+        let frei = t < -90.0
+        if !frei {
+            t += dt
+            uhr[i] = t
+        }
+        if frei || t < 0.0 {
+            // Bahn um den Orb: innen schneller, jede Bahn anders geneigt; die Stimme schiebt eine Welle nach aussen.
+            let (sw, cw) = std.f32.sin_cos(w + l.zeit * 0.16 / (0.12 + r * r))
+            let (sn, cn) = std.f32.sin_cos(n + 0.2 * std.f32.sin(l.zeit * 0.3 + w))
+            let welle = std.f32.sin(r * 30.0 - l.zeit * 7.0)
+            let rr = r * (1.0 + l.rede * (0.22 + 0.16 * welle))
+            let zx = l.ox + cw * rr
+            let zy = l.oy + sw * rr * sn + 0.02 * std.f32.sin(l.zeit * 0.7 + w * 3.0)
+            let zz = l.oz + sw * rr * cn
+            let zug = kleiner(1.0, dt * 5.0)
+            p[k] = x + (zx - x) * zug
+            p[k + 1] = y + (zy - y) * zug
+            p[k + 2] = z + (zz - z) * zug
+            v[k] = 0.0
+            v[k + 1] = 0.0
+            v[k + 2] = 0.0
+            let soll = 0.42 + 0.58 * l.rede * (0.5 + 0.5 * welle)
+            hell[i] += (soll - hell[i]) * kleiner(1.0, dt * 4.0)
+            continue
+        }
+        if t > GEHT {
+            // Heimkehr: dunkel zurueck an den Orb, dort glimmt er wieder auf.
+            uhr[i] = -100.0
+            p[k] = l.ox
+            p[k + 1] = l.oy
+            p[k + 2] = l.oz
+            hell[i] = 0.0
+            continue
+        }
+        let dx = ziel[k] - x
+        let dy = ziel[k + 1] - y
+        let dz = ziel[k + 2] - z
+        let reif = kleiner(1.0, t / SITZT)
+        // Erst Wirbel und Auftrieb, dann zieht die Form immer fester.
+        let feder = 5.0 + 95.0 * reif * reif * reif
+        let reibung = 2.2 + 15.0 * reif * reif
+        let dreh = 5.5 * (1.0 - reif)
+        let ax = dx * feder - v[k] * reibung - dz * dreh
+        let ay = dy * feder - v[k + 1] * reibung + (1.0 - reif) * 3.2 * std.f32.sin(w * 5.0 + t * 4.0)
+        let az = dz * feder - v[k + 2] * reibung + dx * dreh
+        v[k] += ax * dt
+        v[k + 1] += ay * dt
+        v[k + 2] += az * dt
+        p[k] = x + v[k] * dt
+        p[k + 1] = y + v[k + 1] * dt
+        p[k + 2] = z + v[k + 2] * dt
+        hell[i] = if t < SITZT { 0.5 + 0.9 * reif } else { 1.4 * (GEHT - t) / (GEHT - SITZT) }
+    }
+}
+
+/// Der Atem des Orbs: springt mit der Stimme schnell auf und klingt weich aus. `boden` lernt das Grundrauschen,
+/// damit Dauertoene wie leise Musik ihn kaum bewegen. Zustand: Atem, Boden.
+pub fn atem(mut zustand: [f32], laut: f32, dt: f32) -> f32 {
+    let boden = zustand[1]
+    let rate: f32 = if laut < boden { 1.5 } else { 0.12 }
+    boden += (laut - boden) * kleiner(1.0, dt * rate)
+    let drueber = groesser(0.0, laut - boden * 1.15 - 0.006)
+    let soll = kleiner(1.0, drueber * 7.0)
+    let a = zustand[0]
+    let tempo: f32 = if soll > a { 22.0 } else { 5.0 }
+    a += (soll - a) * kleiner(1.0, dt * tempo)
+    zustand[0] = a
+    zustand[1] = boden
+    a
+}
+
+@inline
+priv fn kleiner(a: f32, b: f32) -> f32 { if b < a { b } else { a } }
+
+@inline
+priv fn groesser(a: f32, b: f32) -> f32 { if b > a { b } else { a } }
+
+/// Tueren zum Browser. `lage` sind die Zahlen von `Lage` in ihrer Reihenfolge.
+@export("b_schritt")
+pub fn b_schritt(mut p: [f32], mut v: [f32], ziel: [f32], mut uhr: [f32], art: [f32], mut hell: [f32], lage: [f32]) {
+    let l = Lage { ox: lage[0], oy: lage[1], oz: lage[2], zeit: lage[3], dt: lage[4], rede: lage[5] }
+    schritt(mut p, mut v, ziel, mut uhr, art, mut hell, l)
+}
+
+@export("b_atem")
+pub fn b_atem(mut zustand: [f32], laut: f32, dt: f32) -> f32 { atem(mut zustand, laut, dt) }
+
+/// Haelt die Tueren im fertigen Modul.
+@export("b_wurzel")
+pub fn wurzel(flagge: u32) -> u32 {
+    if flagge == 1 {
+        let p: [f32; 3] = [0.0f32; 3]
+        let v: [f32; 3] = [0.0f32; 3]
+        let ziel: [f32; 3] = [0.0f32; 3]
+        let uhr: [f32; 1] = [0.0f32]
+        let art: [f32; 3] = [1.0f32; 3]
+        let hell: [f32; 1] = [0.0f32]
+        let lage: [f32; 6] = [0.0f32; 6]
+        let zustand: [f32; 2] = [0.0f32; 2]
+        b_schritt(mut p, mut v, ziel, mut uhr, art, mut hell, lage)
+        let _ = b_atem(mut zustand, 0.0, 0.0)
+    }
+    7
+}
+
+/// Laesst einen Funken `sek` Sekunden lang mit 72 Bildern je Sekunde laufen; zurueck kommen Ort, Uhr und Helligkeit.
+priv fn laufe(start: f32, sek: f32) -> ([f32; 3], f32, f32) {
+    let p: [f32; 3] = [0.0f32, 1.5f32, 0.0f32]
+    let v: [f32; 3] = [0.0f32; 3]
+    let ziel: [f32; 3] = [2.0f32, 1.0f32, -3.0f32]
+    let uhr: [f32; 1] = [start]
+    let art: [f32; 3] = [0.3f32, 1.0f32, 0.4f32]
+    let hell: [f32; 1] = [0.0f32]
+    let zeit: f32 = 0.0
+    while zeit < sek {
+        let l = Lage { ox: 0.0, oy: 1.5, oz: 0.0, zeit, dt: 0.0139, rede: 0.0 }
+        schritt(mut p, mut v, ziel, mut uhr, art, mut hell, l)
+        zeit += 0.0139
+    }
+    (p, uhr[0], hell[0])
+}
+
+test "ein gerufener Funke findet seinen Platz in der Form" {
+    let (p, _, hell) = laufe(0.0, 1.9)
+    assert std.f32.abs(p[0] - 2.0) < 0.05
+    assert std.f32.abs(p[1] - 1.0) < 0.05
+    assert std.f32.abs(p[2] + 3.0) < 0.05
+    assert hell > 0.9
+}
+
+test "danach kehrt er heim und ist wieder frei" {
+    let (p, uhr, _) = laufe(0.0, 4.0)
+    assert uhr < -90.0
+    assert std.f32.abs(p[0]) < 0.4 && std.f32.abs(p[2]) < 0.4
+}
+
+test "ein freier Funke bleibt beim Orb" {
+    let (p, uhr, _) = laufe(-100.0, 5.0)
+    assert uhr < -90.0
+    assert std.f32.abs(p[0]) < 0.4 && std.f32.abs(p[1] - 1.5) < 0.4 && std.f32.abs(p[2]) < 0.4
+}
+
+test "die Stimme hebt den Atem, Stille laesst ihn ausklingen" {
+    let z: [f32; 2] = [0.0f32; 2]
+    let a: f32 = 0.0
+    for _i in 0..20 { a = atem(mut z, 0.2, 0.0139) }
+    assert a > 0.7
+    for _i in 0..144 { a = atem(mut z, 0.0, 0.0139) }
+    assert a < 0.02
+}
+
+test "ein Dauerton bewegt ihn nach einer Weile kaum noch" {
+    let z: [f32; 2] = [0.0f32; 2]
+    let a: f32 = 0.0
+    for _i in 0..4000 { a = atem(mut z, 0.1, 0.0139) }
+    assert a < 0.1
+}

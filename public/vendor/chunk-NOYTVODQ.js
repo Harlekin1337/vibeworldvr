@@ -1,0 +1,1 @@
+import{a as e,g as n}from"./chunk-MM223FAD.js";var o={System:"system",Light:"light",Dark:"dark"},a=n("PanelUI",{config:{type:e.String,default:""}},"Component for 3D panel UI elements backed by a UIKitML file"),c=n("PanelDocument",{document:{type:e.Object,default:void 0}},"Internal component containing loaded UI document");export{o as a,a as b,c};
