@@ -1,6 +1,10 @@
 # VibeWorldVR
 
+**A quiet room in VR. The AI asks. The answers are yours.**
+
 A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it asks you about your project, writes your answers into a mind map around you, and shows you results you can mark and send back. Early tech demo.
+
+The project opens at a lake under a nebula, as in the trailer. Press "Start in the quiet room" on the start page to go straight to [the quiet room](#the-quiet-room), or open <http://localhost:4880/?stille>.
 
 [![You talk and your AI agent maps the idea as points of light. It asks a question and shows what each answer would change. You mark a spot on the first result and say what should be different. The next round hangs beside the last one.](docs/trailer-loop.webp)](docs/trailer.mp4)
 

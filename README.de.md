@@ -1,6 +1,10 @@
 # VibeWorldVR
 
+**Ein stiller Raum in VR. Die KI fragt. Die Antworten sind deine.**
+
 Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er fragt dich nach deinem Projekt, schreibt deine Antworten in eine Mindmap um dich herum und zeigt dir Ergebnisse, die du markieren und zurückgeben kannst. Frühe Tech-Demo.
+
+Das Projekt öffnet sich an einem See unter einem Nebel, wie im Trailer. In den stillen Raum kommst du direkt mit „Mit der Stille beginnen“ auf der Startseite oder über <http://localhost:4880/?stille>.
 
 [![Du redest und dein KI-Agent hält die Idee als Lichtpunkte fest. Er fragt nach und zeigt, was jede Antwort ändern würde. Du markierst eine Stelle am ersten Ergebnis und sagst, was anders werden soll. Die nächste Runde hängt neben der letzten.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
