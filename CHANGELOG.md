@@ -4,6 +4,7 @@ Newest first. What was taken out counts as much as what came in.
 
 ## 27 December 2026, README
 - The README opens with what the project is about, and with the way into the quiet room.
+- The trailer is also linked in 4K.
 
 ## 27 December 2026, 0.7.6
 - Hands and controllers stay visible in the quiet room.

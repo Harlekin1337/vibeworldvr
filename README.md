@@ -8,7 +8,7 @@ The project opens at a lake under a nebula, as in the trailer. Press "Start in t
 
 [![You talk and your AI agent maps the idea as points of light. It asks a question and shows what each answer would change. You mark a spot on the first result and say what should be different. The next round hangs beside the last one.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
-**[Watch the trailer](docs/trailer.mp4)** (100 seconds, with sound). It was recorded frame by frame in the running room with a simulated Quest 3, so it says nothing about the speed on real hardware. The controls, the display and the example page are real. The project is invented, and no AI is working live: the map entries, the question, the results and the reply to the mark were prepared, the remark was typed in instead of spoken, and the waiting time is cut.
+**[Watch the trailer](docs/trailer.mp4)** (100 seconds, with sound), or [in 4K on YouTube](https://youtu.be/bcrTLWctf5w). It was recorded frame by frame in the running room with a simulated Quest 3, so it says nothing about the speed on real hardware. The controls, the display and the example page are real. The project is invented, and no AI is working live: the map entries, the question, the results and the reply to the mark were prepared, the remark was typed in instead of spoken, and the waiting time is cut.
 
 I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. Please expect a tech demo. I'm publishing it because I hope it gives other people ideas. It´s kinda Fun to use it.
 
