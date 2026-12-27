@@ -2,9 +2,9 @@
 
 Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er schreibt sie in eine Mindmap um dich herum, stellt Rückfragen, die du durch Zeigen beantwortest, und zeigt dir Bilder und Websites im Raum. Frühe Tech-Demo.
 
-[![Du redest und dein KI-Agent hält die Idee als Lichtpunkte fest. Er fragt nach, du wählst eine Kugel. Themen werden zu Orten am Horizont. Eine erste Fassung der App öffnet sich in einem Fenster und du probierst sie aus.](docs/trailer-loop.webp)](docs/trailer.mp4)
+[![Du redest und dein KI-Agent hält die Idee als Lichtpunkte fest. Er fragt nach und zeigt, was jede Antwort ändern würde. Du markierst eine Stelle am ersten Ergebnis und sagst, was anders werden soll. Die nächste Runde hängt neben der letzten.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
-**[Trailer ansehen](docs/trailer.mp4)** (80 Sekunden, mit Ton, englische Untertitel). Er wurde Bild für Bild im laufenden Raum mit einer simulierten Quest 3 aufgenommen, sagt also nichts über die Geschwindigkeit in der echten Brille. Das Beispielprojekt ist erfunden. Es spricht keine KI live: Karteneinträge, Rückfrage, Arbeitsstände und die Beispielseite sind vorbereitet. Zwischen den Szenen ist geschnitten, Untertitel und Schlusstafel kamen beim Schnitt dazu.
+**[Trailer ansehen](docs/trailer.mp4)** (100 Sekunden, mit Ton, englische Untertitel). Er wurde Bild für Bild im laufenden Raum mit einer simulierten Quest 3 aufgenommen, sagt also nichts über die Geschwindigkeit in der echten Brille. Bedienung, Darstellung und die Beispielseite sind echt. Das Projekt ist erfunden, und es arbeitet keine KI live: Karteneinträge, Rückfrage, Ergebnisse und die Antwort auf die Marke sind vorbereitet, die Bemerkung ist eingegeben statt gesprochen, die Wartezeit ist herausgeschnitten.
 
 Ich habe das mit Claude gebaut, das meiste davon in einer Nacht (27. Dezember 2026). Ich habe beschrieben, was ich haben will, Claude hat den Code geschrieben. Erwarte bitte eine Tech-Demo: Die Steuerung ist noch ungelenk, nichts ist fertig, und ein guter Teil lief bisher nur in einer simulierten Quest. Ich veröffentliche es, weil ich hoffe, dass es andere auf Ideen bringt.
 
