@@ -13,7 +13,7 @@ A VR environment (WebXR, Quest 3) that shows what a person and an AI agent are w
 - Solid shapes only far away, dim in the haze. What is close consists of particles and light. A user's own environment does not have to follow this.
 - Real recordings instead of synthetic sounds. Nothing pops into being. At most three flashes a second.
 - No foreign scripts from the net. The grip button of the controllers stays unused.
-- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `runden`, `stille`, `eingang*`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
+- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `runden`, `stille`, `du`, `eingang*`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
 
 ## Put a thing into the room
 Create `public/dinge/name.js`. It appears in front of the visitor and can be grabbed. The shape is only the blueprint, `lichtding.js` turns it into particles. How to build one: `public/kern/formen.js`.
@@ -25,4 +25,5 @@ Write everything the visitor will read in the language they speak with you.
 - Ask a question in the room and wait for the choice: see the top of `frage.mjs`
 - Mind map: `docs/concept-map.md`
 - The visitor starts something new, says "ask me" or stands in the quiet room: read `docs/ask-me.md` (how to ask, when to stop) and `docs/quiet-room.md` (commands). One question at a time, their words, no suggestions, and stop as soon as they have had enough
+- How this visitor likes to be asked: read `du/about-me.md` if it exists. What may go in: `docs/growing-with-you.md`
 - Work in progress as a light: `stand/<name>.json` with `{"titel":"…","was":"…","zustand":"arbeitet|fertig|braucht","ort":"<id from projekte/>"}` (title, what, state: working, finished, needs you). Use `braucht` only when the visitor can really do something, and always say what.
