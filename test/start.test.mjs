@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const HIER = join(import.meta.dirname, '..');
@@ -55,8 +55,25 @@ test('does not hand out files beside public', async () => {
 });
 test('answers this computer only', async () => {
   assert.equal((await frag('/', { headers: { host: 'example.com' } })).status, 403);
-  for (const weg of ['/leistung', '/werkstatt/da', '/werkstatt/stufe', '/portale/auf', '/konzept'])
+  for (const weg of ['/leistung', '/werkstatt/da', '/werkstatt/stufe', '/portale/auf', '/konzept', '/runde/los'])
     assert.equal((await frag(weg, { method: 'POST', headers: { origin: 'https://example.com' }, body: '{}' })).status, 403, weg);
+});
+test('hands tasks and marks from the room to the agent', async () => {
+  const runde = (...a) => execFileSync(process.execPath, [join(ordner, 'runde.mjs'), ...a], { encoding: 'utf8' });
+  const post = (weg, d) => frag(weg, { method: 'POST', body: JSON.stringify(d) });
+  assert.equal((await post('/runde/los', { aufgabe: 'add-a-note', titel: 'Add a note' })).status, 200);
+  const auftrag = JSON.parse(runde('neu'));
+  assert.deepEqual([auftrag.art, auftrag.aufgabe], ['auftrag', 'add-a-note']);
+  const datei = join(ordner, 'round.json'),
+    bild = join(HIER, 'docs/mindmap.jpg');
+  fs.writeFileSync(datei, JSON.stringify({ titel: 'Note', was: 'First sketch', fassungen: [{ satz: 'A sketch', bild }] }));
+  runde('zeig', 'note', datei);
+  assert.equal(
+    (await post('/runde/zurueck', { arbeit: 'note', nr: 1, wahl: 'a', marken: [{ x: 0.5, y: 0.25, text: 'Larger' }] })).status,
+    200,
+  );
+  const rueck = JSON.parse(runde('warte', '5'));
+  assert.deepEqual([rueck.art, rueck.urteil, rueck.marken[0].text], ['rueckmeldung', 'anders', 'Larger']);
 });
 test('every place on the list exists and can be built', () => {
   const folder = join(HIER, 'public/kern/umgebung'),

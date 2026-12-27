@@ -184,12 +184,12 @@ class Portal {
         uniforms: u,
         vertexShader: `varying vec3 o,k; ${FORM} void main(){ vec2 s=weite()+.06; o=vec3(position.xy*s,0.); k=(inverse(modelMatrix)*vec4(${AUGE},1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(o,1.); }`,
         fragmentShader: `varying vec3 o,k; ${FORM} ${RAUSCH} uniform sampler2D bild; uniform float klar,uhr,daempf,horcht,laut,saat,ausLicht; uniform vec3 zeig,tropf,lupe;
-      void main(){ vec2 s=weite(); float r=ecke(s); float sd=rahmen(o.xy,s,r)+(ra(vec3(o.xy*5.,uhr*.45+saat))-.5)*.03; if(sd>0.) discard;
+      void main(){ vec2 s=weite(); float r=ecke(s); float sd=rahmen(o.xy,s,r), wellt=smoothstep(-.14,-.10,sd); if(wellt>0.) sd+=(ra(vec3(o.xy*5.,uhr*.45+saat))-.5)*.03*wellt; if(sd>0.) discard; // the rim moves, farther in nothing of it can be seen and nothing is calculated
         vec3 d=normalize(o-k); float vorn=step(0.,k.z), lauf=1./max(abs(d.z),.12); vec2 q=o.xy+d.xy*lauf*${TIEF.toFixed(2)};
         vec2 g=halb*1.02; vec2 kante=abs(q)-g; float innen=-max(kante.x,kante.y); vec3 c=vec3(0.); float deckt=0.;
         if(klar>.001&&vorn>.5){ float n=klar>.995?0.:fb3(vec3(q*3.2,uhr*.25+saat)); float da=klar>.995?1.:smoothstep(n-.10,n+.16,klar*1.35-.25*length(q/halb)); float w=(1.-klar)*(1.-klar)*1.1; vec2 qq=mat2(cos(w),-sin(w),sin(w),cos(w))*q*(1.+.25*w); float t=tropf.z; vec2 zt=qq-tropf.xy; float lt=length(zt)+1e-4; if(t<1.) qq+=zt/lt*.010*(1.-t)*sin((lt-t*.55)*46.)*exp(-abs(lt-t*.55)*16.);
-          vec2 uv=(qq/g*.5)/lupe.z+.5+lupe.xy; vec4 b=texture2D(bild,vec2(uv.x,1.-uv.y),-.4); vec2 hier=step(vec2(0.),uv)*step(uv,vec2(1.)); deckt=da*smoothstep(-.002,.030,innen-.012*ra(vec3(q*14.,uhr*.2+saat)))*b.a*hier.x*hier.y; c=b.rgb*daempf;
-          float a=length(q-zeig.xy); c+=zeig.z*(vec3(1.,.62,.28)*(exp(-a*a*9000.)*1.3+.35*exp(-pow((a-.020)/.0035,2.)))); }
+          vec2 uv=(qq/g*.5)/lupe.z+.5+lupe.xy; vec4 b=texture2D(bild,vec2(uv.x,1.-uv.y),-.4); vec2 hier=step(vec2(0.),uv)*step(uv,vec2(1.)); deckt=da*(innen>.043?1.:smoothstep(-.002,.030,innen-.012*ra(vec3(q*14.,uhr*.2+saat))))*b.a*hier.x*hier.y; c=b.rgb*daempf;
+          if(zeig.z>.002){ float a=length(q-zeig.xy); c+=zeig.z*(vec3(1.,.62,.28)*(exp(-a*a*9000.)*1.3+.35*exp(-pow((a-.020)/.0035,2.)))); } }
         if(deckt<.995||ausLicht>.5){ // the nebula behind: three veils at different depths, each shifting on its own
           vec3 fern=vec3(.006,.008,.022); float wirbel=(1.-klar)*2.2; for(int i=0;i<3;i++){ float t=.25+float(i)*.55; vec2 p=o.xy+d.xy*lauf*t; float a=wirbel*exp(-length(p)*1.6)+uhr*.05*(1.-klar)+float(i); p=mat2(cos(a),-sin(a),sin(a),cos(a))*p; float n=fb3(vec3(p*(1.7+.5*float(i)),uhr*.07+float(i)*9.+saat)); vec3 f=i==0?vec3(.62,.22,.95):i==1?vec3(.12,.34,.95):vec3(1.,.42,.30); fern+=f*pow(smoothstep(.36,.86,n),1.6)*(.34-.07*float(i))*(1.+1.6*(1.-klar)*exp(-dot(o.xy,o.xy)*3.)); }
           vec2 z=(o.xy+d.xy*lauf*2.2)*26.; vec2 zi=floor(z); float st=hs(zi+saat); vec2 zs=fract(z)-.5-(vec2(hs(zi+3.1),hs(zi+7.7))-.5)*.7; fern+=mix(vec3(.75,.85,1.),vec3(1.,.8,.6),hs(zi+1.7))*step(.93,st)*exp(-dot(zs,zs)*90.)*(.15+1.3*pow(hs(zi+5.3),3.));

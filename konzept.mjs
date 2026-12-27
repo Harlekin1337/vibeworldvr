@@ -727,6 +727,126 @@ const haenge = (hier, name, v) => {
   fs.appendFileSync(p, vor + v.map((x) => JSON.stringify(x)).join('\n') + '\n');
 };
 
+// ---- For the workshop: after the visitor has chosen, the decision writes itself into the map. All lines or none; every point that is named must exist or come earlier in the same list.
+// Not allowed here is what only his own word may do (bauen, in die Werkstatt legen, hinfliegen) and what says that something is built.
+// quelle = the question it comes from: the same one is never written twice. probe = only look: what would have to be checked again? Write a question only when its probe is ok.
+// Gives { ok, fehler, geschrieben, neu: [ids], zuPruefen: [ids], fraglich: [ids] }.
+const ERLAUBT = {
+  punkt: ['art', 'zu', 'titel', 'satz', 'text', 'warum', 'schritt', 'bereich', 'haengt', 'vorschlag'],
+  weg: ['wie', 'weil', 'haengt'],
+  loese: [],
+  stand: ['ist'],
+  geprueft: ['ergebnis', 'durch', 'weil'],
+  weg_damit: [],
+};
+export function trage(hier, karte, schritte, { quelle = null, probe = false } = {}) {
+  const fehler = [],
+    aus = { ok: false, fehler, geschrieben: 0, neu: [], zuPruefen: [], fraglich: [] },
+    p = NAME.test(karte ?? '') ? join(hier, 'konzept', karte + '.jsonl') : null;
+  let alt;
+  if (!p) {
+    fehler.push('Name der Karte ungültig');
+    return aus;
+  }
+  try {
+    alt = zeilenVon(p);
+  } catch {
+    fehler.push('Diese Karte gibt es nicht');
+    return aus;
+  }
+  if (!alt.length) {
+    fehler.push('Die Karte ist zu groß');
+    return aus;
+  }
+  if (!Array.isArray(schritte) || !schritte.length || schritte.length > 24) {
+    fehler.push('1 bis 24 Schritte');
+    return aus;
+  }
+  if (quelle !== null && !/^[\w-]{1,80}$/.test(quelle)) {
+    fehler.push('quelle ungültig');
+    return aus;
+  }
+  if (
+    quelle &&
+    alt.some((z) => {
+      try {
+        return JSON.parse(z).quelle === quelle;
+      } catch {
+        return false;
+      }
+    })
+  ) {
+    fehler.push('Steht schon in der Karte');
+    aus.schon = true;
+    return aus;
+  }
+  const vor = falte(alt, karte),
+    namen = new Set(['kern', kennung(vor.app)]);
+  for (const x of vor.punkte) {
+    namen.add(x.id);
+    namen.add(kennung(x.titel));
+  }
+  for (const z of alt)
+    try {
+      const v = JSON.parse(z);
+      if (v.eins) namen.add(kennung(v.eins[1]));
+    } catch {}
+  const gibt = (s) => typeof s === 'string' && namen.has(kennung(s)),
+    l = [];
+  schritte.forEach((v, i) => {
+    const sag = (m) => fehler.push(`Schritt ${i + 1}: ${m}`),
+      tat = v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(ERLAUBT).filter((k) => v[k] !== undefined) : [];
+    if (tat.length !== 1) return sag('genau eines von ' + Object.keys(ERLAUBT).join(', '));
+    const [k] = tat,
+      w = v[k],
+      fremd = Object.keys(v).filter((x) => x !== k && !ERLAUBT[k].includes(x));
+    if (fremd.length) return sag('nicht erlaubt: ' + fremd.join(', '));
+    for (const x of ERLAUBT[k])
+      if (v[x] !== undefined && !['haengt', 'vorschlag'].includes(x) && (typeof v[x] !== 'string' || v[x].length > 700))
+        return sag(`${x} muss ein Text sein`);
+    if (k === 'weg' || k === 'loese') {
+      if (!Array.isArray(w) || w.length !== 2 || !w.every(gibt) || kennung(w[0]) === kennung(w[1])) return sag('zwei vorhandene Punkte');
+      if (k === 'weg' && (!WIE.includes(v.wie) || !v.weil?.trim())) return sag('wie (' + WIE.join(', ') + ') und weil');
+    } else if (k === 'punkt') {
+      if (typeof w !== 'string' || !kennung(w)) return sag('Titel fehlt');
+      if (v.zu !== undefined && !gibt(v.zu)) return sag(`„${v.zu}“ gibt es nicht`);
+      if (v.art !== undefined && !ARTEN.includes(v.art)) return sag('Art unbekannt');
+      if (!gibt(w) && ((v.zu === undefined && v.art !== 'thema') || !v.satz)) return sag('ein neuer Punkt braucht zu und satz');
+      namen.add(kennung(w));
+    } else {
+      if (!gibt(w)) return sag(`„${w}“ gibt es nicht`);
+      if (kennung(w) === 'kern' || kennung(w) === kennung(vor.app)) return sag('nicht am Kern');
+      if (k === 'stand' && !['entschieden', 'offen'].includes(v.ist)) return sag('ist: entschieden oder offen');
+      if (k === 'geprueft' && (!['passt', 'fraglich'].includes(v.ergebnis) || !v.weil?.trim() || (v.durch !== undefined && !gibt(v.durch))))
+        return sag('ergebnis (passt, fraglich) und weil');
+      if (k === 'weg_damit') namen.delete(kennung(w));
+    }
+    l.push({ ...v, ...(quelle ? { quelle } : {}) });
+  });
+  if (fehler.length) return aus;
+  const nach = falte([...alt, ...l], karte),
+    war = new Map(vor.punkte.map((x) => [x.id, x.pruefung?.ist]));
+  {
+    const neu = nach.hinweise.filter((h) => !vor.hinweise.includes(h));
+    if (neu.length) {
+      fehler.push(...neu);
+      return aus;
+    }
+  }
+  aus.neu = nach.punkte.filter((x) => !war.has(x.id)).map((x) => x.id);
+  for (const [feld, ist] of [
+    ['zuPruefen', 'offen'],
+    ['fraglich', 'fraglich'],
+  ])
+    aus[feld] = nach.punkte.filter((x) => x.pruefung?.ist === ist && war.get(x.id) !== ist).map((x) => x.id);
+  if (!probe) {
+    haenge(hier, karte, l);
+    aus.geschrieben = l.length;
+  }
+  aus.ok = true;
+  return aus;
+}
+
 export function konzept(hier) {
   const d = join(hier, 'konzept'),
     ein = join(d, 'eingang');

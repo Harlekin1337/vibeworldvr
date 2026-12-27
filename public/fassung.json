@@ -1,1 +1,5 @@
-{ "fassung": 7.3, "stand": "2026-12-27", "neues": "Der Raum spricht jetzt Deutsch und Englisch" }
+{
+  "fassung": 7.4,
+  "stand": "2026-12-27",
+  "neues": "Aufträge aus dem Raum, Ergebnisse markieren und zurückgeben, Vorher und Jetzt nebeneinander"
+}

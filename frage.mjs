@@ -35,6 +35,15 @@ const warte = async (id, sek, solange = async () => true) => {
   }
   return null;
 };
+// a choice may write itself into the map (varianten[].karte, steps as in anleitung/konzept.md, `karte` = which map). A slip there must show now, not when the visitor chooses
+const pruefe = async (d) => {
+  const mit = (d.varianten ?? []).filter((v) => Array.isArray(v?.karte));
+  if (!mit.length) return;
+  const { trage } = await import('./konzept.mjs');
+  if (!d.karte) throw new Error('karte fehlt: der Name der Mindmap');
+  const schlecht = mit.flatMap((v) => trage(HIER, d.karte, v.karte, { probe: true }).fehler.map((f) => `${v.titel}: ${f}`));
+  if (schlecht.length) throw new Error(schlecht.join('\n'));
+};
 const [a, b, c] = process.argv.slice(2);
 if (a === '--hook') {
   let t = '';
@@ -80,6 +89,7 @@ if (a === '--hook') {
   fs.writeFileSync(A(b), JSON.stringify({ frage: d.frage, wahl: +c, titel: v.titel ?? v, weg: 'gesagt', zeit: new Date().toISOString() }));
 } else if (a && b) {
   const d = JSON.parse(fs.readFileSync(b, 'utf8'));
+  await pruefe(d);
   if (!(await da()).raum) {
     console.error('Niemand im Raum');
     process.exit(4);

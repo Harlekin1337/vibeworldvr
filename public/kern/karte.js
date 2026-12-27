@@ -17,6 +17,7 @@ const N = 192,
   SW = mobil ? 90 : 360,
   SJ = mobil ? 2400 : 13000,
   FORM = { kern: 0, thema: 1, idee: 2, frage: 3, entscheidung: 4, huerde: 5 },
+  PLATZ = 4,
   WIE = { teil: 0, braucht: 1, passt: 2, widerspricht: 3 };
 // Orange means the same as everywhere in the room: this needs the visitor (an open question, a point that has become doubtful). Blue and green stay free for work that runs or is finished.
 const TOENE = ['#ffd978', '#3fdcdc', '#ff7fc0', '#ab80ff', '#cdf56a', '#bfe0ff', '#ea70ff', '#ffe6c2', '#dcb48a'],
@@ -55,6 +56,9 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     torO: { value: new V() },
     torK: { value: 0 },
     torF: { value: 0 },
+    fZ: { value: Array.from({ length: PLATZ }, () => new THREE.Vector4()) },
+    fF: { value: Array.from({ length: PLATZ }, () => new THREE.Vector4()) },
+    fV: { value: new V() },
   };
   const punkteGeo = (n, s, rolle) => {
     const g = new THREE.BufferGeometry(),
@@ -158,8 +162,23 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
       'uniform vec3 torO; uniform float torK,torF;',
     );
   gT.setDrawRange(0, 1800);
+  // --- what a decision would change: strands from the globe the visitor points at to the points it touches. fZ = where to, how far grown · fF = colour, kind (0 easier, 1 harder, 2 new, 3 falls away) · fV = the globe
+  const gF = punkteGeo(PLATZ, mobil ? 220 : 700, (k, s) => k / s),
+    mF = stoff(
+      /* glsl */ `
+    vec4 Z=fZ[i],F=fF[i]; if(Z.w<.01){ gl_Position=vec4(0.,0.,9.,1.); return; } float art=F.w, r1=wer.z, r2=wer.w; bool ende=wurf.x>.80; vec3 D=Z.xyz-fV; float L=max(length(D),.01); D/=L; vec3 q=normalize(cross(D,vec3(.05,.1,1.))), n=cross(q,D), A=fV+D*.15, C=(A+Z.xyz)*.5+vec3(0.,.10*L,0.)+q*(r1>2.?0.:.06*L);
+    float schnell=art<.5?.55:art<1.5?.16:art<2.5?.40:.22, t=fract(wer.y+uhr*schnell*(.7+.6*r1)); if(t>Z.w*1.05&&!ende){ gl_Position=vec4(0.,0.,9.,1.); return; }
+    X=mix(mix(A,C,t),mix(C,Z.xyz,t),t); float w=floor(r1*3.)*2.0944+t*L*8.+uhr*.8, dick=(art>.5&&art<1.5?.030:.013)*pow(sin(t*3.1416),.6); vec3 s=strom(vec3(t*L*5.,r1*4.,float(i)*3.),uhr*.7); X+=(q*cos(w)+n*sin(w))*dick+s*.006;
+    c=mix(F.rgb,vec3(1.),.25*r2); h=(.55+.9*r2)*(.6+.9*exp(-pow((fract(t-uhr*schnell*1.3)-.5)*5.,2.))); gr=.0030+.0030*pow(r2,6.); fern=.0014;
+    if(art>2.5){ float f0=fract(r1*7.+uhr*.5); X+=vec3(0.,-.22*f0*f0*step(.55,r2),0.); h*=.55*(1.-f0*step(.55,r2)); }
+    if(ende){ float y=2.*fract(r1*5.3)-1., a=wer.y*6.28318+uhr*(.4+r2); vec3 k=vec3(cos(a)*sqrt(1.-y*y),y,sin(a)*sqrt(1.-y*y)); float weit=art>1.5&&art<2.5?.030+.16*fract(-uhr*.45+r2):.062+.02*sin(uhr*1.4+a); X=Z.xyz+k*weit; h=.9*smoothstep(.6,1.,Z.w)*(art>2.5?.45:1.); if(art>2.5) X.y-=.12*fract(uhr*.3+r2); }
+    h*=smoothstep(0.,.3,Z.w);`,
+      `uniform vec4 fZ[${PLATZ}],fF[${PLATZ}]; uniform vec3 fV;`,
+    );
+  gF.setDrawRange(0, PLATZ * (mobil ? 220 : 700));
   const teile = [];
   for (const [g, m, r] of [
+    [gF, mF, 7.2],
     [gW, mW, 5.2],
     [gP, mP, 5.4],
     [gJ, mJ, 5.5],
@@ -167,9 +186,9 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
   ]) {
     const o = new THREE.Points(g, m);
     o.renderOrder = r;
-    o.name = g === gJ ? 'wesen' : g === gT ? 'tor' : 'karte';
+    o.name = g === gJ ? 'wesen' : g === gT ? 'tor' : g === gF ? 'folgen' : 'karte';
     teile.push(o);
-    if (!mobil && g !== gT) {
+    if (!mobil && g !== gT && g !== gF) {
       const b = new THREE.Points(g, wieStoff(m, { unten: { value: 1 } }));
       b.material.depthTest = false;
       b.renderOrder = -9.8;
@@ -736,12 +755,144 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     p.blaetter = null;
   };
 
+  // --- What would change. While a question stands open and the visitor points at one of its globes, the points that this answer touches come forward and gather in a bow above the question, each with a sentence. Everything else steps back.
+  // They keep their order from left to right, so that he still knows where they live, and one faint strand leads home. Four have room, the first four of the list count.
+  const FOLGE = {
+    leichter: { art: 0, farbe: '#a8f0ff', satz: (q) => T('{0}: leichter', q) },
+    schwerer: { art: 1, farbe: '#ff8f9c', satz: (q) => T('{0}: schwerer', q) },
+    neu: { art: 2, farbe: '#ffeab8', satz: (q) => T('{0}: neu', q) },
+    faellt: { art: 3, farbe: '#b3a9c9', satz: (q) => T('{0}: entfällt', q) },
+  };
+  const folge = { an: false, liste: [], basis: null, frage: null, worte: new Map() },
+    _k = new V();
+  // the question that stands before the visitor, if there is one: nothing of the map may lie over it
+  const offeneFrage = () => {
+    const w = globalThis.raum?.werkstatt;
+    return w?.frage && ['offen', 'fragt', 'gewaehlt'].includes(w.phase) ? w : null;
+  };
+  function folgen(liste, von) {
+    if (!offen || wandelSoll || !Array.isArray(liste) || !liste.length || !von) {
+      folge.an = false;
+      for (const p of punkte.values()) p.folge = null;
+      return 0;
+    }
+    const da = new Set(),
+      neu = [];
+    for (const x of liste) {
+      const p = punkte.get(x?.id) ?? null,
+        f = Object.hasOwn(FOLGE, x?.wie ?? '') ? FOLGE[x.wie] : null,
+        titel = p?.titel || (x?.wie === 'neu' ? String(x.titel ?? '').slice(0, 32) : '');
+      if (!f || !titel || p?.art === 'kern' || p?.geht || da.has(x.id ?? titel)) continue;
+      da.add(x.id ?? titel);
+      neu.push({
+        p,
+        f,
+        wie: x.wie,
+        kopf: f.satz(titel),
+        satz: String(x.satz ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 110),
+        ort: new V(),
+      });
+      if (neu.length === PLATZ) break;
+    }
+    if (!neu.length) return folgen(null);
+    const w = offeneFrage();
+    if (!folge.an && ![...punkte.values()].some((p) => p.vor > 0.3)) folge.basis = null;
+    if (!folge.basis || folge.basis.l.distanceTo(gast) > 0.6) {
+      const m = w?.titel?.m;
+      _a.subVectors(m?.visible ? m.position : von, gast);
+      const d = Math.max(0.4, Math.hypot(_a.x, _a.z));
+      folge.basis = {
+        l: gast.clone(),
+        w: Math.atan2(_a.x, _a.z),
+        oben: m?.visible ? Math.atan2(_a.y + 0.045, d) : Math.atan2(von.y - gast.y, 1.3) + 20 * GRAD,
+      };
+    }
+    const b = folge.basis;
+    for (const e of neu) {
+      e.wo = 9;
+      if (e.p) {
+        nachWelt(e.p.sollOrt, _a).sub(b.l);
+        const x = Math.atan2(_a.x, _a.z) - b.w;
+        e.wo = -Math.atan2(Math.sin(x), Math.cos(x));
+      }
+      const j = e.wie + '|' + e.kopf + '|' + e.satz;
+      e.schild = folge.worte.get(j);
+      if (!e.schild)
+        folge.worte.set(
+          j,
+          (e.schild = schild(
+            [
+              { t: e.kopf, px: 46, dick: 650, farbe: e.f.farbe, zeilen: 2 },
+              ...(e.satz ? [{ t: e.satz, px: 43, farbe: '#f6f0fb', zeilen: 4, vor: 6 }] : []),
+            ],
+            { breit: 500, em: 1.4, dunst: 0.72 },
+          )),
+        );
+    }
+    neu.sort((x, y) => x.wo - y.wo);
+    const D = 1.7,
+      hoch = Math.max(...neu.map((e) => (e.schild.H * e.schild.em) / 48)) * GRAD,
+      eben = Math.min(b.oben + 1.2 * GRAD + hoch + 3.4 * GRAD, 36 * GRAD),
+      breit = 17.5 * GRAD;
+    b.eben = eben;
+    neu.forEach((e, i) => {
+      const w = b.w - (i - (neu.length - 1) / 2) * breit;
+      e.ort.set(b.l.x + Math.sin(w) * Math.cos(eben) * D, b.l.y + Math.sin(eben) * D, b.l.z + Math.cos(w) * Math.cos(eben) * D);
+    });
+    for (const p of punkte.values()) p.folge = null;
+    for (const e of neu)
+      if (e.p) {
+        e.p.folge = e;
+        if (!(e.p.vor > 0.01)) (e.p.vorOrt ??= new V()).copy(e.ort);
+      }
+    const war = folge.an && folge.von.distanceTo(von) < 0.02;
+    neu.forEach((e, i) => {
+      u.fF.value[i].set(..._f.set(e.f.farbe).toArray(), e.f.art);
+      u.fZ.value[i].w = war ? u.fZ.value[i].w : 0;
+    });
+    for (let i = neu.length; i < PLATZ; i++) u.fZ.value[i].w = 0;
+    (folge.von ??= new V()).copy(von);
+    u.fV.value.copy(von);
+    folge.frage = w?.frage?.id ?? null;
+    folge.liste = neu;
+    folge.an = true;
+    folge.seit = uhr;
+    return neu.length;
+  }
+  function folgeBild(dt) {
+    if (folge.an && (!offen || (folge.frage && offeneFrage()?.frage.id !== folge.frage))) folgen(null);
+    folge.liste.forEach((e, i) => {
+      const z = u.fZ.value[i];
+      const w = zu(z.w, folge.an ? 1 : 0, dt, folge.an ? 7 : 9);
+      _k.copy(e.p ? e.p.welt : e.ort);
+      if (!e.p) _k.y += 0.012 * Math.sin(uhr * 1.3 + i);
+      z.set(_k.x, _k.y, _k.z, w < 0.008 ? 0 : w);
+    });
+    const dran = new Set(folge.an ? folge.liste.map((e) => e.schild) : []);
+    for (const [j, s] of folge.worte) {
+      s.soll = dran.has(s) && uhr - folge.seit > 0.1 ? 1 : 0;
+      if (dran.has(s)) s.zuletzt = uhr;
+      else if (s.k < 0.02 && (uhr - s.zuletzt > 20 || !(s.zuletzt >= 0))) {
+        s.weg();
+        folge.worte.delete(j);
+      }
+    }
+    if (folge.an)
+      for (const e of folge.liste) {
+        e.schild.stelle(e.ort, 1.7, folge.basis.l, 1.7 * Math.tan(3.0 * GRAD));
+        felder.push(feld(e.schild));
+      }
+  }
+
   // pointing roughly is enough: the point nearest to the ray wins, and the one that has it keeps it a little
   const ziele = (h, sonst) => {
     let best = null,
       wert = 1;
     for (const p of punkte.values()) {
-      if (p.g < 1 || !draussen(p)) continue;
+      if (p.g < 1 || !draussen(p) || p.vor > 0.05) continue;
       _a.subVectors(p.welt, h.ort);
       const t = _a.dot(h.richt);
       if (t < 0.15) continue;
@@ -994,6 +1145,10 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
       return karte;
     },
     haende: null,
+    folgen,
+    get folgt() {
+      return folge.an ? folge.liste.map((e) => ({ id: e.p?.id ?? null, wie: e.wie, k: e.schild.k })) : null;
+    },
     get tut() {
       return tu.g && { q: tu.q?.id ?? null, tor: tu.tor, voll: tu.voll };
     },
@@ -1056,6 +1211,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
           Math.atan2(-_a.x, -_a.z),
         );
       }
+      if (!x) folgen(null);
       if (!x)
         for (const s of ['left', 'right', 'maus']) {
           const g = griff[s];
@@ -1460,8 +1616,9 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
         api.gemeldet = uhr;
         sende({ blick: blickWar });
       }
-      const zeigt = gezielt && uhr - gezielt.zeigt < 0.12 ? gezielt : null;
-      fokus = zeigt ?? bei;
+      const frageDa = !!offeneFrage(),
+        zeigt = gezielt && uhr - gezielt.zeigt < 0.12 ? gezielt : null;
+      fokus = folge.an ? null : (zeigt ?? bei);
       const nachbar = new Set(),
         kette = new Set();
       if (fokus && fokus.art !== 'kern') {
@@ -1485,7 +1642,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
       }
       {
         const j = juwel,
-          p = bei && wandel < 0.02 && offen ? bei : null;
+          p = bei && wandel < 0.02 && offen && !frageDa ? bei : null;
         if (j.p !== p) {
           j.k = Math.max(0, j.k - dt * 2.6);
           if (j.k === 0 || !j.p) {
@@ -1516,6 +1673,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
         for (const o of teile)
           if (o.name === 'wesen') o.visible &&= j.k > 0.01;
           else if (o.name === 'tor') o.visible &&= u.torK.value > 0.01;
+          else if (o.name === 'folgen') o.visible &&= folge.liste.some((_, i) => u.fZ.value[i].w > 0.01);
       }
       const e = wandel,
         maxP = { n: 0 };
@@ -1603,6 +1761,16 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
           p.glut = b;
           da *= 1 - klemm((p.drin - 0.86) / 0.14);
         }
+        // it comes forward because a decision would touch it, also out of the subject it has gone into
+        p.vor = zu(p.vor ?? 0, p.folge ? 1 : 0, dt, p.folge ? 8 : 5);
+        if (p.vor > 0.004) {
+          if (p.folge) {
+            p.vorOrt.lerp(p.folge.ort, 1 - Math.exp(-dt * 10));
+            if (p.fertig) p.besuch = uhr + 0.1;
+          }
+          p.welt.lerp(_w.copy(p.vorOrt).setY(p.vorOrt.y + 0.012 * Math.sin(uhr * 1.3 + a)), p.vor);
+          da = Math.max(da, gibt * p.vor);
+        } else p.vor = 0;
         if (e > 0 && wandelZiele) {
           const th = p.art === 'thema' ? p.id : p.thema,
             o = th && wandelZiele(th),
@@ -1618,9 +1786,27 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
         } else p.flog = 0;
         const gr = groesse(p) * Math.pow(lage.s, 0.45);
         p.r = gr * (1 + 7 * (p.flog ?? 0)) * (1 - 0.55 * weich(p.drin ?? 0)) * (1 + 0.7 * (p.glut ?? 0));
+        if (p.vor > 0) p.r += (0.034 + 0.016 * p.gewicht - p.r) * p.vor;
         const nah = klemm((1.75 - p.fern) / 0.7) * (p === fokus || p === bei ? 1 : 0.35);
         p.nah = zu(p.nah, nah, dt, 5);
-        p.hell = zu(p.hell, !fokus || nachbar.has(p.id) || fokus.art === 'kern' ? (p === zeigt ? 1.5 : 1) : 0.34, dt, 4);
+        p.hell = zu(
+          p.hell,
+          folge.an
+            ? p.folge
+              ? p.folge.wie === 'faellt'
+                ? 0.55
+                : 1.7
+              : 0.1
+            : frageDa && p.weit < 1.8
+              ? 0.3
+              : !fokus || nachbar.has(p.id) || fokus.art === 'kern'
+                ? p === zeigt
+                  ? 1.5
+                  : 1
+                : 0.34,
+          dt,
+          folge.an ? 9 : 4,
+        );
         p.ausbauJetzt = zu(p.ausbauJetzt ?? 0, p.ausbau.hat / p.ausbau.von, dt, 1.2);
         if (uhr >= (p.pruefAb ?? 0))
           p.pruef = zu(p.pruef, p.pruefung?.ist === 'fraglich' ? 2 : p.pruefung?.ist === 'offen' ? 1 : 0, dt, 2.5);
@@ -1685,8 +1871,13 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
         }
         w.stark2 = zu(w.stark2, w.stark, dt, 2);
         const dran = kette.has(w),
-          h =
-            w.wie === 'teil'
+          h = folge.an
+            ? w.a.folge && w.b.folge
+              ? 1.1
+              : w.a.folge || w.b.folge
+                ? 0.2
+                : 0.04
+            : w.wie === 'teil'
               ? fokus && fokus.art !== 'kern' && !dran
                 ? 0.3
                 : 0.85
@@ -1697,7 +1888,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
                   : fokus && fokus.art !== 'kern'
                     ? 0.1
                     : { braucht: 0.62, passt: 0.3, widerspricht: 0.8 }[w.wie];
-        if (!w.geht) w.hell = zu(w.hell, h * (1 - 0.7 * Math.max(w.a.vorschlag ? 1 : 0, w.b.vorschlag ? 1 : 0)), dt, 4);
+        if (!w.geht) w.hell = zu(w.hell, h * (1 - 0.7 * Math.max(w.a.vorschlag ? 1 : 0, w.b.vorschlag ? 1 : 0)), dt, folge.an ? 9 : 4);
         _f.set(w.wie === 'widerspricht' ? ROT : w.wie === 'braucht' ? '#cfe2ff' : w.wie === 'passt' ? '#e9d3ff' : w.b.ton);
         if (w.wie === 'braucht') _f.lerp(w.b.farbe, 0.35);
         dw[j] = w.a.i;
@@ -1746,7 +1937,18 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
   // The sheets of the point the visitor is at. They stand still in the room, left and right of the words in the middle, turned towards him: he turns his head to read, they do not run after him.
   function blattlage(dt) {
     const p =
-      bei && bei === juwel.p && juwel.k > 0.4 && !bei.haelt && bei.fern < 1.75 && bei.weit < 2.4 && wandel < 0.02 && offen ? bei : null;
+      bei &&
+      !folge.an &&
+      !offeneFrage() &&
+      bei === juwel.p &&
+      juwel.k > 0.4 &&
+      !bei.haelt &&
+      bei.fern < 1.75 &&
+      bei.weit < 2.4 &&
+      wandel < 0.02 &&
+      offen
+        ? bei
+        : null;
     if (auf.p !== p) {
       auf.p = p;
       auf.seit = uhr;
@@ -1808,6 +2010,17 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     _vorn.copy(blickR).setY(0).normalize();
     _rechts.set(-_vorn.z, 0, _vorn.x);
     zielBild(dt);
+    folgeBild(dt);
+    {
+      const w = offeneFrage();
+      if (w) {
+        const m = w.titel.m.position,
+          n = w.frage.varianten.length;
+        _a.subVectors(m, gast);
+        const x = Math.atan2(_a.dot(_rechts), _a.dot(_vorn));
+        felder.push({ x, y: -0.13, w: Math.max(1.0, (n - 1) * 0.39 + 0.42), h: 0.84 });
+      }
+    }
     // no word may lie over the being, nor over the one who stands beside it
     if (juwel.p && juwel.k > 0.3) {
       const q = juwel.p,
@@ -1829,7 +2042,15 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
         weit = gross ? 16 : 3.0 + 1.3 * p.gewicht;
       s.soll = 0;
       if (p.inhalt) p.inhalt.soll = 0;
-      if (p.g < 0.98 || !draussen(p) || p.seh < 0.25 || !(p.fern < weit || p === zeigt || p.hier > 0.5 || p === fokus)) continue;
+      if (
+        folge.an ||
+        p.vor > 0.05 ||
+        p.g < 0.98 ||
+        !draussen(p) ||
+        p.seh < 0.25 ||
+        !(p.fern < weit || p === zeigt || p.hier > 0.5 || p === fokus)
+      )
+        continue;
       liste.push([
         (p === zeigt ? 9 : 0) +
           (p === bei ? 10 : 0) +
@@ -1888,6 +2109,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
         fokus.fern > 3.4 ||
         n >= 4 ||
         (auf.p && auf.stehtAb) ||
+        folge.an ||
         (w.von !== fokus.id && w.nach !== fokus.id) ||
         w.wuchs < 1
       )
@@ -1937,6 +2159,8 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     mJ.dispose();
     gT.dispose();
     mT.dispose();
+    gF.dispose();
+    mF.dispose();
     tp.dispose();
     tw.dispose();
   };

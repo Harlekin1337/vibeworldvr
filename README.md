@@ -12,7 +12,7 @@ I built this with Claude, most of it in one night (27 December 2026). I describe
 
 ## The AI is not included
 
-VibeWorldVR is a translation layer. It displays what you and your AI are working on. You talk to the AI in its own app, outside the room, and the AI changes the room by writing small files into this folder.
+VibeWorldVR is a translation layer. It displays what you and your AI are working on. You talk to the AI in its own app, outside the room, and the AI changes the room by writing small files into this folder. A waiting command tells the AI when you give it a task, mark a result or decide something in the room.
 
 - **With an AI:** you need your own agent and account, and the agent needs access to this folder. I have only used Claude. Usage is billed by the provider of your AI.
 - **Without an AI:** the room runs, and you can move around, create the built-in objects, play music and switch environments. The mind map, the questions and anything built on request need an agent.
@@ -33,7 +33,9 @@ Someone from Spain would see English menus, talk Spanish with their AI and use "
 
 **Mind map.** Your agent adds a point for each idea while you talk, and connects points that depend on each other. If a new idea contradicts an older one, the older one turns orange and shows the reason. You point at something to fly there and read the details. The picture shows the invented example that comes with the project.
 
-**Questions.** The agent puts two to four answers in front of you as glowing spheres. You point at one and hold the trigger for a second.
+**Questions.** The agent puts two to four answers in front of you as glowing spheres. You point at one and hold the trigger for a second. While you point, the mind map shows what this choice would make easier, harder or unnecessary.
+
+**Rounds.** You hold a planned task for a second to hand it to your agent. The result opens as a window. You mark the spots you want changed, say one sentence to each and send it back. The next version then hangs beside the old one, with a line from each mark to what became of it. Your agent can also show up to three versions to choose from.
 
 **Portals.** Pictures, drawings and live websites open as floating windows. You can click and scroll, but not type.
 
@@ -108,6 +110,7 @@ There is no teleporting and no motion sickness protection. If you get sick easil
 
 - **Quest 3 through Virtual Desktop:** up to version 6.5. It felt smooth, but mostly ran at 65 frames per second instead of 72. I don't know why yet.
 - **Newer features,** such as the raven guiding you around and the English version, have only run in an emulated Quest 3.
+- **Rounds** have only run in an emulated Quest 3. The commands are tested, a whole project with an agent is not.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Environments:** only the lake has been seen in a headset. The deep sea needs about 1.4 times and the black hole 1.6 times as much graphics power.
 - **Linux:** the server and the screen view run. **macOS** is untested.
@@ -118,13 +121,15 @@ Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md
 
 | File | Result |
 |---|---|
+| `node runde.mjs warte` | waits until you give a task, mark a result or decide a question, then tells your agent |
+| `node runde.mjs zeig <work> <file>` | shows a result, next to the version before |
 | `portale/<name>.json` | opens a portal with a picture, a website or a drawing |
 | `fragen/<name>.json`, or `node frage.mjs` | asks a question; your answer is saved in `antworten/` |
 | `stand/<name>.json` | shows a task as working, finished or waiting for you |
 | `node konzept.mjs <map> …` | edits the mind map; `examples/photo-wall.jsonl` is an example |
 | `public/dinge/<name>.js` | adds a new object |
 
-More details: [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
+More details: [rounds](docs/rounds.md), [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
 
 ## Privacy
 

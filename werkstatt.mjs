@@ -8,6 +8,7 @@
 // Pictures that belong to a question or a result lie in fragen/bilder. It is for choices only: no permission for a tool and nothing that cannot be undone goes this way.
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { fuerRaum, auftragVon, melde, hoertZu } from './runde.mjs';
 const kurz = (s, n) =>
     String(s ?? '')
       .replace(/\s+/g, ' ')
@@ -59,9 +60,18 @@ export function liesFragen(hier, jetzt = Date.now()) {
               satz: kurz(x.satz, 110),
               farbe: /^#[0-9a-f]{6}$/i.test(x.farbe) ? x.farbe : null,
               bild: BILD.test(x.bild) ? x.bild : null,
+              folgen: (Array.isArray(x.folgen) ? x.folgen : [])
+                .slice(0, 4)
+                .map((f) => ({
+                  id: NAME.test(f?.id) ? f.id : null,
+                  was: kurz(f?.was, 28),
+                  wie: ['leichter', 'schwerer', 'neu', 'faellt'].includes(f?.wie) ? f.wie : 'neu',
+                  satz: kurz(f?.satz, 80),
+                }))
+                .filter((f) => f.id || f.was),
             }))
             .filter((x) => x.titel)
-        : [];
+        : []; /* folgen = what this choice changes elsewhere: shown while the visitor points at it */
     if (!kurz(d?.frage, 110) || v.length < 2) continue;
     const wahl = beantwortet ? lies(join(hier, 'antworten', f))?.wahl : undefined;
     aus.push({
@@ -111,6 +121,7 @@ export function liesArbeiten(hier, jetzt = Date.now()) {
             offen: kurz(e.offen, 110),
           }
         : null,
+      runde: d.zustand === 'fertig' ? fuerRaum(hier, f.slice(0, -5)) : null,
       seit: Math.round(t),
     });
   }
@@ -171,7 +182,13 @@ export function liesProjekt(hier, fragen, arbeiten) {
     const roh = x.d.orte.find((q) => kurz(q?.id, 40) === o.id).aufgaben,
       schon = new Set();
     o.aufgaben = (Array.isArray(roh) ? roh : [])
-      .map((a) => ({ id: kurz(a?.id, 60), titel: kurz(a?.titel, 30), satz: kurz(a?.satz, 110), dran: !!a?.dran }))
+      .map((a) => ({
+        id: kurz(a?.id, 60),
+        titel: kurz(a?.titel, 30),
+        satz: kurz(a?.satz, 110),
+        dran: !!a?.dran,
+        auftrag: auftragVon(hier, kurz(a?.id, 60)),
+      }))
       .filter((a) => NAME.test(a.id) && a.titel && !begonnen.has(a.id) && !schon.has(a.id) && schon.add(a.id))
       .sort((a, b) => b.dran - a.dran)
       .slice(0, 12);
@@ -195,15 +212,22 @@ export const STUFEN = ['konzept', 'entwickeln'],
     const s = lies(join(hier, 'stufe.json'))?.stufe;
     return STUFEN.includes(s) ? s : 'entwickeln';
   };
-export function werkstatt(hier) {
-  for (const o of ['projekte', 'fragen', 'fragen/bilder', 'antworten', 'stand']) fs.mkdirSync(join(hier, o), { recursive: true });
+// trage = writes steps of thinking into the map (konzept.mjs): a choice may bring its own along, then the map knows of the decision at once
+export function werkstatt(hier, { trage = null } = {}) {
+  for (const o of ['projekte', 'fragen', 'fragen/bilder', 'antworten', 'stand', 'runden']) fs.mkdirSync(join(hier, o), { recursive: true });
   const hoerer = new Set();
   let steht = '',
     brille = false;
   const jetzt = () => {
       const fragen = liesFragen(hier),
         arbeiten = liesArbeiten(hier);
-      return JSON.stringify({ stufe: liesStufe(hier), projekt: liesProjekt(hier, fragen, arbeiten), fragen, arbeiten });
+      return JSON.stringify({
+        stufe: liesStufe(hier),
+        projekt: liesProjekt(hier, fragen, arbeiten),
+        fragen,
+        arbeiten,
+        hoert: hoertZu(hier),
+      });
     },
     schau = () => {
       if (!hoerer.size) return;
@@ -213,7 +237,7 @@ export function werkstatt(hier) {
       for (const r of hoerer) r.write(`event: werkstatt\ndata: ${n}\n\n`);
     };
   let warte = null;
-  for (const o of ['projekte', 'fragen', 'antworten', 'stand'])
+  for (const o of ['projekte', 'fragen', 'antworten', 'stand', 'runden'])
     try {
       fs.watch(join(hier, o), () => {
         clearTimeout(warte);
@@ -222,7 +246,7 @@ export function werkstatt(hier) {
     } catch {}
   try {
     fs.watch(hier, (_, f) => {
-      if (f === 'stufe.json') {
+      if (f === 'stufe.json' || f === 'eingang-gelesen.json') {
         clearTimeout(warte);
         warte = setTimeout(schau, 120);
       }
@@ -283,7 +307,7 @@ export function werkstatt(hier) {
       console.error('Wo', e.message);
     }
   };
-  return (weg, q, r) => {
+  const antworte = (weg, q, r) => {
     if (weg === '/werkstatt' && q.method === 'GET') {
       r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
       steht = jetzt();
@@ -351,6 +375,21 @@ export function werkstatt(hier) {
           console.error('Antwort', e.message);
           return sende(r, 500, {});
         }
+        const roh = lies(join(hier, 'fragen', f.id + '.json')),
+          v = roh?.varianten?.[d.wahl];
+        let inKarte = false;
+        if (trage && Array.isArray(v?.karte))
+          try {
+            const e = trage(hier, roh.karte ?? liesProjekt(hier, [], [])?.id, v.karte, { quelle: `${f.id}-${f.seit}`.slice(-80) });
+            inKarte = e.ok;
+            if (!e.ok) console.error('Karte', e.fehler.join(' · '));
+          } catch (e) {
+            console.error('Karte', e.message);
+          }
+        /* the choice brings its steps of thinking along: the map knows of it at once and shows what has to be checked again */ if (
+          !f.id.startsWith('haken-')
+        )
+          melde(hier, { art: 'antwort', frage: f.id, text: f.frage, wahl: d.wahl, titel: f.varianten[d.wahl].titel, inKarte });
         sende(r, 200, {});
         schau();
       });
@@ -371,4 +410,5 @@ export function werkstatt(hier) {
     }
     return false;
   };
+  return Object.assign(antworte, { schau });
 }

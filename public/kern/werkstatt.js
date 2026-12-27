@@ -8,6 +8,8 @@ import { worte, baueKugel } from './lichtkugel.js';
 import { baueBank } from './werkbank.js';
 import { baueStufen } from './stufen.js';
 import { baueWo } from './wo.js';
+import { baueZeichen } from './zeichen.js';
+import { baueRunde } from './runde.js';
 import { baueAnkunft, baueSchleier } from './ankunft.js';
 import { T } from './sprache.js';
 const V = THREE.Vector3,
@@ -30,6 +32,12 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
     ankunft = baueAnkunft(szene),
     schleier = baueSchleier(szene, 2.3, 1.5),
     wo = baueWo();
+  const zeichen = baueZeichen(szene),
+    runde = baueRunde(szene, klang, zeichen),
+    folgeWort = Array.from({ length: 4 }, () => worte(szene, 0.52, 0.17, 1500)),
+    FOLGE = { leichter: '#8fffc4', schwerer: '#ffbe6b', neu: '#a9c9ff', faellt: '#ff8a7a' },
+    folgeSatz = folgeWort.map(() => '');
+  let folgeVon = -1;
   const bank = baueBank(szene, klang),
     stufen = baueStufen({
       karte,
@@ -103,7 +111,8 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
     _r = new V(),
     fertig = new Set(),
     anlass = baueAnlass(),
-    nebenan = new V();
+    nebenan = new V(),
+    blickW = new V(0, 0, -1);
   let missachtet = 0,
     grossBild = 0,
     F = null,
@@ -245,9 +254,64 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
     const t = _a.dot(z.richt);
     return t > 0.1 && _a.addScaledVector(z.richt, -t).length() < r + t * 0.012 ? t : null;
   };
+  bank.runde = runde;
+  bank.zeichen = zeichen;
+  // what a choice changes elsewhere, seen while he points at it: above the question, with a strand of light to each. In the map the points themselves show it (karte.folgen).
+  const folgen = (dt, gast, i) => {
+    const l = i >= 0 ? (F.varianten[i].folgen ?? []) : [],
+      o = i >= 0 ? S[i].ort : null,
+      inKarte = stufen.stufe === 'konzept' && karte?.folgen;
+    if (inKarte) {
+      if (folgeVon !== i) {
+        folgeVon = i;
+        api.gezeigteFolgen = karte.folgen(l.length ? l.map((f) => ({ ...f, titel: f.was || undefined })) : null, o) ?? 0;
+      }
+    } else if (folgeVon >= 0 && karte?.folgen) {
+      karte.folgen(null);
+    }
+    folgeVon = inKarte ? folgeVon : -1;
+    const hier = inKarte && api.gezeigteFolgen ? [] : l;
+    folgeWort.forEach((w, k) => {
+      const f = hier[k];
+      if (f) {
+        const name = f.was || daten.projekt?.orte.find((x) => x.id === f.id)?.name || karte?.punkte?.get(f.id)?.titel || f.id,
+          j = f.wie + name + f.satz;
+        if (folgeSatz[k] !== j) {
+          folgeSatz[k] = j;
+          w.schreibe([
+            { text: name, px: 54, dick: 600, farbe: '#fff6ea' },
+            {
+              text:
+                T({ leichter: 'wird leichter', schwerer: 'wird schwerer', neu: 'kommt dazu', faellt: 'fällt weg' }[f.wie]) +
+                (f.satz ? ': ' + f.satz : ''),
+              px: 42,
+              dick: 500,
+              farbe: FOLGE[f.wie],
+              zeilen: 3,
+            },
+          ]);
+        }
+        w.m.position.copy(mitte).addScaledVector(u.quer.value, (k - (hier.length - 1) / 2) * 0.54);
+        w.m.position.y += 0.33;
+        w.m.lookAt(gast);
+        _r.copy(w.m.position);
+        _r.y -= 0.07;
+        zeichen.strang('f' + k, o, _r, FOLGE[f.wie], { bogen: 0.05, hell: 0.9 });
+        if (orte?.orte?.some((x) => x.id === f.id) && stufen.stufe !== 'konzept') {
+          _r.y += 0.16;
+          zeichen.strang('g' + k, _r, orte.platz(f.id).licht, FOLGE[f.wie], { bogen: 0.04, hell: 0.7 });
+        }
+      }
+      w.u.da.value = zu(w.u.da.value, f ? 1 : 0, dt, f ? 8 : 12);
+      w.m.visible = w.u.da.value > 0.01;
+    });
+  };
   const api = {
     daten,
     bank,
+    runde,
+    zeichen,
+    folgeWort,
     stufen,
     ankunft,
     wink,
@@ -284,12 +348,17 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
     },
     // beside the open question, for a being that would otherwise float in front of it
     neben: (x) =>
-      ['offen', 'fragt'].includes(phase) && x
+      x && !F && bank.nah >= 0 && !runde.offen && bank.D[bank.nah].heran > 0.2
         ? nebenan
-            .copy(mitte)
-            .addScaledVector(u.quer.value, x + (F.varianten.length - 3) * 0.22)
-            .setY(mitte.y + 0.3)
-        : null,
+            .copy(bank.D[bank.nah].ort)
+            .addScaledVector(_r.set(-blickW.z, 0, blickW.x), x * 0.72)
+            .setY(bank.D[bank.nah].ort.y + 0.22)
+        : ['offen', 'fragt'].includes(phase) && x
+          ? nebenan
+              .copy(mitte)
+              .addScaledVector(u.quer.value, x + (F.varianten.length - 3) * 0.22)
+              .setY(mitte.y + 0.3)
+          : null,
     nimm(d) {
       if (d.projekt?.orte)
         d = {
@@ -313,21 +382,26 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
           }
         } /* said aloud: the globe answers all the same */
       }
-      bank.nimm([
-        ...daten.arbeiten,
-        ...(daten.projekt?.orte ?? []).flatMap((o) =>
-          (o.aufgaben ?? []).map((a) => ({
-            id: 'aufgabe-' + a.id,
-            titel: a.titel,
-            was: a.satz,
-            ort: o.id,
-            zustand: 'geplant',
-            dran: a.dran,
-            schritte: [],
-            ergebnis: null,
-          })),
-        ),
-      ]);
+      bank.nimm(
+        [
+          ...daten.arbeiten,
+          ...(daten.projekt?.orte ?? []).flatMap((o) =>
+            (o.aufgaben ?? []).map((a) => ({
+              id: 'aufgabe-' + a.id,
+              titel: a.titel,
+              was: a.satz,
+              ort: o.id,
+              zustand: 'geplant',
+              dran: a.dran,
+              auftrag: a.auftrag,
+              schritte: [],
+              ergebnis: null,
+            })),
+          ),
+        ],
+        !!daten.hoert,
+      );
+      runde.nimm(daten.arbeiten);
       orte?.nimm?.((daten.projekt?.orte ?? []).map((o) => ({ ...o, arbeiten: daten.arbeiten.filter((a) => a.ort === o.id) })));
       stufen.nimm(daten.stufe);
     },
@@ -393,7 +467,13 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
       }
       return { weit, puls: z.start ? [0.5, 30] : neu ? [0.15, 10] : null };
     },
-    bild(
+    bild(dt, gast, blick, ki, opt = {}) {
+      zeichen.bild(dt);
+      this.male(dt, gast, blick, ki, opt);
+      runde.bild(dt, gast, blick, ki);
+      if (!F && folgeWort.some((w) => w.m.visible)) folgen(dt, gast, -1);
+    },
+    male(
       dt,
       gast,
       blick,
@@ -437,6 +517,7 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
         const bei = bank.nah >= 0 ? bank.D[bank.nah].a : null,
           R_ = globalThis.raum,
           portalAuf = portal?.offen[0];
+        blickW.set(blick.x, 0, blick.z).normalize();
         wo.bild(dt, gast, blick, {
           ort: da || null,
           reist: unterwegs,
@@ -444,13 +525,15 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
           offen:
             phase === 'offen'
               ? 'Frage: ' + F.frage
-              : portalAuf
-                ? 'Portal: ' + (portalAuf.titel || portalAuf.wo || '')
-                : bei
-                  ? 'Arbeit: ' + bei.titel
-                  : R_?.menue?.offen
-                    ? 'Bedienfeld'
-                    : null,
+              : runde.offen
+                ? `Ergebnis: ${daten.arbeiten.find((a) => a.id === runde.arbeit)?.titel ?? ''} (${runde.marken.length} Stellen markiert)`
+                : portalAuf
+                  ? 'Portal: ' + (portalAuf.titel || portalAuf.wo || '')
+                  : bei
+                    ? 'Arbeit: ' + bei.titel
+                    : R_?.menue?.offen
+                      ? 'Bedienfeld'
+                      : null,
           wartet: offene
             .map((f) => 'Frage: ' + f.frage)
             .concat(
@@ -570,6 +653,7 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
       if (!breit && phase !== 'kommt') for (const s of S) s.halt = 0;
       const gemeint = griff.z ? griff.i : ueber;
       ueber = -1;
+      folgen(dt, gast, phase === 'offen' ? gemeint : phase === 'fragt' ? wahl : -1);
       if (phase === 'gewaehlt' && uhr > 0.55) saat.copy(ki);
       u.saat.value.copy(saat);
       _a.subVectors(gast, breit ? mitte : saat)
@@ -667,7 +751,9 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
           t.m.lookAt(gast);
         }
       }
-      const tt = klemm(auf * 3 - 1.6) * (phase === 'offen' ? 1 - grossBild : phase === 'fragt' ? 0.7 : 0);
+      const tt =
+        klemm(auf * 3 - 1.6) *
+        (phase === 'offen' ? 1 - Math.max(grossBild, folgeWort[0].u.da.value) : phase === 'fragt' && !folgeWort[0].m.visible ? 0.7 : 0);
       titel.u.da.value = zu(titel.u.da.value, tt, dt, tt ? 7 : 12);
       titel.m.visible = titel.u.da.value > 0.01;
       if (titel.m.visible) {
@@ -685,7 +771,12 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
         spaeter.m.lookAt(gast);
       }
       spaeter.zeigt = false;
-      wink.u.da.value = zu(wink.u.da.value, phase === 'offen' && konnte < 3 ? klemm(auf * 3 - 2) : 0, dt, 9);
+      wink.u.da.value = zu(
+        wink.u.da.value,
+        phase === 'offen' && konnte < 3 ? klemm(auf * 3 - 2) * (1 - folgeWort[0].u.da.value) : 0,
+        dt,
+        9,
+      );
       wink.m.visible = wink.u.da.value > 0.01;
       if (wink.m.visible) {
         wink.m.position.copy(mitte);
@@ -716,6 +807,7 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
   api.raus = () => {
     if (draht.aufWerkstatt === nimm) draht.aufWerkstatt = null;
     for (const k of kugeln) k.b.bild.value?.dispose();
+    runde.raus();
     bank.raus();
   };
   return api;

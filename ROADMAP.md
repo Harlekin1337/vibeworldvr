@@ -11,7 +11,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 | Environments | Nebelsee with four moods | deep sea, black hole, salt flat |
 | Companion | orb and raven, changing shape, moving along with the voice of the AI | raven showing you around, fetching objects, landing on your hand |
 | Objects | create, grab, throw | resize with both hands |
-| Mind map and projects | mind map, landmarks, flying to them, answering questions, watch, portals | turning an idea from the mind map into a task |
+| Mind map and projects | mind map, landmarks, flying to them, answering questions, watch, portals | turning an idea from the mind map into a task, giving it to the agent, marking results, comparing with the version before |
 | Input | controllers | hand tracking |
 | Language | German | English |
 
@@ -27,7 +27,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 ## Mind map and development
 
 - Develop a small website from the first idea to a tested version without leaving the room. This has not been tried yet.
-- Compare versions of a result side by side and go back to an older one.
+- Go back to an older version of a result.
 - Get a short summary when you enter: what is finished, what needs an answer.
 - Test it with agents other than Claude. They need to read and write files and run commands.
 - Work on several projects. At the moment the room shows one at a time.

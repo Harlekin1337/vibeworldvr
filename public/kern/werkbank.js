@@ -3,6 +3,7 @@
 import { THREE } from '../vendor/iwsdk.js';
 import { geteilt, mobil, wuerfler, wieStoff, AUSGABE } from './luft.js';
 import { worte, baueKugel } from './lichtkugel.js';
+import { baueSchleier } from './ankunft.js';
 import { T } from './sprache.js';
 const V = THREE.Vector3,
   klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
@@ -77,7 +78,8 @@ export function baueBank(szene, klang) {
     })),
     schilder = D.map(() => worte(szene, 0.56, 0.15, 1500)),
     mehr = worte(szene, 0.84, 0.5, 1500),
-    schau = baueKugel(szene, 1);
+    schau = baueKugel(szene, 1),
+    schleier = baueSchleier(szene, 1.1, 0.7);
   const mitte = new V(NaN),
     blickR = new V(),
     _a = new V(),
@@ -90,7 +92,8 @@ export function baueBank(szene, klang) {
     gesehen = new Map();
   }
   const kennt = (a) => a.id + '.' + a.seit,
-    versunken = (a) => a.zustand === 'fertig' && Date.now() - (gesehen.get(kennt(a)) ?? Infinity) > 60000;
+    versunken = (a) =>
+      a.zustand === 'fertig' && a.runde?.rueck?.urteil !== 'anders' && Date.now() - (gesehen.get(kennt(a)) ?? Infinity) > 60000;
   let liste = [],
     imPortal = null,
     gingAuf = false,
@@ -102,16 +105,36 @@ export function baueBank(szene, klang) {
     steht = '',
     redeUhr = 0,
     bildVon = null,
-    still = false;
+    still = false,
+    hoert = false;
+  const halten = { h: null, i: -1, t: 0, war: false }; // halten = a planned thing that is being held: after a second Claude is asked to begin
   const beschrifte = (i) => {
     const a = D[i].a,
       ist =
         a.zustand === 'fertig'
-          ? T(a.ergebnis?.geprueft ? 'fertig und geprüft' : 'fertig')
+          ? a.runde?.rueck
+            ? T(
+                a.runde.rueck.urteil === 'passt'
+                  ? 'von dir bestätigt'
+                  : a.runde.rueck.gelesen
+                    ? 'Claude hat deine Rückmeldung'
+                    : 'Rückmeldung liegt bereit',
+              )
+            : (a.runde?.nr > 1 ? T('Runde {0}', a.runde.nr) + ', ' : '') + T(a.ergebnis?.geprueft ? 'fertig und geprüft' : 'fertig')
           : a.zustand === 'braucht'
             ? T('braucht dich')
             : a.zustand === 'geplant'
-              ? T(a.dran ? 'als Nächstes' : 'geplant')
+              ? T(
+                  a.auftrag === 'gelesen'
+                    ? 'Claude hat den Auftrag'
+                    : a.auftrag
+                      ? hoert
+                        ? 'Auftrag ist unterwegs'
+                        : 'Auftrag wartet auf eine KI'
+                      : a.dran
+                        ? 'als Nächstes'
+                        : 'geplant',
+                )
               : a.schritte.length
                 ? T('{0} von {1} Schritten', a.schritte.filter((s) => s.fertig).length, a.schritte.length)
                 : T('läuft'),
@@ -125,7 +148,7 @@ export function baueBank(szene, klang) {
   };
   const erzaehle = (a) => {
     const e = a.ergebnis,
-      j = JSON.stringify([a.titel, a.was, a.schritte, e]);
+      j = JSON.stringify([a.titel, a.was, a.schritte, e, a.auftrag]);
     if (j === steht) return;
     steht = j;
     mehr.schreibe(
@@ -143,6 +166,21 @@ export function baueBank(szene, klang) {
           ]
         : [
             { text: a.was, px: 54, dick: 500, farbe: '#fff6ea', zeilen: 2 },
+            ...(a.zustand === 'geplant' && !a.auftrag
+              ? [{ text: T('Trigger halten: Claude soll anfangen'), px: 48, dick: 600, farbe: '#ffc587', luft: 12 }]
+              : a.auftrag
+                ? [
+                    {
+                      text: T(
+                        a.auftrag === 'gelesen' ? 'Claude hat den Auftrag' : hoert ? 'Auftrag ist unterwegs' : 'Auftrag wartet auf eine KI',
+                      ),
+                      px: 48,
+                      dick: 600,
+                      farbe: HELL.arbeitet,
+                      luft: 12,
+                    },
+                  ]
+                : []),
             ...a.schritte
               .slice(0, 7)
               .map((s, i) => ({
@@ -179,8 +217,11 @@ export function baueBank(szene, klang) {
       return D.filter((d) => d.a && !d.geht).map((d) => d.a);
     },
     mitte,
-    nimm(l) {
+    runde: null,
+    zeichen: null,
+    nimm(l, h = false) {
       liste = l;
+      hoert = h;
     },
     lasse() {
       nah = -1;
@@ -191,6 +232,26 @@ export function baueBank(szene, klang) {
     }, // where it stands and which way one looks at it
     bediene(h) {
       if (still) return null;
+      if (halten.h === h) {
+        const d = D[halten.i];
+        if (h.druck && h.da && !h.ende && d.a?.zustand === 'geplant' && !d.a.auftrag) {
+          if (halten.t < 1) return { weit: 0, puls: [0.06 + 0.22 * halten.t, 12] };
+          const a = d.a;
+          halten.h = null;
+          a.auftrag = 'offen';
+          for (const j of [62, 69, 76]) klang?.ton?.(j, 0.11, 0, (j - 62) * 0.012);
+          fetch('./runde/los', {
+            method: 'POST',
+            body: JSON.stringify({ aufgabe: a.id.replace(/^aufgabe-/, ''), titel: a.titel, satz: a.was, ort: a.ort }),
+          }).catch(() => {
+            a.auftrag = null;
+          });
+          return { weit: 0, puls: [0.8, 80] };
+        }
+        if (halten.war && halten.t < 0.4) nah = -1;
+        halten.h = null;
+        return { weit: 0 };
+      }
       const start = h.start && !(h.hand && redeUhr > 0);
       /* a bare hand that moves while the visitor talks opens and closes nothing */ let i = -1,
         weit = 1e9;
@@ -213,7 +274,14 @@ export function baueBank(szene, klang) {
       ueber = i;
       if (neu) klang?.tipp?.();
       if (start) {
-        nah = nah === i ? -1 : i;
+        const g = D[i].a.zustand === 'geplant' && !D[i].a.auftrag;
+        if (g) {
+          halten.h = h;
+          halten.i = i;
+          halten.t = 0;
+          halten.war = nah === i;
+          nah = i;
+        } else nah = nah === i ? -1 : i;
         klang?.waehlt?.();
       }
       return { weit, puls: start ? [0.5, 30] : neu ? [0.12, 10] : null };
@@ -221,17 +289,23 @@ export function baueBank(szene, klang) {
     // With places: at a place lies what belongs there, in the middle of the lake what belongs nowhere, on the way nothing. Without them the bench stands beside the entrance.
     bild(dt, gast, blick, { drin, still: st, orte = null, fort = false, portal = null, redet = false }) {
       redeUhr = redet ? 1.2 : redeUhr - dt;
+      if (halten.h) {
+        halten.t = Math.min(1, halten.t + dt);
+        const d = D[halten.i];
+        if (d.a && halten.t > 0.15) api.zeichen?.ring('los', d.ort, 0.16, '#ffc587', { voll: halten.t, hell: 2.8 });
+      }
       // with a portal a picture or a page opens in there, out of the thing itself; the thing then stays where it is, and goes to rest when the portal closes
       const e_ = nah >= 0 ? D[nah].a?.ergebnis : null,
         durch = portal && (e_?.adresse || e_?.bild) ? D[nah].a.id : null;
       if (durch && durch !== imPortal) {
         imPortal = durch;
         gingAuf = false;
-        portal.zeige({
-          ...(e_.adresse ? { adresse: e_.adresse } : { bild: './werkstatt/bild/' + e_.bild }),
-          titel: D[nah].a.titel + (e_.geprueft ? '' : ' · ' + T('noch nicht geprüft')),
-          von: D[nah].ort,
-        });
+        if (!(D[nah].a.runde && api.runde?.oeffne(D[nah].a, D[nah].ort)))
+          portal.zeige({
+            ...(e_.adresse ? { adresse: e_.adresse } : { bild: './werkstatt/bild/' + e_.bild }),
+            titel: D[nah].a.titel + (e_.geprueft ? '' : ' · ' + T('noch nicht geprüft')),
+            von: D[nah].ort,
+          });
       } else if (imPortal && !durch) {
         if (gingAuf && nah < 0) portal?.schliesse();
         imPortal = null;
@@ -348,10 +422,12 @@ export function baueBank(szene, klang) {
         }
         d.heran = zu(d.heran, nah === i && !imPortal ? 1 : 0, dt, 4);
         _a.copy(d.soll);
+        if (d.heran < 0.01) d.vorDa = false;
         if (d.heran > 0.001) {
           const w = weich(klemm(d.heran)),
             v = (d.vor ??= new V());
-          if (nah === i && d.heran < 0.1) {
+          if (nah === i && (d.heran < 0.1 || !d.vorDa)) {
+            d.vorDa = true;
             v.copy(blick).setY(0).normalize().multiplyScalar(1.15).add(gast);
             v.y = gast.y + 0.02;
           }
@@ -435,6 +511,12 @@ export function baueBank(szene, klang) {
         else mehr.m.position.y += 0.2 + (mehr.hoehe - 0.25) * l;
         mehr.m.scale.setScalar(l);
         mehr.m.lookAt(gast);
+      }
+      schleier.zeige(nah >= 0 && !imPortal ? mehr.u.da.value * 0.85 : 0);
+      if (schleier.m.visible) {
+        schleier.m.position.copy(mehr.m.position).addScaledVector(_b.subVectors(mehr.m.position, gast).normalize(), 0.15);
+        schleier.m.position.y += 0.04;
+        schleier.m.lookAt(gast);
       }
       letzter = ueber;
       ueber = -1;

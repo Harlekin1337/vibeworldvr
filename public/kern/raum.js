@@ -577,6 +577,14 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     z.war = null;
     if (!menue.offen && werkstatt.offen && inWerkstatt()) return null;
     if (threads.offen && !menue.offen && !(z.start && z.hand && haende.redet) && inThreads()) return null;
+    if (portal.offen.length && !menue.offen && werkstatt.runde?.offen) {
+      const q = werkstatt.runde.bediene(z);
+      if (q) {
+        if (q.puls) zeiger.puls(z, ...q.puls);
+        zeiger.zeige(z, q.weit, dt);
+        return null;
+      }
+    }
     if (!portal.offen.length) z.portalWar = null;
     else {
       const po = portal.bediene(z, dt, Math.min(trifftKi(z) ?? 1e9, dinge.suche(z.ort, z.richt, z.seite !== 'maus')?.weit ?? 1e9), {
@@ -1088,6 +1096,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         Object.values(r.zeiger.z).every((z) => !r.portal?.haelt(z)) &&
         !r.karte?.greift &&
         !r.werkstatt?.haelt &&
+        !r.werkstatt?.runde?.offen &&
         !r.ki.wandelt &&
         Object.values(r.zeiger.z).every((z) => !z.schafft && !z.haelt && !z.regler) &&
         (!(werk.ist('dinge') || werk.ist('funken')) || r.dinge.liste.every((d) => d.zustand === 'da')),

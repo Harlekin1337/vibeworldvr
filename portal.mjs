@@ -8,7 +8,8 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 const kurz = (s, n) =>
     String(s ?? '')
       .replace(/\s+/g, ' ')
@@ -99,6 +100,45 @@ export function chromePfad() {
       : ['/usr/bin/google-chrome', '/usr/bin/chromium']),
   ].find((x) => x && fs.existsSync(x));
 }
+const schalter = (ordner, dicht, sprachen) => [
+  '--headless=new',
+  '--remote-debugging-pipe',
+  '--user-data-dir=' + ordner,
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--hide-scrollbars',
+  '--mute-audio',
+  '--disable-gpu',
+  '--num-raster-threads=2',
+  '--disable-extensions',
+  '--disable-sync',
+  '--disable-background-networking',
+  '--accept-lang=' + sprachen,
+  '--force-device-scale-factor=' + dicht,
+];
+const ROHR = { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true };
+// what comes out of the pipe: messages, each ended by a zero
+const lausche = (k, hoere) => {
+  let teile = [];
+  k.stdio[3].on('error', () => {});
+  k.stdio[4].on('error', () => {});
+  k.stdio[4].on('data', (d) => {
+    let a = 0,
+      i;
+    while ((i = d.indexOf(0, a)) >= 0) {
+      teile.push(d.subarray(a, i));
+      const t = Buffer.concat(teile).toString('utf8');
+      teile = [];
+      a = i + 1;
+      try {
+        hoere(JSON.parse(t));
+      } catch (e) {
+        console.error('Portal', e.message);
+      }
+    }
+    if (a < d.length) teile.push(d.subarray(a));
+  });
+};
 function baueBrowser(hier, eigene, { mehr = [], neues }) {
   let kind = null,
     bereit = null,
@@ -136,50 +176,11 @@ function baueBrowser(hier, eigene, { mehr = [], neues }) {
     (bereit ??= (async () => {
       const pfad = chromePfad();
       if (!pfad) throw new Error('Chrome nicht gefunden');
-      const k = (kind = spawn(
-        pfad,
-        [
-          '--headless=new',
-          '--remote-debugging-pipe',
-          '--user-data-dir=' + join(hier, 'portal-browser'),
-          '--no-first-run',
-          '--no-default-browser-check',
-          '--hide-scrollbars',
-          '--mute-audio',
-          '--disable-gpu',
-          '--num-raster-threads=2',
-          '--disable-extensions',
-          '--disable-sync',
-          '--disable-background-networking',
-          '--accept-lang=' + raumsprache.liste(),
-          '--force-device-scale-factor=' + DICHT,
-          ...mehr,
-          'about:blank',
-        ],
-        { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true },
-      ));
+      const k = (kind = spawn(pfad, [...schalter(join(hier, 'portal-browser'), DICHT, raumsprache.liste()), ...mehr, 'about:blank'], ROHR));
       try {
         os.setPriority(k.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
       } catch {} // the headset always comes first
-      let teile = [];
-      k.stdio[3].on('error', () => {});
-      k.stdio[4].on('error', () => {});
-      k.stdio[4].on('data', (d) => {
-        let a = 0,
-          i;
-        while ((i = d.indexOf(0, a)) >= 0) {
-          teile.push(d.subarray(a, i));
-          const t = Buffer.concat(teile).toString('utf8');
-          teile = [];
-          a = i + 1;
-          try {
-            hoere(JSON.parse(t));
-          } catch (e) {
-            console.error('Portal', e.message);
-          }
-        }
-        if (a < d.length) teile.push(d.subarray(a));
-      });
+      lausche(k, hoere);
       k.on('error', () => ende(k));
       k.on('exit', () => ende(k));
       await ruf('Target.setDiscoverTargets', { discover: true });
@@ -401,6 +402,153 @@ function baueBrowser(hier, eigene, { mehr = [], neues }) {
       } catch {}
     },
   };
+}
+
+// ---- a photograph of a website: opens it, waits until it stands still, writes a JPG. Works without the room, too:  node portal.mjs knips <address> <file.jpg>
+// It takes a Chrome of its own with a brand-new empty profile that is thrown away afterwards; the profile of the portals can only be used by one Chrome at a time, and the room may be running.
+export async function knips(hier, adresse, ziel, { breit = 1440, hoch = 900, dunkel = false, frist = 20000 } = {}) {
+  const anfang = Date.now(),
+    rest = () => frist - (Date.now() - anfang),
+    schlaf = (ms) => new Promise((ja) => setTimeout(ja, Math.max(0, ms))),
+    fehler = (t) => {
+      throw new Error(t);
+    };
+  let u;
+  try {
+    u = new URL(adresse);
+  } catch {
+    fehler('Das ist keine vollständige Adresse: ' + kurz(adresse, 120));
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') fehler('Nur Adressen mit http oder https gehen, nicht ' + u.protocol);
+  if (!/\.jpe?g$/i.test(ziel ?? '')) fehler('Die Zieldatei muss auf .jpg enden');
+  const datei = isAbsolute(ziel) ? ziel : resolve(hier, ziel),
+    w = Math.round(breit),
+    h = Math.round(hoch);
+  if (!(w >= 200 && w <= 3840 && h >= 200 && h <= 8000)) fehler('Breite 200 bis 3840, Höhe 200 bis 8000 Punkte');
+  const pfad = chromePfad();
+  if (!pfad) fehler('Chrome nicht gefunden');
+  const ordner = fs.mkdtempSync(join(os.tmpdir(), 'blood-knips-')),
+    k = spawn(pfad, [...schalter(ordner, 1, raumsprache.liste()), 'about:blank'], ROHR);
+  try {
+    os.setPriority(k.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+  } catch {}
+  let n = 0,
+    S = null,
+    zu = false,
+    antwort = null,
+    geladen = false,
+    ruhig = false,
+    abbruch;
+  const wartet = new Map(),
+    vorbei = new Promise((_, nein) => {
+      abbruch = (t) => {
+        zu = true;
+        nein(new Error(t));
+      };
+    });
+  vorbei.catch(() => {});
+  const ruf = (method, params = {}, sessionId = S) =>
+      new Promise((ja, nein) => {
+        if (zu && method !== 'Browser.close') return nein(new Error('Browser ist zu'));
+        const id = ++n;
+        wartet.set(id, [ja, nein]);
+        k.stdio[3].write(JSON.stringify({ id, method, params, sessionId: sessionId ?? undefined }) + '\0');
+      }),
+    still = (...a) => ruf(...a).catch(() => {});
+  const aus = new Promise((ja) => {
+    k.on('exit', ja);
+    k.on('error', ja);
+  });
+  k.on('error', () => abbruch('Der Browser startet nicht'));
+  k.on('exit', () => abbruch('Der Browser hat sich beendet'));
+  const uhr = setTimeout(() => abbruch(`Die Seite war nach ${Math.round(frist / 1000)} Sekunden nicht fertig`), frist);
+  lausche(k, (m) => {
+    if (m.id) {
+      const x = wartet.get(m.id);
+      wartet.delete(m.id);
+      return m.error ? x?.[1](new Error(m.error.message)) : x?.[0](m.result);
+    }
+    const p = m.params;
+    if (m.method === 'Network.responseReceived' && p.type === 'Document' && p.frameId === haupt) antwort = p.response;
+    else if (m.method === 'Page.lifecycleEvent' && p.frameId === haupt) {
+      if (p.name === 'init') geladen = ruhig = false;
+      else if (p.name === 'load') geladen = true;
+      else if (p.name === 'networkIdle') ruhig = true;
+    } else if (m.method === 'Page.javascriptDialogOpening')
+      still('Page.handleJavaScriptDialog', { accept: p.type === 'alert' || p.type === 'beforeunload' });
+    else if (m.method === 'Inspector.targetCrashed') abbruch('Die Seite ist abgestürzt');
+  });
+  let haupt = null;
+  const arbeit = async () => {
+    await ruf('Browser.setDownloadBehavior', { behavior: 'deny' }, null);
+    const kennung = (await ruf('Browser.getVersion', {}, null)).userAgent.replace('Headless', '');
+    const { targetId } = await ruf('Target.createTarget', { url: 'about:blank' }, null);
+    S = (await ruf('Target.attachToTarget', { targetId, flatten: true }, null)).sessionId;
+    haupt = targetId;
+    await ruf('Page.enable');
+    await ruf('Network.enable');
+    await ruf('Page.setLifecycleEventsEnabled', { enabled: true });
+    await ruf('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await still('Emulation.setUserAgentOverride', { userAgent: kennung, acceptLanguage: raumsprache.liste() });
+    if (dunkel) await still('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    geladen = ruhig = false;
+    const a = await ruf('Page.navigate', { url: u.href });
+    if (a.errorText)
+      fehler(
+        a.errorText === 'net::ERR_ABORTED'
+          ? 'Unter der Adresse liegt keine Seite, die sich zeigen lässt'
+          : /NAME_NOT|INTERNET|CONNECTION|TIMED|ADDRESS|TUNNEL|PROXY/.test(a.errorText)
+            ? 'Die Seite ist nicht erreichbar'
+            : `Die Seite lässt sich nicht öffnen (${a.errorText.replace('net::', '')})`,
+      );
+    if (antwort?.status >= 400) fehler(`Die Seite antwortet mit Fehler ${antwort.status}`);
+    // loaded and nothing under way any more; a page that never stops loading is taken as it is after a while
+    let seit = 0;
+    while (!(geladen && ruhig) && rest() > frist * 0.45 && !(seit && Date.now() - seit > 3500)) {
+      if (!geladen) seit = 0;
+      else seit ||= Date.now();
+      await schlaf(50);
+    }
+    await Promise.race([still('Runtime.evaluate', { expression: 'document.fonts.ready.then(()=>1)', awaitPromise: true }), schlaf(1500)]);
+    // standing still = two pictures in a row are the same; something that always moves gets four tries
+    let bild = null;
+    for (let i = 0; i < 5; i++) {
+      const { data } = await ruf('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+      const gleich = data === bild;
+      bild = data;
+      if (gleich || rest() < frist * 0.2) break;
+      await schlaf(350);
+    }
+    if (zu) return;
+    const name = kurz((await still('Runtime.evaluate', { expression: 'document.title', returnByValue: true }))?.result?.value, 120),
+      b = Buffer.from(bild, 'base64');
+    fs.mkdirSync(dirname(datei), { recursive: true });
+    fs.writeFileSync(datei + '.neu', b);
+    fs.renameSync(datei + '.neu', datei);
+    return { datei, titel: name, adresse: u.href, breit: w, hoch: h, fertig: geladen && ruhig, ms: Date.now() - anfang };
+  };
+  const weg = () => {
+    try {
+      k.kill();
+    } catch {}
+  };
+  process.once('exit', weg);
+  try {
+    return await Promise.race([arbeit(), vorbei]);
+  } finally {
+    clearTimeout(uhr);
+    process.removeListener('exit', weg);
+    zu = true;
+    if (k.exitCode === null) {
+      still('Browser.close', {}, null);
+      await Promise.race([aus, schlaf(1200)]);
+      if (k.exitCode === null) {
+        k.kill('SIGKILL');
+        await Promise.race([aus, schlaf(800)]);
+      }
+    }
+    fs.rm(ordner, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }, () => {});
+  }
 }
 
 // the language the room is shown in (told by the page); searching and web pages follow it
@@ -657,4 +805,25 @@ export function portale(
     });
   };
   return griff;
+}
+
+if (
+  process.argv[2] === 'knips' &&
+  process.argv[1] &&
+  resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
+) {
+  const [, , , adresse, ziel] = process.argv;
+  if (!adresse || !ziel) {
+    console.error('So geht es: node portal.mjs knips <adresse> <datei.jpg>');
+    process.exitCode = 2;
+  } else {
+    raumsprache.jetzt = /^[a-z]{2,3}/.exec(Intl.DateTimeFormat().resolvedOptions().locale)?.[0] ?? 'en';
+    knips(process.cwd(), adresse, ziel).then(
+      (x) => console.log(JSON.stringify(x)),
+      (e) => {
+        console.error(e.message);
+        process.exitCode = 1;
+      },
+    );
+  }
 }

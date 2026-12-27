@@ -13,7 +13,7 @@ A VR environment (WebXR, Quest 3) that shows what a person and an AI agent are w
 - Solid shapes only far away, dim in the haze. What is close consists of particles and light. A user's own environment does not have to follow this.
 - Real recordings instead of synthetic sounds. Nothing pops into being. At most three flashes a second.
 - No foreign scripts from the net. The grip button of the controllers stays unused.
-- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
+- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `runden`, `eingang*`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
 
 ## Put a thing into the room
 Create `public/dinge/name.js`. It appears in front of the visitor and can be grabbed. The shape is only the blueprint, `lichtding.js` turns it into particles. How to build one: `public/kern/formen.js`.
@@ -21,6 +21,7 @@ Create `public/dinge/name.js`. It appears in front of the visitor and can be gra
 ## Show, ask, take notes
 Write everything the visitor will read in the language they speak with you.
 - Picture, website or drawing as a portal: `docs/portals.md`
+- Get told when the visitor gives a task, marks a result or decides, and hang the next version beside the last: `docs/rounds.md`. Start with `node runde.mjs warte 540` in the background
 - Ask a question in the room and wait for the choice: see the top of `frage.mjs`
 - Mind map: `docs/concept-map.md`
 - Work in progress as a light: `stand/<name>.json` with `{"titel":"…","was":"…","zustand":"arbeitet|fertig|braucht","ort":"<id from projekte/>"}` (title, what, state: working, finished, needs you). Use `braucht` only when the visitor can really do something, and always say what.

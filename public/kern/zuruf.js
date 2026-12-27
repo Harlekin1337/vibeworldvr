@@ -122,20 +122,30 @@ export function baueZuruf(
     tot = false,
     schluss = null,
     stimme = 0,
-    eigen = null;
-  const zeig = (wort, titel = T('Ich höre zu')) =>
-      portal.leg({
-        id: 'zuruf',
-        art: 'horcht',
-        titel,
-        wort,
-        laut: () => {
-          const l = laut();
-          stimme = Math.max(stimme, l);
-          return klemm(0.25 + Math.max(l, eigen?.laut() ?? 0)); /* he sees at once whether his voice arrives here */
-        },
-      }),
+    eigen = null,
+    fuer = null;
+  /* fuer = another part wants one sentence for itself, see satz() */ const zeig = (wort, titel = T('Ich höre zu'), ist = false) =>
+      fuer
+        ? fuer.zeig?.(wort, ist)
+        : portal.leg({
+            id: 'zuruf',
+            art: 'horcht',
+            titel,
+            wort,
+            laut: () => {
+              const l = laut();
+              stimme = Math.max(stimme, l);
+              return klemm(0.25 + Math.max(l, eigen?.laut() ?? 0)); /* he sees at once whether his voice arrives here */
+            },
+          }),
     halt = (z, text, ms = 3800) => {
+      if (fuer) {
+        const f = fuer;
+        fuer = null;
+        if (gang === z) gang++;
+        f.leer?.(text);
+        return;
+      }
       zeig(text, ' ');
       setTimeout(() => {
         if (gang === z) {
@@ -150,7 +160,16 @@ export function baueZuruf(
       return !!r;
     },
     zeiten: null,
+    // one sentence for another part of the room: { zeig(words, reallyHeard), bereit(), fertig(sentence), leer(why) }. Nothing is searched, no command is carried out
+    satz(f) {
+      if (r) api.ende();
+      fuer = f;
+      return api.sprich(true);
+    },
     ende() {
+      const f = fuer;
+      fuer = null;
+      f?.leer?.();
       gang++;
       clearTimeout(ruhe);
       schluss?.();
@@ -162,7 +181,8 @@ export function baueZuruf(
       } catch {}
       portal.lass('zuruf');
     },
-    async sprich() {
+    async sprich(satz_ = false) {
+      if (!satz_ && fuer) api.ende();
       if (r || tot) {
         api.ende();
         return false;
@@ -262,6 +282,13 @@ export function baueZuruf(
           localStorage.setItem('zuruf-weg', spuren.at(-1).weg);
         } catch {}
         melde('verstanden');
+        if (fuer) {
+          const f = fuer;
+          fuer = null;
+          gang++;
+          f.fertig(satz);
+          return;
+        }
         const d = deute(satz, gelernt);
         t.verstanden = performance.now();
         if (!d || d.art === 'nichts') return api.ende();
@@ -322,6 +349,7 @@ export function baueZuruf(
           e.addEventListener(x, () => {
             v[x] ??= ms();
             if (x === 'audiostart' && gilt() && !satz) {
+              fuer?.bereit?.();
               zeig(n ? T('Ich höre jetzt anders zu. Sag es bitte noch einmal.') : T('Was möchtest du nachsehen?'));
               klang?.auf?.();
               geduld(n ? 9000 : 7000);
@@ -334,7 +362,7 @@ export function baueZuruf(
           v.ergebnisse = (v.ergebnisse ?? 0) + 1;
           if (satz) {
             t.erstes ??= performance.now();
-            zeig(satz);
+            zeig(satz, undefined, true);
           }
           if ([...x.results].at(-1)?.isFinal && satz) fuehre(e);
           else geduld(1500);
