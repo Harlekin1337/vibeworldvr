@@ -4,7 +4,7 @@ A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it
 
 ![The raven, one of the companions, points at a landmark and flies there](docs/raven.webp)
 
-I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. Please expect a tech demo: the controls are clumsy, nothing is finished, and a good part has only run in an emulated Quest so far. I'm publishing it because I hope it gives other people ideas.
+I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. Please expect a tech demo. I'm publishing it because I hope it gives other people ideas. It´s kinda Fun to use it.
 
 [Deutsch](README.de.md) · [Roadmap](ROADMAP.md) · [Build your own environment](docs/make-an-environment.md) · [Contributing](CONTRIBUTING.md)
 
