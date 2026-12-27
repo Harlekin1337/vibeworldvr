@@ -17,15 +17,7 @@ VibeWorldVR is a translation layer. It displays what you and your AI are working
 - **With an AI:** you need your own agent and account, and the agent needs access to this folder. I have only used Claude. Usage is billed by the provider of your AI.
 - **Without an AI:** the room runs, and you can move around, create the built-in objects, play music and switch environments. The mind map, the questions and anything built on request need an agent.
 
-Three things have a language, and they are independent of each other:
-
-| | |
-|---|---|
-| Talking to your AI | any language your AI understands |
-| Texts in the room | English or German, taken from your browser, otherwise English. You can switch at any time |
-| "Search" on the watch | speech recognition in Chrome, no AI involved. It expects the language the room is set to |
-
-Someone from Spain would see English menus, talk Spanish with their AI and use "Search" in English, until somebody [adds Spanish](docs/add-a-language.md).
+You can talk to your AI in any language it understands. The texts in the room are English or German, and "Search" on the watch listens in that language. [Other languages](docs/add-a-language.md) can be added.
 
 ## The quiet room
 
@@ -51,13 +43,13 @@ You get there with "Start in the quiet room" on the start page or in the panel u
 
 **Project landmarks.** Each part of a project gets a shape on the horizon that you can fly to. Tasks the agent is working on show up there as lights.
 
-**Objects.** Choose one of eight objects in the panel, for example a crystal, a tree or a paper boat, and hold the trigger. You can grab, throw, resize and delete them. Your agent can add new ones while you are in the room.
-
-**The companion.** It marks where your AI is and shows whether it is listening, working or waiting for you. It can be an orb, a raven, a lion, a galaxy or a swarm.
+**Objects and companion.** You can create eight objects, for example a crystal or a paper boat, and grab, resize and delete them. Your AI has a visible shape, an orb, a raven, a lion, a galaxy or a swarm, that shows whether it is listening, working or waiting for you.
 
 <img src="docs/uebersicht.jpg" width="480" alt="Four of the companions, the eight objects and the four moods of the lake">
 
 **Music.** Background music, your own files or internet radio.
+
+**It gets to know how you work.** If you like, your agent keeps [a short file](docs/growing-with-you.md) with the questions that helped you and the ones that did not. You can read, change and delete it.
 
 What I would like it to become is a development environment in VR, where you take an app from the first idea to a working version. Only the first pieces of that exist.
 
@@ -119,8 +111,7 @@ There is no teleporting and no motion sickness protection. If you get sick easil
 ## What has been tested
 
 - **Quest 3 through Virtual Desktop:** up to version 6.5. It felt smooth, but mostly ran at 65 frames per second instead of 72. I don't know why yet.
-- **Newer features,** such as the raven guiding you around and the English version, have only run in an emulated Quest 3.
-- **Rounds** have only run in an emulated Quest 3. The commands are tested, a whole project with an agent is not.
+- **Emulated Quest 3 only:** the raven guiding you around, the English version and rounds. A whole project with an agent has not been tried.
 - **The quiet room** has only run in an emulated Quest 3. Its conversation rules were tried in eight conversations in which an AI played the person, never with a real one.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Environments:** only the lake has been seen in a headset. The deep sea needs about 1.4 times and the black hole 1.6 times as much graphics power.
@@ -128,26 +119,16 @@ There is no teleporting and no motion sickness protection. If you get sick easil
 
 ## Connecting your AI
 
-Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md) tells it how the room works. There is no API key to enter, because the room does not call any AI service. The server watches these files and shows changes immediately:
+Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md) tells it how the room works. There is no API key to enter, because the room does not call any AI service.
 
-| File | Result |
-|---|---|
-| `node stille.mjs …` | asks a question in the quiet room and keeps the answers |
-| `node runde.mjs warte` | waits until you give a task, mark a result or decide a question, then tells your agent |
-| `node runde.mjs zeig <work> <file>` | shows a result, next to the version before |
-| `portale/<name>.json` | opens a portal with a picture, a website or a drawing |
-| `fragen/<name>.json`, or `node frage.mjs` | asks a question; your answer is saved in `antworten/` |
-| `stand/<name>.json` | shows a task as working, finished or waiting for you |
-| `node konzept.mjs <map> …` | edits the mind map; `examples/photo-wall.jsonl` is an example |
-| `public/dinge/<name>.js` | adds a new object |
-
-More details: [quiet room](docs/quiet-room.md), [rounds](docs/rounds.md), [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
+The guides, also for other agents: [quiet room](docs/quiet-room.md), [rounds](docs/rounds.md), [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
 
 ## Privacy
 
 - The server only accepts connections from your own PC.
 - `gast.json` stores where you are in the room and where you look. The `.log` files store frame rates and errors. Both stay in this folder, and git ignores them.
 - On Windows, `draht.ps1` measures how loud the app using your microphone is, so that the companion can move while your AI speaks. It does not record or send audio. If you do not want that, delete the file.
+- `du/about-me.md`, if your agent keeps it, stays in this folder too. But an agent that runs on a company's servers reads it there, like everything you tell it.
 - Portals open websites in a separate Chrome profile without your logins. "Search" recognises speech on your PC and sends the resulting text to DuckDuckGo.
 
 ## Code

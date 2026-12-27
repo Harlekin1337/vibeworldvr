@@ -17,13 +17,7 @@ VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arb
 - **Mit KI:** Du brauchst einen eigenen Agenten mit eigenem Konto, und er braucht Zugriff auf diesen Ordner. Ich habe bisher nur Claude benutzt. Die Nutzung rechnet der Anbieter deiner KI ab.
 - **Ohne KI:** Der Raum läuft. Du kannst dich bewegen, die eingebauten Objekte erschaffen, Musik hören und die Umgebung wechseln. Für Mindmap, Rückfragen und alles, was auf Zuruf gebaut wird, brauchst du einen Agenten.
 
-Drei Dinge haben eine Sprache, unabhängig voneinander:
-
-| | |
-|---|---|
-| Gespräch mit deiner KI | jede Sprache, die deine KI versteht |
-| Texte im Raum | Deutsch oder Englisch, je nach Browser, sonst Englisch. Du kannst jederzeit umschalten |
-| „Suchen“ an der Uhr | Spracherkennung in Chrome, ohne KI. Sie erwartet die Sprache, auf die der Raum eingestellt ist |
+Mit deiner KI redest du in jeder Sprache, die sie versteht. Die Texte im Raum sind deutsch oder englisch, und „Suchen“ an der Uhr hört in derselben Sprache zu.
 
 ## Was du tun kannst
 
@@ -36,6 +30,7 @@ Drei Dinge haben eine Sprache, unabhängig voneinander:
 - **Portale:** Bilder, Zeichnungen und Websites öffnen sich als schwebende Fenster. Klicken und Scrollen geht, Tippen nicht.
 - **Bereiche eines Projekts:** Jeder Teil bekommt eine Form am Horizont, zu der du fliegen kannst. Dort siehst du auch, woran der Agent gerade arbeitet.
 - **Objekte:** Acht eingebaute Dinge kannst du erschaffen, greifen, werfen, vergrößern und löschen. Dein Agent kann neue ergänzen, während du im Raum bist.
+- **Mitwachsen:** Wenn du magst, führt dein Agent eine [kurze Datei](docs/growing-with-you.md) (Anleitung englisch) mit den Fragen, die dir geholfen haben, und denen, die nervten. Du kannst sie lesen, ändern und löschen. Sie bleibt in deinem Ordner, aber ein Agent, der bei einem Anbieter läuft, liest sie dort mit.
 
 Mein Wunsch ist, dass daraus eine Entwicklungsumgebung in VR wird, in der man eine App von der ersten Idee bis zur laufenden Fassung bringt. Davon gibt es bisher nur die ersten Teile.
 
