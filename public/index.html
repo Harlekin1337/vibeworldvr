@@ -147,7 +147,8 @@
       <div class="reihe">
         <button id="brille" class="haupt" disabled data-wort="In die Brille"></button
         ><button id="stimme" disabled data-wort="Stimme koppeln"></button
-        ><button id="schirm" disabled data-wort="Am Bildschirm ansehen"></button>
+        ><button id="schirm" disabled data-wort="Am Bildschirm ansehen"></button
+        ><button id="leise" disabled data-wort="Mit der Stille beginnen"></button>
       </div>
     </div>
     <script type="module">
@@ -171,7 +172,7 @@
       // Without the little server (GitHub Pages, any web host) the room runs by itself. What needs the server stays silent instead of asking in vain.
       if (!stand) {
         const alt = window.fetch,
-          nurMitServer = /\/(leistung|fehler|threads|portale|werkstatt|konzept)(\/[\w/-]*)?$/;
+          nurMitServer = /\/(leistung|fehler|threads|portale|werkstatt|konzept|stille(?:\.json)?)(\/[\w/-]*)?$/;
         window.fetch = (u, o) =>
           typeof u === 'string' && nurMitServer.test(new URL(u, location.href).pathname)
             ? Promise.resolve(new Response('null', { status: 404 }))
@@ -245,6 +246,14 @@
           xr = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(() => false);
         $('stimme').disabled = $('schirm').disabled = false;
         $('stimme').hidden = !stand;
+        $('leise').disabled = false;
+        const leise = () => $('leise').classList.toggle('an', raum.stille.an);
+        $('leise').onclick = () => {
+          raum.stille.setze(!raum.stille.an);
+          leise();
+        };
+        setInterval(leise, 700);
+        if (new URLSearchParams(location.search).has('stille')) raum.stille.setze(true);
         $('brille').disabled = !xr;
         sag(
           xr

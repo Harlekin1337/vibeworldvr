@@ -25,6 +25,7 @@ export const saetze = {
     /^zeig(?:e|st)?(?: du)?(?: (?:mal|bitte|mir|mit dem flügel|mit deinem flügel))* (?:auf|zu[mr]?) (?:(?:den|der|die|das|dem) )?(?:ort )?(.+)$/i,
   reise:
     /^(?:bring(?:e)? mich|reise|flieg(?:e)?|geh(?:e)?|zeig(?:e)? mir)\s+(?:mal )?(?:zu[mr]?|nach|in|ins|auf)\s+(?:(?:den|der|die|das|dem)\s+)?(?:ort |bereich )?(.+)$/i,
+  stille: /^(?:(?:geh(?:e)?|bring mich|wechsle?)\s+)?(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die)\s+)?(?:stille[nr]?(?:\s+raum)?|ruhe|frag mich)$/i,
   konzept: /^(?:(?:wechsle?|geh(?:e)?|schalte?)\s+)?(?:(?:in|zu[mr]?|auf)\s+)?(?:(?:den|die)\s+)?konzept(?:modus|-modus| modus|stufe)?$/i,
   entwickeln:
     /^(?:(?:wechsle?|geh(?:e)?|schalte?)\s+)?(?:(?:in|zu[mr]?|auf)\s+)?(?:(?:den|die)\s+)?(?:entwickl(?:er|ungs)|entwickeln|bauen|werkstatt)(?:modus|-modus| modus|stufe)?$/i,

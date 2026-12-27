@@ -1,6 +1,6 @@
 # VibeWorldVR
 
-A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it writes them into a mind map around you, asks questions you answer by pointing, and shows you pictures and websites in the room. Early tech demo.
+A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it asks you about your project, writes your answers into a mind map around you, and shows you results you can mark and send back. Early tech demo.
 
 [![You talk and your AI agent maps the idea as points of light. It asks a question and shows what each answer would change. You mark a spot on the first result and say what should be different. The next round hangs beside the last one.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
@@ -26,6 +26,16 @@ Three things have a language, and they are independent of each other:
 | "Search" on the watch | speech recognition in Chrome, no AI involved. It expects the language the room is set to |
 
 Someone from Spain would see English menus, talk Spanish with their AI and use "Search" in English, until somebody [adds Spanish](docs/add-a-language.md).
+
+## The quiet room
+
+![One question between two of your own sentences, above a dark horizon](docs/quiet-room.jpg)
+
+Everything else disappears. One question stands in front of you, and you answer out loud in the conversation with your AI. Your sentence turns into a small light on the horizon and goes into the mind map. If two of your sentences do not fit together, the AI puts them side by side and asks. At the end the core of it stands there in one sentence. The picture shows an invented conversation.
+
+The AI is told to ask one question at a time, to use your words, to suggest nothing unasked and to stop when you have had enough. [These rules](docs/ask-me.md) are a plain text you can paste into any AI. They work without a headset and without this project.
+
+You get there with "Start in the quiet room" on the start page or in the panel under Workshop. To see it without an AI, run `node stille.mjs spiel examples/kitchen-stories.json`. The room does not block notifications from your headset or your PC. More: [the quiet room](docs/quiet-room.md).
 
 ## What you can do
 
@@ -111,6 +121,7 @@ There is no teleporting and no motion sickness protection. If you get sick easil
 - **Quest 3 through Virtual Desktop:** up to version 6.5. It felt smooth, but mostly ran at 65 frames per second instead of 72. I don't know why yet.
 - **Newer features,** such as the raven guiding you around and the English version, have only run in an emulated Quest 3.
 - **Rounds** have only run in an emulated Quest 3. The commands are tested, a whole project with an agent is not.
+- **The quiet room** has only run in an emulated Quest 3. Its conversation rules were tried in eight conversations in which an AI played the person, never with a real one.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Environments:** only the lake has been seen in a headset. The deep sea needs about 1.4 times and the black hole 1.6 times as much graphics power.
 - **Linux:** the server and the screen view run. **macOS** is untested.
@@ -121,6 +132,7 @@ Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md
 
 | File | Result |
 |---|---|
+| `node stille.mjs …` | asks a question in the quiet room and keeps the answers |
 | `node runde.mjs warte` | waits until you give a task, mark a result or decide a question, then tells your agent |
 | `node runde.mjs zeig <work> <file>` | shows a result, next to the version before |
 | `portale/<name>.json` | opens a portal with a picture, a website or a drawing |
@@ -129,7 +141,7 @@ Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md
 | `node konzept.mjs <map> …` | edits the mind map; `examples/photo-wall.jsonl` is an example |
 | `public/dinge/<name>.js` | adds a new object |
 
-More details: [rounds](docs/rounds.md), [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
+More details: [quiet room](docs/quiet-room.md), [rounds](docs/rounds.md), [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
 
 ## Privacy
 

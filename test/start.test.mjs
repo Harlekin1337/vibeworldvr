@@ -55,7 +55,7 @@ test('does not hand out files beside public', async () => {
 });
 test('answers this computer only', async () => {
   assert.equal((await frag('/', { headers: { host: 'example.com' } })).status, 403);
-  for (const weg of ['/leistung', '/werkstatt/da', '/werkstatt/stufe', '/portale/auf', '/konzept', '/runde/los'])
+  for (const weg of ['/leistung', '/werkstatt/da', '/werkstatt/stufe', '/portale/auf', '/konzept', '/runde/los', '/stille'])
     assert.equal((await frag(weg, { method: 'POST', headers: { origin: 'https://example.com' }, body: '{}' })).status, 403, weg);
 });
 test('hands tasks and marks from the room to the agent', async () => {
@@ -74,6 +74,20 @@ test('hands tasks and marks from the room to the agent', async () => {
   );
   const rueck = JSON.parse(runde('warte', '5'));
   assert.deepEqual([rueck.art, rueck.urteil, rueck.marken[0].text], ['rueckmeldung', 'anders', 'Larger']);
+});
+test('the quiet room: a question, a thought in the mind map, and "next" back to the agent', async () => {
+  const stille = (...a) => execFileSync(process.execPath, [join(ordner, 'stille.mjs'), ...a], { encoding: 'utf8' });
+  const jetzt = async () => JSON.parse((await frag('/stille.json')).text);
+  stille('an', 'salon', 'Salon', '--frage', 'When did this last happen?');
+  stille('zug', '--halte', 'Hands in the dye', '--satz', 'Four people called.', '--frage', 'What has kept you from it?');
+  let d = await jetzt();
+  assert.deepEqual([d.an, d.frage.text, d.gehalten[0].satz], [true, 'What has kept you from it?', 'Four people called.']);
+  assert.match(fs.readFileSync(join(ordner, 'konzept/salon.jsonl'), 'utf8'), /Four people called/);
+  assert.equal((await frag('/stille', { method: 'POST', body: '{"was":"weiter"}' })).status, 200);
+  assert.equal((await jetzt()).frage, null);
+  assert.match(fs.readFileSync(join(ordner, 'eingang.jsonl'), 'utf8'), /"art":"stille".*"was":"weiter"/);
+  stille('fertig', '--satz', 'They book, I decide how long it takes.');
+  assert.equal((await jetzt()).schluss.satz, 'They book, I decide how long it takes.');
 });
 test('every place on the list exists and can be built', () => {
   const folder = join(HIER, 'public/kern/umgebung'),

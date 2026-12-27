@@ -1,6 +1,6 @@
 # VibeWorldVR
 
-Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er schreibt sie in eine Mindmap um dich herum, stellt Rückfragen, die du durch Zeigen beantwortest, und zeigt dir Bilder und Websites im Raum. Frühe Tech-Demo.
+Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er fragt dich nach deinem Projekt, schreibt deine Antworten in eine Mindmap um dich herum und zeigt dir Ergebnisse, die du markieren und zurückgeben kannst. Frühe Tech-Demo.
 
 [![Du redest und dein KI-Agent hält die Idee als Lichtpunkte fest. Er fragt nach und zeigt, was jede Antwort ändern würde. Du markierst eine Stelle am ersten Ergebnis und sagst, was anders werden soll. Die nächste Runde hängt neben der letzten.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
@@ -30,6 +30,7 @@ Drei Dinge haben eine Sprache, unabhängig voneinander:
 ![Die Mindmap mit einem Beispielprojekt](docs/mindmap.jpg)
 
 - **Mindmap:** Dein Agent legt für jede Idee einen Punkt an, während ihr redet, und verbindet, was voneinander abhängt. Widerspricht eine neue Idee einer älteren, wird die ältere orange und nennt den Grund. Zeigst du auf einen Punkt, fliegst du hin und kannst die Einzelheiten lesen. Das Bild zeigt das erfundene Beispiel, das beiliegt.
+- **Stiller Raum:** Alles andere verschwindet, vor dir steht eine einzige Frage. Du antwortest laut im Gespräch mit deiner KI, und dein Satz wird zu einem kleinen Licht am Horizont. Die KI soll immer nur eine Frage stellen, deine Worte benutzen, nichts ungefragt vorschlagen und aufhören, sobald du genug hast. [Diese Regeln](docs/ask-me.md) (englisch) kannst du in jede KI kopieren, auch ohne Brille. Bisher nur in einer simulierten Quest 3 und an Gesprächen geprüft, in denen eine KI den Menschen gespielt hat.
 - **Rückfragen:** Der Agent stellt dir zwei bis vier Antworten als leuchtende Kugeln hin. Du zeigst auf eine und hältst den Trigger eine Sekunde. Beim Zeigen siehst du auf der Mindmap, was die Wahl leichter, schwerer oder überflüssig macht.
 - **Runden:** Du hältst eine geplante Aufgabe eine Sekunde und gibst sie damit dem Agenten. Das Ergebnis öffnet sich als Fenster. Du markierst die Stellen, die anders werden sollen, sagst zu jeder einen Satz und gibst es zurück. Die nächste Fassung hängt dann neben der alten. Bisher nur in einer simulierten Quest 3 geprüft ([Anleitung für den Agenten](docs/rounds.md), englisch).
 - **Portale:** Bilder, Zeichnungen und Websites öffnen sich als schwebende Fenster. Klicken und Scrollen geht, Tippen nicht.

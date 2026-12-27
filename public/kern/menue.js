@@ -638,18 +638,19 @@ export async function baueMenue(szene, tun) {
   ); // the language: the names stand in their own words
   if (enge)
     [
+      ['stille', T('Stille')],
       ['konzept', T('Konzept')],
       ['entwickeln', T('Entwickeln')],
     ].forEach(([n, t], i) =>
       in_('werkstatt', {
         art: 3,
-        x: reihe(2, i, 0.44),
+        x: reihe(3, i, 0.318),
         y: 0.076,
-        w: 0.41,
+        w: 0.295,
         h: 0.09,
         r: 0.038,
         titel: t,
-        schrift: 0.042,
+        schrift: 0.04,
         tat: () => tun.stufe(n),
         aktiv: () => tun.stufe() === n,
       }),
@@ -666,7 +667,27 @@ export async function baueMenue(szene, tun) {
       schrift: 0.042,
       tat: () => tun.rundgang(true),
       aktiv: () => tun.rundgang(),
+      wenn: () => tun.stufe() !== 'stille',
     });
+  if (enge && tun.rundgang)
+    [
+      [false, T('Dämmerung')],
+      [true, T('Tageslicht')],
+    ].forEach(([n, t], i) =>
+      in_('werkstatt', {
+        art: 3,
+        x: reihe(2, i, 0.44),
+        y: 0.186,
+        w: 0.41,
+        h: 0.09,
+        r: 0.038,
+        titel: t,
+        schrift: 0.04,
+        tat: () => tun.stilleHell(n),
+        aktiv: () => tun.stilleHell() === n,
+        wenn: () => tun.stufe() === 'stille',
+      }),
+    );
   wt.needsUpdate = true;
 
   // ---- lines that change: the small one below everything, and the title in the player

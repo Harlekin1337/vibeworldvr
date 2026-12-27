@@ -222,7 +222,7 @@ export async function baueMusik() {
       tief(A.b + (A.b < 34 ? 12 : 0), t, d, 0.2);
       const welle = z(),
         schlag = d / (welle < 0.5 ? 8 : 12);
-      if (takt > 0 && welle < 0.74) {
+      if (takt > 0 && !api.still && welle < 0.74) {
         let u = t + schlag * (1 + Math.floor(z() * 2));
         const auf = z() < 0.6;
         const Q = [...A.t.slice(1), ...A.t.slice(1).map((x) => x + 12)];
@@ -243,7 +243,7 @@ export async function baueMusik() {
           u += schlag * (z() < 0.16 ? 2 : 1);
         }
       } // broken chords
-      if (takt > 1 && z() < 0.66) {
+      if (takt > 1 && z() < (api.still ? 0.22 : 0.66)) {
         if (z() < 0.35) motiv = motiv.map((x) => klemm(x + Math.round((z() - 0.5) * 3), 0, 5));
         let u = t + d * (0.18 + 0.25 * z());
         for (const [i, s] of motiv.entries()) {
@@ -484,9 +484,11 @@ export async function baueMusik() {
       [57, 64].forEach((m, i) => klang.ton(m, 0.045, 0, i * 0.09));
     },
   };
-  let duck = 1;
+  let duck = 1,
+    ruhe = 1;
   const api = {
-    st,
+    still: false,
+    /* the quiet room is closed around the visitor: long tones only, much softer, no lake. His own settings are not touched */ st,
     ac,
     bereit,
     ende,
@@ -543,11 +545,12 @@ export async function baueMusik() {
     bild(dt, kamera, rede, feuer = null) {
       if (!st.an) return;
       duck += (1 - 0.62 * klemm(rede * 3, 0, 1) - duck) * (1 - Math.exp(-dt * (rede > 0.05 ? 5 : 0.9)));
+      ruhe += ((api.still ? 0 : 1) - ruhe) * (1 - Math.exp(-dt * 0.5));
       const t = ac.currentTime,
-        k = st.laut * st.laut;
+        k = st.laut * st.laut * (0.3 + 0.7 * ruhe);
       innen.gain.setTargetAtTime(innenSoll() * k * duck * 1.3, t, 1.4);
       effekt.gain.setTargetAtTime(st.effekt * st.effekt * 2, t, 0.05);
-      natur.gain.setTargetAtTime(st.natur * st.natur * (0.45 + 0.55 * duck) * 1.6, t, 0.4);
+      natur.gain.setTargetAtTime(ruhe * st.natur * st.natur * (0.45 + 0.55 * duck) * 1.6, t, 0.4);
       for (const a of player) {
         a.v += klemm(a.soll - a.v, -dt / 3, dt / 3);
         const v = klemm(a.v * k * duck, 0, 1);

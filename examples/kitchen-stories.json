@@ -1,0 +1,19 @@
+[
+  { "tat": "an", "karte": "kitchen-stories", "titel": "Kitchen stories", "frage": "When did you last hear one of her stories?" },
+  { "nach": 9, "halte": "A recipe app", "satz": "A recipe app." },
+  { "nach": 6, "frage": "What did she do while she was telling it?" },
+  { "nach": 8, "halte": "Peeling potatoes", "satz": "She only tells them while her hands are busy." },
+  { "nach": 6, "frage": "Where are her recipes now?" },
+  { "nach": 8, "halte": "Nothing written down", "satz": "She never wrote anything down." },
+  { "nach": 6, "frage": "So is it a recipe app?", "bezug": ["A recipe app", "Nothing written down"] },
+  { "nach": 9, "halte": "Her voice", "satz": "I want to hear her voice in my kitchen.", "art": "entscheidung" },
+  { "nach": 6, "frage": "What must be true for that to work?" },
+  { "nach": 8, "halte": "The recorder", "satz": "She keeps talking when a recorder is running.", "art": "annahme" },
+  {
+    "nach": 7,
+    "tat": "fertig",
+    "satz": "Her stories, told while we cook.",
+    "annahme": "She keeps talking when a recorder is running.",
+    "schritt": "Cook with her on Sunday."
+  }
+]

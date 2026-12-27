@@ -38,6 +38,8 @@ import { portale } from './portal.mjs';
 const amPortal = portale(HIER, PORT);
 import { konzept } from './konzept.mjs';
 const imKonzept = konzept(HIER);
+import { stille } from './stille.mjs';
+const inStille = stille(HIER);
 import { threads } from './threads.mjs';
 const inThreads = threads(HIER);
 const hoerer = new Set();
@@ -121,12 +123,14 @@ http
     if (inRunde(weg, q, r)) return;
     if (amPortal(weg, q, r)) return;
     if (imKonzept(weg, q, r)) return;
+    if (inStille(weg, q, r)) return;
     if (q.method !== 'GET' && q.method !== 'HEAD') return nein(405);
     // one line carries the news of both, wire and workshop: a browser opens only six lines to one server, and every window of the room holds its lines for good
     if (amDraht(weg, q, r)) {
       amPortal.leitung(q, r);
       inWerkstatt('/werkstatt', q, { writeHead() {}, write: (t) => r.write(t) });
       imKonzept('/konzept', q, { writeHead() {}, write: (t) => r.write(t) });
+      inStille('/stille', q, { writeHead() {}, write: (t) => r.write(t) });
       return;
     }
     if (tausch(q, r)) return;

@@ -20,6 +20,7 @@ import { baueMusikwahl } from './musikwahl.js';
 import { baueHinweis } from './hinweis.js';
 import { baueUhr } from './uhr.js';
 import { baueThreads } from './threads.js';
+import { baueStille } from './stille.js';
 import { baueFlug } from './flug.js';
 import { baueOrte } from './orte.js';
 import { baueFuehrung } from './fuehrung.js';
@@ -116,6 +117,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     werkstatt = await werk.teil('werkstatt', baueWerkstatt, [karte, draht, orte], (s) => baueWerkstatt(s, klang, draht, { orte, karte })),
     uhr = await werk.teil('uhr', baueUhr, [], (s) => baueUhr(welt, s)),
     threads = await werk.teil('threads', baueThreads, [], (s) => baueThreads(s)),
+    stille = await werk.teil('stille', baueStille, [draht], (s) => baueStille(s, klang, draht)),
     fuehrung = await werk.teil('fuehrung', baueFuehrung, [orte, flug, ki, hinweis], () =>
       baueFuehrung(
         { orte, flug, ki, hinweis },
@@ -243,8 +245,18 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         return fein;
       },
       stufe: (s) => {
-        if (s) werkstatt.stufen.setze(s);
-        return werkstatt.stufen.moeglich ? werkstatt.stufen.stufe : null;
+        if (s === 'stille') {
+          menue.schliesse();
+          stille.setze(true);
+        } else if (s) {
+          stille.setze(false);
+          werkstatt.stufen.setze(s);
+        }
+        return stille.an ? 'stille' : werkstatt.stufen.moeglich ? werkstatt.stufen.stufe : null;
+      },
+      stilleHell: (x) => {
+        if (x !== undefined) stille.hell = x;
+        return stille.hell;
       },
       rundgang: (x) => {
         if (!x) return fuehrung.laeuft;
@@ -415,6 +427,17 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       },
     }),
   ); // what may be said after touching "Suchen"
+  // going into the quiet room: whatever is open or under way comes to an end first; music and lake grow quiet, the settings of the visitor stay as they are
+  stille.aufWechsel = (an) => {
+    if (an) {
+      if (menue.offen) menue.schliesse();
+      threads.schliesse();
+      if (fuehrung.laeuft) fuehrung.ende();
+      if (orte.offen) orte.schliesse();
+      if (werkstatt.zuZu) werkstatt.schliesse();
+      sorte = null;
+    }
+  };
   const imBauen = (f) => {
     if (werkstatt.stufen.stufe !== 'konzept') return f();
     werkstatt.stufen.setze('entwickeln');
@@ -423,6 +446,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     p();
     return true;
   }; // the places are there to be walked, not the map: first back from it, then the walk begins
+  zuruf.gelernt.unshift((t) => (SAETZE.stille?.test(t) ? () => stille.setze(true) : null));
   zuruf.gelernt.unshift((t) => {
     const f = fuehrung.befehl(t);
     return f && (() => (SAETZE.ende.test(t.toLowerCase()) || SAETZE.nein.test(t.toLowerCase()) ? f() : imBauen(f)));
@@ -575,6 +599,13 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       return m;
     }
     z.war = null;
+    if (stille.offen && !portal.offen.length) {
+      if (menue.offen && z.start) menue.schliesse();
+      const q = menue.offen ? null : stille.bediene(z);
+      zeiger.zeige(z, q?.weit ?? 0, dt);
+      if (!q) z.linie.visible = false;
+      return null;
+    }
     if (!menue.offen && werkstatt.offen && inWerkstatt()) return null;
     if (threads.offen && !menue.offen && !(z.start && z.hand && haende.redet) && inThreads()) return null;
     if (portal.offen.length && !menue.offen && werkstatt.runde?.offen) {
@@ -700,6 +731,36 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     zeiger.zeige(z, d && (k === null || d.weit < k) ? Math.max(0.05, d.weit) : (k ?? 0), dt);
     return null;
   };
+  const raus = [
+    { id: 'modus', name: T('Verlassen'), tu: () => stille.setze(false) },
+    {
+      id: 'menue',
+      name: T('Menü'),
+      an: () => menue.offen,
+      tu: () => {
+        if (menue.offen) menue.schliesse();
+        else menue.oeffne(gast, _a.copy(gast).add(blick));
+      },
+    },
+  ]; // on the watch while the quiet room is closed around him
+  let haendeDa = true;
+  const haendeZeigen = (x) => {
+    if (x === haendeDa && x) return;
+    haendeDa = x;
+    for (const g of [welt.player.gripSpaces.left, welt.player.gripSpaces.right, welt.player.raySpaces.left, welt.player.raySpaces.right])
+      g?.traverse((o) => {
+        if (o === g || !o.isMesh) return;
+        if (!x) {
+          if (o.visible) {
+            o.userData.still = true;
+            o.visible = false;
+          }
+        } else if (o.userData.still) {
+          o.visible = true;
+          o.userData.still = false;
+        }
+      });
+  }; // a controller in the hand would be the only hard shape in there
   const ordne = () => {
     const s = [...NAMEN];
     return s[(s.indexOf(ki.gestalt) + 1) % s.length];
@@ -846,6 +907,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       ohr,
       draht,
       karte,
+      stille,
       menue,
       hinweis,
       portal,
@@ -884,6 +946,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       }, // a thing that Claude brings in
       schritt(dt) {
         // one picture
+        stille.zeigWelt();
         messe(dt);
         dt = Math.min(dt, 0.05);
         zeit += dt;
@@ -955,7 +1018,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           }
         freude = Math.max(0, freude - dt * 0.25);
         const lage = draht.bild(dt, gast, blick, ki.ki.mitte, Math.max(0.36, ki.treffer.scale.x * 1.05), ohr);
-        uhr.leise = !!hoer.anlass;
+        uhr.leise = !!hoer.anlass || stille.an;
         uhr.bild(
           dt,
           kamera,
@@ -968,7 +1031,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           menue.offen || !!zeiger.z.left.haelt || !!zeiger.z.left.schafft,
           threads.kopf(lage),
           zeiger.z.right,
-          schnell.filter((p) => !p.da || p.da()),
+          stille.an ? raus : schnell.filter((p) => !p.da || p.da()),
         );
         threads.bild(dt, kamera, gast, blick, uhr, menue.offen);
         if (lage.fertig > 0.95) freude = 1;
@@ -992,7 +1055,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           rede: hoer.rede,
           hoert: hoer.hoert,
           brille: imVR || !!tor?.classList.contains('weg'),
-          gesperrt: menue.offen || werkstatt.offen || threads.offen || portal.offen.length > 0 || werkstatt.stufen.stufe === 'konzept',
+          gesperrt:
+            stille.an || menue.offen || werkstatt.offen || threads.offen || portal.offen.length > 0 || werkstatt.stufen.stufe === 'konzept',
           belegt: fuehrung.laeuft || holen.laeuft || spielen.laeuft || werkstatt.anlass.phase !== 'nichts',
         });
         fuehrung.bild(dt, {
@@ -1001,6 +1065,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           rede: hoer.rede,
           hoert: hoer.hoert,
           gesperrt:
+            stille.an ||
             menue.offen ||
             werkstatt.offen ||
             threads.offen ||
@@ -1033,8 +1098,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         const drin = imVR || !!tor?.classList.contains('weg');
         werkstatt.brille(drin, dt);
         werkstatt.bild(dt, gast, blick, ki.ki.mitte, {
-          drin,
-          belegt: menue.offen || [zeiger.z.left, zeiger.z.right, zeiger.z.maus].some((z) => z.schafft || z.haelt),
+          drin: drin && !stille.an,
+          belegt: stille.an || menue.offen || [zeiger.z.left, zeiger.z.right, zeiger.z.maus].some((z) => z.schafft || z.haelt),
           spricht: hoer.hoert > 0.4,
           rede: hoer.rede > 0.1,
           tempo: gehen.v?.length() ?? 0,
@@ -1044,6 +1109,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         });
         hoer.anlass = werkstatt.anlass.phase === 'nichts' ? null : { phase: werkstatt.anlass.phase, grund: werkstatt.anlass.grund };
         karte.bild(dt, zeit, gast, blick, ki.ki.mitte, hoer.rede);
+        musik.still = stille.an;
+        stille.bild(dt, gast, blick, { rede: hoer.rede, hoert: hoer.hoert, boden: gehen.rig.position.y, frei: !menue.offen });
         portal.darf = !menue.offen && !werkstatt.offen;
         portal.bild(dt, gast, blick, ki.ki.mitte);
         xTaste = false;
@@ -1071,6 +1138,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         orte.ziele(orteZiel);
         orte.bild(dt, gast, { zeiger, blick, vr: imVR, see: ort.see, klang, karteOrt: api.karteOrt });
         ort.folge(dt, gast, gehen.rig.position.y);
+        haendeZeigen(menue.offen || portal.offen.length > 0 || !stille.voll);
+        stille.verbirgWelt(api.werk);
         // the room never takes fineness away by itself: The visitor would rather have a few dropped pictures (27 Dec 2026)
       },
     };
@@ -1102,6 +1171,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         (!(werk.ist('dinge') || werk.ist('funken')) || r.dinge.liste.every((d) => d.zustand === 'da')),
       uebernimm(r) {
         if (r.karte && r.karte !== karte) karte.uebernimm(r.karte);
+        if (r.stille !== stille) stille.uebernimm(r.stille);
         fuehrung.uebernimm(r.fuehrung);
         erinnern.uebernimm(r.erinnern);
         holen.uebernimm(r.holen);
