@@ -2,7 +2,9 @@
 
 A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it writes them into a mind map around you, asks questions you answer by pointing, and shows you pictures and websites in the room. Early tech demo.
 
-![The raven, one of the companions, points at a landmark and flies there](docs/raven.webp)
+[![Short tour: an idea becomes a mind map, its topics become places, a first version opens in a window, the raven fetches a thrown glass ball](docs/trailer-loop.webp)](docs/trailer.mp4)
+
+**[Watch the trailer](docs/trailer.mp4)** (69 seconds, with sound). Everything in it comes from the room itself, recorded frame by frame with a simulated Quest 3, so it says nothing about the speed on real hardware. The example project is invented and was prepared for the recording.
 
 I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. Please expect a tech demo. I'm publishing it because I hope it gives other people ideas. It´s kinda Fun to use it.
 
