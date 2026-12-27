@@ -1,6 +1,6 @@
 # The quiet room
 
-Everything is gone except dusk, a horizon and one light. The light is the AI. It asks one question at a time. You answer out loud, in the conversation you are already having with your AI. Your sentence stands there for a moment, turns into a small light and settles at the horizon. With every thought it gets a little more like morning. At the end the lights rise and connect, with the core of it in one sentence below. Everything you said is in your mind map afterwards.
+Everything is gone except dusk, a horizon and one light. You still see your hands or controllers. The light is the AI. It asks one question at a time. You answer out loud, in the conversation you are already having with your AI. Your sentence stands there for a moment, turns into a small light and settles at the horizon. With every thought it gets a little more like morning. At the end the lights rise and connect, with the core of it in one sentence below. Everything you said is in your mind map afterwards.
 
 **In:** panel, Workshop, Quiet. Or `?stille` behind the address, or your AI opens it. **Out:** "Leave" on the watch, or the panel. **Too bright, too dark:** Dusk or Daylight in the same panel. **Music:** only long soft tones, quieter than usual; "Music off" stays off.
 

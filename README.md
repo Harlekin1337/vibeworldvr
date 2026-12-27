@@ -23,7 +23,7 @@ You can talk to your AI in any language it understands. The texts in the room ar
 
 ![One question between two of your own sentences, above a dark horizon](docs/quiet-room.jpg)
 
-Everything else disappears. One question stands in front of you, and you answer out loud in the conversation with your AI. Your sentence turns into a small light on the horizon and goes into the mind map. If two of your sentences do not fit together, the AI puts them side by side and asks. At the end the core of it stands there in one sentence. The picture shows an invented conversation.
+Everything else disappears, only your hands or controllers stay. One question stands in front of you, and you answer out loud in the conversation with your AI. Your sentence turns into a small light on the horizon and goes into the mind map. If two of your sentences do not fit together, the AI puts them side by side and asks. At the end the core of it stands there in one sentence. The picture shows an invented conversation.
 
 The AI is told to ask one question at a time, to use your words, to suggest nothing unasked and to stop when you have had enough. [These rules](docs/ask-me.md) are a plain text you can paste into any AI. They work without a headset and without this project.
 

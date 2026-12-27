@@ -743,24 +743,6 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       },
     },
   ]; // on the watch while the quiet room is closed around him
-  let haendeDa = true;
-  const haendeZeigen = (x) => {
-    if (x === haendeDa && x) return;
-    haendeDa = x;
-    for (const g of [welt.player.gripSpaces.left, welt.player.gripSpaces.right, welt.player.raySpaces.left, welt.player.raySpaces.right])
-      g?.traverse((o) => {
-        if (o === g || !o.isMesh) return;
-        if (!x) {
-          if (o.visible) {
-            o.userData.still = true;
-            o.visible = false;
-          }
-        } else if (o.userData.still) {
-          o.visible = true;
-          o.userData.still = false;
-        }
-      });
-  }; // a controller in the hand would be the only hard shape in there
   const ordne = () => {
     const s = [...NAMEN];
     return s[(s.indexOf(ki.gestalt) + 1) % s.length];
@@ -1138,7 +1120,6 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         orte.ziele(orteZiel);
         orte.bild(dt, gast, { zeiger, blick, vr: imVR, see: ort.see, klang, karteOrt: api.karteOrt });
         ort.folge(dt, gast, gehen.rig.position.y);
-        haendeZeigen(menue.offen || portal.offen.length > 0 || !stille.voll);
         stille.verbirgWelt(api.werk);
         // the room never takes fineness away by itself: The visitor would rather have a few dropped pictures (27 Dec 2026)
       },
