@@ -35,7 +35,7 @@ export function baueErinnern({ orte, flug, ki, fuehrung }, { melde = () => {}, j
     name = (a) => a.id + '.' + a.seit;
   // a place he has never been to counts from the first day on: what was finished before that is no news
   const offen = (id) => {
-    const g = hole('blood.gesehen', []),
+    const g = hole('vibeworldvr.gesehen', []),
       gehalten = new Set(Array.isArray(g) ? g.map((x) => x?.[0]) : []),
       war = fuehrung.besucht?.[id] ?? weiss.anfang;
     return arbeiten.filter((a) => a?.ort === id && a.zustand === 'fertig' && a.seit / 1000 > war && !gehalten.has(name(a)));

@@ -87,7 +87,7 @@ export function baueBank(szene, klang) {
     farbe = new THREE.Color(); // a finished thing that the visitor has held close and put back sinks into its place a minute later; what he has not seen yet stays
   let gesehen;
   try {
-    gesehen = new Map(JSON.parse(localStorage.getItem('blood.gesehen') ?? '[]'));
+    gesehen = new Map(JSON.parse(localStorage.getItem('vibeworldvr.gesehen') ?? '[]'));
   } catch {
     gesehen = new Map();
   }
@@ -349,7 +349,7 @@ export function baueBank(szene, klang) {
       if (warNah >= 0 && nah !== warNah && D[warNah].a?.zustand === 'fertig') {
         gesehen.set(kennt(D[warNah].a), Date.now());
         try {
-          localStorage.setItem('blood.gesehen', JSON.stringify([...gesehen].slice(-60)));
+          localStorage.setItem('vibeworldvr.gesehen', JSON.stringify([...gesehen].slice(-60)));
         } catch {}
       }
       warNah = nah;

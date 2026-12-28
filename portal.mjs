@@ -442,7 +442,7 @@ export async function knips(hier, adresse, ziel, { breit = 1440, hoch = 900, dun
   if (!(w >= 200 && w <= 3840 && h >= 200 && h <= 8000)) fehler('Breite 200 bis 3840, Höhe 200 bis 8000 Punkte');
   const pfad = chromePfad();
   if (!pfad) fehler('Chrome nicht gefunden');
-  const ordner = fs.mkdtempSync(join(os.tmpdir(), 'blood-knips-')),
+  const ordner = fs.mkdtempSync(join(os.tmpdir(), 'vibeworldvr-knips-')),
     k = spawn(pfad, [...schalter(ordner, 1, raumsprache.liste()), 'about:blank'], ROHR);
   try {
     os.setPriority(k.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);

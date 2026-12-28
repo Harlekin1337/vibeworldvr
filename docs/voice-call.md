@@ -8,7 +8,7 @@ Claude Code has [voice calls](https://code.claude.com/docs/en/desktop) of its ow
 
 Permission prompts appear on the screen of the PC, not in the room.
 
-**What was checked:** the command. Not checked: a real call, and that the room really stays silent beside it. The room notices calls on Windows only. Elsewhere, switch off "Raise wrist to talk" and "Reads aloud" in the panel, under Shape.
+**What was checked:** the command, and that the room neither listens nor reads aloud during a call. That was checked with a simulated call, not with a real one. The room notices calls on Windows only. Elsewhere, switch off "Raise wrist to talk" and "Reads aloud" in the panel, under Shape.
 
 ## For the agent
 You are connected with the person by voice, and they may be wearing a headset. They hear you and see the room, but not this session.

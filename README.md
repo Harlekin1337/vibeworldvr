@@ -118,6 +118,10 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 
 The [roadmap](ROADMAP.md) lists what I have in mind, and it can change. If you have an idea of your own, open an issue, send a pull request or fork the project. [CONTRIBUTING.md](CONTRIBUTING.md) has the details. I'm curious where this goes.
 
+## What it is written in
+
+Nearly everything is plain JavaScript, on top of Meta's Immersive Web SDK and three.js. One part is written in [Blood](https://github.com/anomalyco/blood), a young programming language: the flight of the sparks that draw a new object into the air, in [`blood/funken.blood`](blood/funken.blood). It is included as WebAssembly, so you do not need Blood to run the room.
+
 ## Licence
 
 The code is under the [MIT licence](LICENSE). Sounds, models, star data and libraries have their own licences, listed in [CREDITS.md](CREDITS.md). Claude is a product of Anthropic, Codex of OpenAI. This project is not affiliated with them or with OpenCode.

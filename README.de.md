@@ -76,6 +76,10 @@ Zeig auf die Gestalt und drück den Trigger, dann öffnet sich das Bedienfeld. W
 
 Die [Roadmap](ROADMAP.md) zeigt, was ich vorhabe, und sie kann sich ändern. Hast du eine eigene Idee, mach ein Issue auf (gern auf Deutsch), schick einen Pull Request oder forke das Projekt. Näheres steht in [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte nicht als Issue, sondern [so](SECURITY.md). Ich bin gespannt, wohin dieses Projekt führt.
 
+## Womit es geschrieben ist
+
+Fast alles ist einfaches JavaScript, auf Basis von Metas Immersive Web SDK und three.js. Ein Teil ist in [Blood](https://github.com/anomalyco/blood) geschrieben, einer jungen Programmiersprache: der Flug der Funken, die ein neues Objekt in die Luft zeichnen ([`blood/funken.blood`](blood/funken.blood)). Er liegt fertig als WebAssembly bei, du musst Blood also nicht installieren.
+
 ## Lizenz
 
 Der Code steht unter der [MIT-Lizenz](LICENSE). Klänge, Controller-Modelle und Bibliotheken haben eigene Lizenzen, aufgelistet in [CREDITS.md](CREDITS.md).

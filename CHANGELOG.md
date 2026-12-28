@@ -2,6 +2,9 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, README
+- Says which part of the project is written in the programming language Blood. The last traces of an old working title are gone from the code.
+
 ## 28 December 2026, 0.8.4
 - For a real conversation you can use the voice call of Claude Code beside the room. [How that works](docs/voice-call.md). `node raeume.mjs hier` tells the agent which room you are in and what you look at.
 - During such a call the room does not open a second microphone and does not read aloud (Windows).

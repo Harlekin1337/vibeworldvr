@@ -132,7 +132,7 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
     gezeigt = null;
   const gewaehlt = () => {
     try {
-      return Number(localStorage.getItem('blood.gewaehlt') ?? 0);
+      return Number(localStorage.getItem('vibeworldvr.gewaehlt') ?? 0);
     } catch {
       return 0;
     }
@@ -229,7 +229,7 @@ export function baueWerkstatt(szene, klang, draht, { orte = null, karte = null }
       uhr = 0;
       konnte++;
       try {
-        localStorage.setItem('blood.gewaehlt', konnte);
+        localStorage.setItem('vibeworldvr.gewaehlt', konnte);
       } catch {}
     } else {
       mahnt = T('Die Antwort kam nicht an. Bitte noch einmal wählen.');
