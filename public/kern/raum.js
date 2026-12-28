@@ -376,10 +376,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   const heben = baueHeben({ ohr: gespraech });
   // reading aloud: on as soon as the voice is installed, unless he has switched it off. Lifting the wrist, the pause and leaving the room all silence it at once, so the ear never hears the room's own voice
   const vorlesen = baueVorlesen(musik, { gestalt: () => ki.gestalt });
-  let liest = lies('vorlesen', '');
+  let liest = lies('vorlesen', ''),
+    imAnruf = false;
   const liestVor = () => (liest === '' ? vorlesen.da === true : liest === '1');
   gespraech.aufAntwort = (t) => {
-    if (liestVor() && !kern.offen) vorlesen.lies(t);
+    if (liestVor() && !kern.offen && !imAnruf) vorlesen.lies(t);
   };
   werk.kehr.push(() => vorlesen.raus());
   const vorlesenTun = (x) => {
@@ -1370,14 +1371,17 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         hebenAn &&
         zuruf.kann &&
         gespraech.moeglich &&
-        !lage.stimme /* the call with Claude hears him already */ &&
+        !lage.stimme &&
+        !lage.anruf /* the call with Claude hears him already */ &&
         !kern.offen &&
         !menue.offen &&
         !threads.offen &&
         !portal.offen.length &&
         !werkstatt.offen,
     });
-    if (vorlesen.spricht && (gespraech.hoert || halle.an || kern.offen || uhr.offen)) vorlesen.halt();
+    imAnruf = lage.anruf;
+    if (vorlesen.spricht && (imAnruf /* the call would hear the room talk */ || gespraech.hoert || halle.an || kern.offen || uhr.offen))
+      vorlesen.halt();
     vorlesen.bild(dt, ki.ki.mitte);
     uhr.hoert = gespraech.hoert ? 0.2 + 0.8 * zuruf.laut : 0;
     {

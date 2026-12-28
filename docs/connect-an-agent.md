@@ -67,6 +67,7 @@ Your own settings of Codex are not used here, so a model has to be named in `age
 | To … | write a file | or run | Format |
 |---|---|---|---|
 | make, open and fill a room, talk in it | | `node raeume.mjs` | [rooms](rooms.md) |
+| know where the person is and what they look at | | `node raeume.mjs hier` | [in a voice call](voice-call.md) |
 | show numbers as a landscape | `landschaft/<name>.json` | `node landschaft.mjs` | [landscapes](landscape.md) |
 | trigger an action of the room, for example the way back | `stand/zeig.json` with `{ "tu": "back" }` | | [controls](controls.md#for-agents) |
 | ask a question with 2 to 4 answers | `fragen/<id>.json`, the answer arrives in `antworten/<id>.json` | `node frage.mjs` | above, more in [rounds](rounds.md#questions-with-consequences) |

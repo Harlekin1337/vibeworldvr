@@ -41,7 +41,7 @@ To do it by hand, see [Getting started](#getting-started).
 
 VibeWorldVR is a translation layer. It displays what you and your AI are working on, and the AI changes the room by writing small files into this folder. You need your own agent and account, and its provider bills the usage. Without an AI you can look around, fly through the universe and create the built-in objects.
 
-You can talk to your AI in its own app, outside the room, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for each sentence you say in a room. In the headset you lift your left wrist, look at the watch and speak, and the room can [read the answer aloud](docs/voice.md). The AI only gets the files of that room and can neither run commands nor change anything.
+You can talk to your AI in its own app, outside the room, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for each sentence you say in a room. In the headset you lift your left wrist, look at the watch and speak, and the room can [read the answer aloud](docs/voice.md). For a longer conversation, use the [voice call of Claude Code](docs/voice-call.md). The AI only gets the files of that room and can neither run commands nor change anything.
 
 | | Works in this folder | Answers inside the room |
 |---|---|---|

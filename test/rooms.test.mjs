@@ -13,7 +13,7 @@ for (const f of fs.readdirSync(WURZEL).filter((f) => f.endsWith('.mjs') || f ===
 fs.cpSync(join(WURZEL, 'public', 'kern'), join(HIER, 'public', 'kern'), { recursive: true });
 after(() => fs.rmSync(HIER, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
-const { sammle, neuerRaum, merkeStil } = await import(
+const { sammle, neuerRaum, merkeStil, betritt } = await import(
   'file://' +
     join(HIER, 'raeume.mjs')
       .replace(/\\/g, '/')
@@ -92,4 +92,19 @@ test('a style rule counts as the word of the person only if they said it', () =>
     'agent',
   );
   assert.match(stil(), /Walls darker/);
+});
+
+test('for a voice call: where the person is, and which room is open', () => {
+  const hier = () => spawnSync(process.execPath, ['raeume.mjs', 'hier'], { cwd: HIER, encoding: 'utf8' });
+  const wo = (x) => fs.writeFileSync(join(HIER, 'gast.json'), JSON.stringify({ zeit: new Date().toISOString(), imRaum: true, ...x }));
+  const { id } = neuerRaum(HIER, { title: 'Harbour', purpose: 'Plan the new pier' });
+  betritt(HIER, id);
+  wo({ sieht: 'the crane' });
+  let a = hier();
+  assert.equal(a.status, 0, a.stderr);
+  assert.match(a.stdout, /the crane[^]*Harbour[^]*Plan the new pier/);
+  wo({ zeit: '2026-01-01T00:00:00Z', sieht: 'the crane' });
+  a = hier();
+  assert.match(a.stdout, /Gerade ist niemand im Raum/);
+  assert.doesNotMatch(a.stdout, /the crane/);
 });

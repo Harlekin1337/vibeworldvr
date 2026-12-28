@@ -18,6 +18,7 @@ export function baueLage(atem) {
     braucht: 0,
     verbunden: false,
     stimme: false,
+    anruf: false,
     quelle: 'keine',
     name: 'ruht',
     arbeiten: [],
@@ -72,6 +73,10 @@ export function baueLage(atem) {
       frisch += dt;
       const da = pegel[0] === 1 && frisch < 3;
       l.verbunden = da || !!ohr?.gekoppelt;
+      l.anruf =
+        da &&
+        String(pegel[3]).toLowerCase() ===
+          'claude'; /* a call in the app of Claude: it hears him from the first moment, even before it has said a word */
       const mess = atem(da ? pegel[1] * 0.3 : 0, dt);
       if (!da) eigen = false;
       else if (mess > 0.12) eigen = true;

@@ -6,6 +6,7 @@
 //   node raeume.mjs                                                       all rooms
 //   node raeume.mjs neu "Title" [--worum "…"] [--in a,b] [--out a,b] [--wie <room>]      make one (it is not opened)
 //   node raeume.mjs nenne <room> "Title" [--art map|workshop|quiet|landscape] [--worum "…"] [--in a,b] [--out a,b]            its name, what it is about, what goes in and comes out
+//   node raeume.mjs hier                                                 where he is right now, what he sees, and all about the open room (for a voice call)
 //   node raeume.mjs lies <room> [<role>]                                  everything that is needed to go on there, as text
 //   node raeume.mjs warte <room> <role> [seconds]                         waits until something comes for this role, prints the task; code 3 = nothing came. Run it in the background
 //   node raeume.mjs sag <room> "answer" [--von <role>] [--auf <nr>]        answers him in the room, `denkt <room> --von <role>` keeps the sign on during longer work (gespraech.mjs)
@@ -1218,6 +1219,34 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
           if (b.offen.length) console.log('Dafür fehlt noch ein Weg: ' + b.offen.join(', '));
         });
         inKarte(hier, r.map, [{ app: r.title, ...(r.purpose ? { satz: r.purpose } : {}) }]);
+        break;
+      }
+      // for a talk beside the room (a voice call): where he is at this moment, what he looks at, and everything about the room he is in
+      case 'hier': {
+        const w = lies(join(hier, 'gast.json')),
+          alt = Date.now() - Date.parse(w?.zeit),
+          da = w?.imRaum === true && alt < 150000 /* the room reports at least once a minute */,
+          id = offener(hier),
+          r = id && liesRaum(hier, id);
+        console.log(
+          !da
+            ? 'Gerade ist niemand im Raum.' + (r ? ' Zuletzt offen war der folgende.' : '')
+            : [
+                !r || lies(join(D(hier), 'jetzt.json'))?.hall
+                  ? 'Er steht im weißen Raum vor den Türen.' + (r ? ' Zuletzt offen war der folgende.' : '')
+                  : null,
+                w.ort?.name && `Ort: ${w.ort.name}`,
+                w.sieht && `Er schaut auf: ${w.sieht}`,
+                w.offen && `Vor ihm offen: ${w.offen}`,
+              ]
+                .filter(Boolean)
+                .join('\n') || 'Er ist im Raum.',
+        );
+        if (r?.guest)
+          console.log(
+            `Raum: ${r.title}. Er ist nur zu Besuch und kommt aus fremder Hand: darüber sprechen ja, darin arbeiten erst, wenn der Nutzer ihn zu seinem gemacht hat.`,
+          );
+        else if (r) console.log('\n' + auftrag(id, null, null));
         break;
       }
       case 'lies':

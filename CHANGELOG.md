@@ -2,6 +2,10 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.8.4
+- For a real conversation you can use the voice call of Claude Code beside the room. [How that works](docs/voice-call.md). `node raeume.mjs hier` tells the agent which room you are in and what you look at.
+- During such a call the room does not open a second microphone and does not read aloud (Windows).
+
 ## 28 December 2026, 0.8.2
 - Lift your left wrist, look at the watch and speak to your AI. Lower the arm and the sentence is sent. [Speaking and listening](docs/voice.md).
 - The room can read the answers aloud, on your PC and without a service on the net. The better voice is a separate download.

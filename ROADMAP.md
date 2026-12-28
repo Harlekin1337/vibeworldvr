@@ -26,7 +26,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 - **Changing objects by pointing and speaking:** "Make that one bigger."
 - **More languages.** Each one is a single file. The English voice commands still need testing with real voices.
 
-- **Voice.** Lifting the wrist and reading aloud are new and were never tried with a real microphone in a headset.
+- **Voice.** Lifting the wrist and reading aloud are new and were never tried with a real microphone in a headset. Neither was a [voice call](docs/voice-call.md) beside the room.
 
 ## Mind map and development
 
