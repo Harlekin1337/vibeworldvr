@@ -1,4 +1,5 @@
-# Runs on every push and every pull request. The same as `node --test` on your PC.
+# Runs on every push and every pull request. The same tests as `node --test` on your PC, but one file after the other:
+# without a graphics card Chrome takes the whole machine, and servers started beside it do not answer in time.
 name: Tests
 on:
   push:
@@ -26,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - run: node --test
+      - run: node --test --test-concurrency=1
   # what a stranger does: download the ZIP, extract it, double-click the start file
   start-on-windows:
     name: Start file on Windows

@@ -75,7 +75,7 @@ export async function pruefstand() {
         () => true,
         () => false,
       ),
-    10,
+    30,
   );
   if (!da || server.exitCode !== null) {
     await zu();
