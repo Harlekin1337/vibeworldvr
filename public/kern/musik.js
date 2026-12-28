@@ -348,6 +348,7 @@ export async function baueMusik() {
   await liesEigene();
   const spiele = (url, titel) => {
       player[ich].soll = 0;
+      api.ruht = false;
       ich = 1 - ich;
       const a = player[ich];
       a.src = url;
@@ -485,9 +486,11 @@ export async function baueMusik() {
     },
   };
   let duck = 1,
-    ruhe = 1;
+    ruhe = 1,
+    laeuft = 1;
   const api = {
-    still: false,
+    ruht: false,
+    /* a room makes its own music: files and stations stand still and go on afterwards, a file where it was. Choosing something new ends it */ still: false,
     /* the quiet room is closed around the visitor: long tones only, much softer, no lake. His own settings are not touched */ st,
     ac,
     bereit,
@@ -551,9 +554,23 @@ export async function baueMusik() {
       innen.gain.setTargetAtTime(innenSoll() * k * duck * 1.3, t, 1.4);
       effekt.gain.setTargetAtTime(st.effekt * st.effekt * 2, t, 0.05);
       natur.gain.setTargetAtTime(ruhe * st.natur * st.natur * (0.45 + 0.55 * duck) * 1.6, t, 0.4);
+      laeuft = klemm(laeuft + (api.ruht ? -dt / 1.2 : dt / 2), 0, 1);
       for (const a of player) {
+        const src = a.getAttribute('src');
+        if (src && a.soll) {
+          if (laeuft <= 0 && !a.haelt) {
+            a.haelt = true;
+            a.pause();
+            wache = 0;
+          } else if (!api.ruht && a.haelt) {
+            a.haelt = false;
+            wache = 9;
+            if (st.art === 'radio') a.src = src;
+            /* a station goes on with what is on now */ a.play().catch(() => {});
+          }
+        } else a.haelt = false;
         a.v += klemm(a.soll - a.v, -dt / 3, dt / 3);
-        const v = klemm(a.v * k * duck, 0, 1);
+        const v = klemm(a.v * k * duck * laeuft, 0, 1);
         if (Math.abs(a.volume - v) > 0.004) a.volume = v;
         if (!a.soll && a.v <= 0 && a.getAttribute('src')) {
           a.pause();

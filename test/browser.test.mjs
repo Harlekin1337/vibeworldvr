@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -71,6 +72,36 @@ test('a portal shows a drawing of the agent, with the files that belong to it', 
   });
   assert.ok(p, JSON.stringify(await lage(), null, 1));
   assert.equal((await raum.frag('/portale/bild/plan?n=0')).status, 200);
+});
+test('an app that an AI has built reaches nobody', { skip, timeout: 90000 }, async () => {
+  const kam = [];
+  const fremd = http.createServer((q, r) => (kam.push(q.url), r.end('x'))).listen(0, '127.0.0.1');
+  await new Promise((r) => fremd.once('listening', r));
+  const da = `http://127.0.0.1:${fremd.address().port}/`;
+  // the same page twice, without the rules that the program puts into its head: only the one that is marked as built has to be held back
+  const seite = (n) =>
+    `<title>wait</title><body><script>new Image().src='${da}${n}-img';fetch('${da}${n}-fetch',{mode:'no-cors'}).catch(()=>{});setTimeout(()=>{document.title='sent';location.href='${da}${n}-go'},1500)</script>`;
+  const lege = (f, t) => fs.writeFileSync(join(raum.ordner, 'portale', f), t);
+  try {
+    lege('free.html', seite('free'));
+    lege('app-werk.html', seite('built'));
+    lege('free.json', '{"seite":"free.html"}');
+    lege('app-werk.json', '{"seite":"app-werk.html","werk":true}');
+    assert.ok(
+      await bis(() => kam.includes('/free-img') && kam.includes('/free-go'), 45),
+      'the other page should get through, else this test shows nothing: ' + kam,
+    );
+    assert.ok(await bis(async () => (await versuch('/portale'))?.some((x) => x.id === 'app-werk'), 20));
+    await schlaf(5000);
+    assert.deepEqual(
+      kam.filter((u) => u.startsWith('/built')),
+      [],
+    );
+  } finally {
+    fremd.closeAllConnections();
+    fremd.close();
+    for (const f of ['free', 'app-werk']) lege(f + '.json', '{"zu":true}');
+  }
 });
 test('a portal that was there before the room opened is not closed by the opening', { skip, timeout: 60000 }, async () => {
   // the white room stands only after everything is loaded, and that takes long without a graphics card

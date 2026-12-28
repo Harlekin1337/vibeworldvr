@@ -259,7 +259,7 @@ export function baueHolen({ szene, ki, portal, klang }, { melde = () => {} } = {
         landeplatz(gast, p);
         const m = ki.ki.mitte,
           rabe = ki.gestalt === 'rabe',
-          sitzt = rabe ? ki.W.rabe.zustand === 'sitzt' : Math.hypot(m.x - gast.x, m.z - gast.z) < 2.3;
+          sitzt = rabe ? ki.W.rabe.bereit : Math.hypot(m.x - gast.x, m.z - gast.z) < 2.3;
         if (sitzt && !gelandet) {
           gelandet = true;
           ki.hol(null);

@@ -1844,6 +1844,16 @@ export function baueLandschaft(szene, klang = null, draht = null, { server = tru
         if (!x || tot) return;
         const fremd = erst;
         erst = false;
+        const w = x.show ? (x.description?.world ?? null) : null;
+        /* no model on a table but the surrounding itself: umgebung/weite.js builds it */ if (w) {
+          if (x.stamp !== standDa || !api.umgebung) {
+            standDa = x.stamp;
+            api.umgebung = w;
+          }
+          if (offen && name !== null) schliesse(false);
+          return;
+        }
+        api.umgebung = null;
         if (!x.show) {
           if (offen && name !== null && !fremd) schliesse(false);
           return;

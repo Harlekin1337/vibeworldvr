@@ -1,13 +1,16 @@
 // The sources of a study room, on the side of the little server: which files lie in the open room, their words, and the places that were asked about. How they look in the room: public/kern/quellen.js, explained in anleitung/quellen.md
 //   raeume/<id>/ein/          a file put in here with the file manager is a source as well: PDF, text, table, picture
 //   raeume/<id>/liest.json    what he is reading right now (written here)
+//   meine-quellen/            the one folder of this computer that can be reached from inside the room: „Quelle holen“ takes a copy out of it (themen.mjs)
 //   node quellen.mjs                                             the sources of the open room, what he reads, where he asked
 //   node quellen.mjs lies <source> [page]                        the words of a source, or of one page
 //   node quellen.mjs zeig <source> <page> ["quotation"]          opens the page in front of him, the quotation lights up. Only if these words stand there
 //   node quellen.mjs beleg <source> <page> "quotation" [--von <role>]    what an answer rests on: the place lights up, he opens it himself
 import fs from 'node:fs';
 import { join, extname, basename } from 'node:path';
-import { liesRaum, offener, gibHinein } from './raeume.mjs';
+import { liesRaum, offener, gibHinein, tauf } from './raeume.mjs';
+import * as themen from './themen.mjs';
+import * as darstellung from './darstellung.mjs';
 import { DATEI, kurz } from './raum-daten.mjs';
 import { nimm, lese } from './tuer.mjs';
 import { hoertZu } from './runde.mjs';
@@ -133,6 +136,8 @@ export function uebersicht(h) {
     room: r.id,
     guest: !!r.guest,
     listens: hoertZu(h),
+    title: r.title,
+    unnamed: r.unnamed === true,
     sources: da.map((i) => ({
       id: i.id,
       art: i.url ? 'link' : ART[i.kind],
@@ -145,6 +150,7 @@ export function uebersicht(h) {
     ...(st.state ? { search: { q: st.q, at: st.at, state: st.state, n: st.n, key: !!papiere.schluessel(h) } } : {}),
     places: d.places.filter((p) => da.some((i) => i.id === p.source)).slice(-60),
     ...(z && Date.now() - z.at < 60000 ? { show: z } : {}),
+    ...(r.guest ? {} : { ...themen.uebersicht(h, r), view: darstellung.ansicht(h, r) }),
   };
 }
 export function zeig(h, wort, seite, zitat = '') {
@@ -165,7 +171,7 @@ export function zeig(h, wort, seite, zitat = '') {
   return { title: x.title, page: n };
 }
 
-export function quellen(hier) {
+export function quellen(hier, { seite = null } = {}) {
   const hoerer = new Set();
   let steht = '',
     wache = null,
@@ -297,7 +303,46 @@ export function quellen(hier) {
         );
         return sende(r, 200, {});
       }
+      if (typeof v.view === 'boolean') {
+        darstellung.stelle(hier, w, v.view);
+        return sende(r, 200, {});
+      }
       if (w.guest) return sende(r, 422, {});
+      if (v.topic && typeof v.topic === 'object') {
+        try {
+          const a = themen.tu(hier, w, v.topic);
+          sende(r, 200, a);
+        } catch (e) {
+          sende(r, 422, { error: kurz(e.message, 200) });
+        }
+        return schau();
+      }
+      if (typeof v.form === 'string') {
+        const ok = darstellung.setze(hier, w.id, v.form);
+        if (ok) darstellung.stelle(hier, w);
+        sende(r, ok ? 200 : 422, {});
+        return schau();
+      }
+      if (typeof v.take === 'string') {
+        try {
+          const x = themen.nimmDatei(hier, w, v.take);
+          sende(r, 200, { id: x.id, title: x.title });
+        } catch (e) {
+          sende(r, 422, { error: kurz(e.message, 200) });
+        }
+        return schau();
+      }
+      if (typeof v.page === 'string') {
+        if (!seite) return sende(r, 404, {});
+        themen
+          .nimmSeite(hier, w.id, v.page, seite)
+          .then(
+            (x) => sende(r, 200, { id: x.id, title: x.title }),
+            (e) => sende(r, 422, { error: kurz(e.message, 200) }),
+          )
+          .finally(schau);
+        return;
+      }
       if (v.mark) {
         const s = merke(hier, w, v.mark);
         sende(r, s ? 200 : 400, s ? { id: s.id } : {});
@@ -306,6 +351,7 @@ export function quellen(hier) {
       if (typeof v.search === 'string') {
         if (!v.direct && papiere.kiHoert(hier, w)) return sende(r, 200, { ai: true });
         if (putz(v.search, 200).length < 3) return sende(r, 400, {});
+        if (w.unnamed) tauf(hier, w.id, putz(v.search, 40));
         papiere.suche(hier, w.id, v.search).then(schau, (e) => console.error('Papersuche', e.message));
         schau();
         return sende(r, 200, { ai: false });

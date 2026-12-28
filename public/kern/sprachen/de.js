@@ -58,6 +58,11 @@ export const saetze = {
   quelleVor: /^(?:die )?(?:nächste seite|umblättern|blätter(?:e)?(?: um| weiter)?|seite weiter)$/i,
   quelleZurueck: /^(?:die )?(?:vorige|vorherige|letzte) seite$|^(?:blätter(?:e)? zurück|seite zurück|zurückblättern)$/i,
   quelleSeite: /^(?:(?:geh(?:e)?|spring(?:e)?|zeig(?:e)?(?: mir)?)\s+)?(?:(?:auf|zu|zur)\s+)?seite\s+(\d{1,4})$/i,
+  // the overview of the topics, a new one, the ways a source comes in
+  themenZeig: /^(?:bitte )?(?:(?:zeig|öffne)(?:e)?(?: mir)? )?(?:die |meine |alle )?themen(?: zeigen| öffnen)?$/i,
+  themaNeu: /^(?:bitte )?(?:(?:beginne?|mach(?:e)?|erstell(?:e)?|leg(?:e)?) )?(?:ein )?neues thema(?: an| anlegen| beginnen)?$/i,
+  quelleHol:
+    /^(?:bitte )?(?:(?:eine )?(?:neue |weitere )?quellen? (?:holen|hinzufügen)|hol(?:e)?(?: mir)? (?:eine |eine neue |noch eine )?quelle)$/i,
   studien:
     /^(?:bitte )?(?:such(?:e|en)?|find(?:e|en)?|zeig(?:e)?|hol(?:e)?|gibt es)(?: (?:mir|uns|mal|bitte|nach|noch|weitere|neue|ein paar|die))*\s+(?:studien?|paper|papers|artikel|fachartikel|veröffentlichungen|literatur|forschung|forschungsarbeiten)\s+(?:(?:zu[rm]?|über|nach|für|von)\s+)?(.+)$/i,
   quelleZu:

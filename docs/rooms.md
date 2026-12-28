@@ -90,3 +90,13 @@ node raeume.mjs denkt <room> --von <role>        keeps the sign on while the wor
 Three short sentences at most, they stand in the air. In a quiet room it is one question: of more than 170 characters only the last question or the first sentences are shown. A sentence without an answer is given at most twice. If nobody listens, the room says so and keeps the sentence. The conversation stays in `raeume/<id>/gespraech.jsonl` and is never part of a room file.
 
 Who works in a room follows from the formats. `document` in and `page` out needs a researcher (document to map) and a builder (map to page). Publishing always needs an explicit yes from the visitor.
+
+## The surrounding of a room
+When somebody asks for a landscape, a meadow or "a place", they almost always want to stand in it. That is `umgebung.mjs`, not `landschaft.mjs` (which shows data as a model).
+
+    node umgebung.mjs all --every 12     ground, light, far hills, grass of light, drifting lights, one after the other
+    node umgebung.mjs ground             a single stage (ground, light, hills, grass, life); no-grass takes it away
+    node umgebung.mjs empty              complete darkness, before anything is there
+    node umgebung.mjs off                back to the usual lake
+
+It belongs to the room that is open. Things fall on its ground and stay there.

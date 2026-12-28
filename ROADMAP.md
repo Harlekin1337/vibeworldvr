@@ -8,12 +8,12 @@ What works, what I want to do next, and what is still open. There are no dates, 
 
 | | Used in a Quest 3 | Emulator only |
 |---|---|---|
-| Rooms | | white room with doors, saved rooms, handing one on as a file, a style for each room, talking to the AI inside a room by lifting the wrist, answers read aloud, study room with your own sources, looking for studies, music room |
-| Environments | Nebelsee with four moods | deep sea, black hole, salt flat, universe, landscapes from data |
-| Companion | orb and raven, changing shape, moving along with the voice of the AI | coming along into every room, teams, remembering what you ask for, raven showing you around, fetching objects, landing on your hand |
+| Rooms | white room with doors, saved rooms, universe, study room, music room, an empty new room, a landscape growing around you | creating things with words, from an idea to an app or website, topics in the study room, looking for studies, a game with constellations, handing a room on as a file, a style for each room, talking to the AI inside a room, answers read aloud |
+| Environments | Nebelsee with four moods | deep sea, black hole, salt flat, landscapes from data |
+| Companion | orb and raven, changing shape, moving along with the voice of the AI, raven landing on your hand | coming along into every room, teams, remembering what you ask for, raven showing you around, fetching objects |
 | Objects | create, grab, throw | resize with both hands |
 | Mind map and projects | mind map, landmarks, flying to them, answering questions, watch, portals | turning an idea from the mind map into a task, giving it to the agent, marking results, comparing with the version before, the quiet room |
-| Input | controllers | hand tracking, one pause for every room, the controls shown in each room |
+| Input | controllers | hand tracking, one pause for every room, the controls shown in each room, the menu at the right wrist |
 | Language | German | English |
 
 ## Next
@@ -22,18 +22,16 @@ What works, what I want to do next, and what is still open. There are no dates, 
 - **Codex and OpenCode.** Both programs start and answer in a room, but only with a made-up model behind them. Missing: a real answer, Windows and macOS, and working in the folder for a whole project. [What was checked](docs/connect-an-agent.md#what-was-checked).
 - **Stable 72 frames per second** on the PC.
 - **Switching environments inside VR.** At the moment the page reloads, and the mood buttons keep the names from the Nebelsee.
-- **Creating objects by voice:** "Make me a tree of embers."
-- **Changing objects by pointing and speaking:** "Make that one bigger."
+- **Building an app with a real AI.** The way from an idea to an app ran only with prepared answers. Missing after that: several screens in one app, real data, publishing.
+- **Pointing while speaking:** "Make that one bigger." At the moment the last thing you named is meant.
 - **More languages.** Each one is a single file. The English voice commands still need testing with real voices.
-
 - **Study room with a real AI.** Reading, touching and looking up quotations are tested with example files, real questions and answers are not.
 - **Voice.** Lifting the wrist and reading aloud are new and were never tried with a real microphone in a headset. Neither was a [voice call](docs/voice-call.md) beside the room.
 
 ## Mind map and development
 
 - Try the quiet room with real people and real projects. So far an AI played both sides.
-- Develop a small website from the first idea to a tested version without leaving the room. This has not been tried yet.
-- Go back to an older version of a result.
+- Go back to an older version of a result. The last twelve are kept, but the room does not show them yet.
 - Get a short summary when you enter: what is finished, what needs an answer.
 
 ## Later

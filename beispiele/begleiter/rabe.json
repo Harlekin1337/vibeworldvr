@@ -5,6 +5,7 @@
   "shape": "rabe",
   "role": "researcher",
   "manner": "Wach und knapp. Zeigt lieber hin, als lange zu erklären.",
+  "ways": { "distance": 2.5, "lands": true, "hand": true, "touch": true, "fetches": true, "lively": 0.5, "plays": ["roll", "dive"] },
   "by": "VibeWorldVR",
   "license": "MIT"
 }

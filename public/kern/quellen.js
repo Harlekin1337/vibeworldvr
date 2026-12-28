@@ -3,11 +3,15 @@
 // The files are opened and drawn by the reader (quellen-leser.js) in a thread of its own; here a page only arrives as strips, one for each picture, so that the headset never waits.
 //   q.bild(dt, gast, blick, { da, darf, land, boden, redet })     da: he stands in a study room · darf: nothing else is open in front of him · land: a landscape stands there · redet: the conversation shows words
 //   q.bediene(z) → { weit, neu, gewaehlt } | null      q.zurueck() one step back, false when nothing was open      q.wo what he points at, for the question      q.platz(o) where the answer stands
+// Which topic is open, how one is begun, and how a source gets in without leaving the headset: themen.js. How the content of a topic stands in the middle: darstellung.js
+//   q.taten: what the menu of this room offers ({ id: { da, an, name, tu } })
 //   q.tu('next-page' | 'previous-page')      q.satz(text) → () => void | null, spoken      q.ziele() things to point at      q.fragen (set from outside) begins to listen
 import { THREE } from '../vendor/iwsdk.js';
 import { mobil, AUSGABE } from './luft.js';
 import { worte } from './lichtkugel.js';
 import { finde } from './quellen-text.js';
+import { baueThemen } from './themen.js';
+import { baueDarstellung } from './darstellung.js';
 import { T, SAETZE } from './sprache.js';
 const V = THREE.Vector3,
   klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
@@ -90,7 +94,7 @@ function baueBlatt(szene, ordnung) {
   };
 }
 
-export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil } = {}) {
+export function baueQuellen(maler, szene, klang, draht, { halle, portal = null, server = !mobil } = {}) {
   const gl = maler.getContext(),
     quelle = draht?.quelle ?? null;
   let tot = false;
@@ -147,7 +151,7 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
   let raum = null,
     daten = { sources: [], places: [] },
     bekannt = null,
-    gast = false,
+    zuBesuch = false,
     gezeigt = 0,
     anker = null,
     geerbt = null,
@@ -161,17 +165,12 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     kopf = worte(szene, 1.5, 0.34, 620),
     notiz = worte(szene, 0.98, 1.5, 560),
     leerWort = worte(szene, 1.7, 0.5, 560),
-    stand = worte(szene, 1.7, 0.34, 560),
-    such = worte(szene, 0.78, 0.11, 640);
+    stand = worte(szene, 1.7, 0.34, 560);
   let notizText = '',
     kopfText = '',
     leerText = '',
     standText = '',
-    suchDa = 0,
-    suchHell = 0,
-    suchBreit = 0.5,
     thema = 0;
-  const suchOrt = new V();
   const knopf = () => {
       const w = worte(szene, 0.78, 0.11, 640);
       return Object.assign(w, { text: '', da: 0, hell: 0, soll: 0, x: 0, y: 0, tat: null });
@@ -184,6 +183,214 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     w.schreibe([{ text, px: 42, dick: 500, farbe }]);
     w.breit = Math.min(0.78, 0.02 + text.length * 0.034);
     return w;
+  };
+
+  // ---- topics: the door leads to the overview, a chosen topic is a room of its own that belongs to this one
+  const NAMEN = { net: 'Begriffsnetz', path: 'Zeitweg', scale: 'Maßstab', landscape: 'Landschaft' };
+  let gewaehlt = null,
+    nachher = null,
+    laeuft = false,
+    hoertBis = 0,
+    seiteWort = '',
+    seiteVon = '',
+    letzteTat = -1,
+    stehtDa = false,
+    gestellt = null,
+    blickJetzt = null,
+    gastJetzt = null;
+  const frag = async (d) => {
+    try {
+      const r = await fetch('./quellen', { method: 'POST', body: JSON.stringify({ room: raum, ...d }) }),
+        a = await r.json().catch(() => ({}));
+      return r.ok ? a : { error: a.error || 'Das hat gerade nicht geklappt.' };
+    } catch {
+      return { error: 'Der Raum erreicht seinen Server nicht.' };
+    }
+  };
+  const thema_ = {
+    async waehle(id) {
+      if (laeuft) return;
+      laeuft = true;
+      try {
+        const a = await frag({ topic: id === null ? { do: 'new' } : { do: 'open', id } });
+        if (!a.room) return themen.sag(T(a.error));
+        nachher = id === null ? 'holen' : null;
+        gewaehlt = a.room;
+        if (a.room === raum) {
+          themen.zeig(nachher);
+          nachher = null;
+        } else {
+          geerbt = anker && { ...anker, mitte: undefined, ort: anker.ort.clone() };
+          themen.zeig(null);
+          if (!(await halle.betritt(a.room))) {
+            gewaehlt = null;
+            nachher = null;
+          }
+        }
+      } finally {
+        laeuft = false;
+      }
+    },
+    zeig(a) {
+      if (laeuft || !raum || zuBesuch) return;
+      nahe();
+      if (lese) schliesse(true);
+      form.waehle(null);
+      themen.zeig(a);
+    },
+    zurueck() {
+      if (gewaehlt) themen.zeig(null);
+    },
+    name() {
+      nahe();
+      themen.schreib({
+        frage: T('Wie soll das Thema heißen?'),
+        wert: daten.unnamed ? '' : (daten.title ?? ''),
+        max: 40,
+        gross: true,
+        fertig: (t) => frag({ topic: { do: 'name', id: raum, title: t } }),
+        weg: {
+          name: T('Thema weglegen'),
+          tat: async () => {
+            const a = await frag({ topic: { do: 'away', id: raum } });
+            if (a.error) return;
+            gewaehlt = null;
+            themen.zeig(null);
+            halle.betritt(daten.base);
+          },
+        },
+      });
+    },
+    wechsle() {
+      const v = daten.view;
+      if (!v?.can?.length) return;
+      const i = v.can.indexOf(v.form);
+      form.waehle(null);
+      klang?.auf?.();
+      sende({ form: v.can[(i + 1) % v.can.length] });
+    },
+    async datei(id) {
+      const a = await frag({ take: id });
+      if (a.error) themen.sag(T(a.error));
+      else {
+        klang?.auf?.();
+        themen.sag(T('„{0}“ liegt jetzt in deinem Thema.', a.title));
+      }
+    },
+  };
+  // everything of a topic stands around the place where he began it; if he has turned away or walked off in the meantime, it comes to where he looks now
+  const nahe = () => {
+    if (!anker || !gastJetzt) return;
+    const w = Math.atan2(-blickJetzt.x, -blickJetzt.z),
+      ab = Math.abs(Math.atan2(Math.sin(w - anker.w), Math.cos(w - anker.w)));
+    if (ab > 0.75 || Math.hypot(anker.ort.x - gastJetzt.x, anker.ort.z - gastJetzt.z) > 1.1)
+      anker = { ...anker, ort: gastJetzt.clone(), w, hoch: gastJetzt.y };
+  };
+  const themen = baueThemen(szene, klang, {
+    sprich: () => {
+      hoertBis = uhr + 30;
+      api.fragen?.();
+    },
+    tu: {
+      thema: (id) => thema_.waehle(id),
+      offen: () => gewaehlt !== null,
+      zurueck: () => thema_.zurueck(),
+      datei: (id) => thema_.datei(id),
+      studien: () =>
+        themen.schreib({ frage: T('Studien worüber? Englische Wörter finden am meisten.'), min: 3, fertig: (t) => api.studien(t) }),
+      netz: () =>
+        themen.schreib({
+          frage: T('Wonach willst du im Netz sehen?'),
+          min: 2,
+          fertig: (t) =>
+            portal?.oeffne(/^[^\s.]+(?:\.[^\s.]+)*\.[a-zäöü]{2,}(?:\/\S*)?$/i.test(t) ? { seite: 'https://' + t } : { suche: t }),
+        }),
+    },
+  });
+  const form = baueDarstellung(szene, klang);
+  form.oeffne = (q, n, t) => oeffne(q, n, t);
+  // the line over an open topic: its name, the ways on, and why the content stands the way it does
+  const kopfzeile = () => {
+    const v = daten.view ?? {},
+      l = [
+        {
+          k: 'name',
+          text: daten.unnamed ? T('Neues Thema') : (daten.topics?.find((t) => t.id === raum)?.title ?? daten.title ?? ''),
+          x: 0,
+          y: 0.16,
+          g: 0.078,
+          dick: 600,
+          max: 2.1,
+          ...(daten.base !== raum ? { tat: () => thema_.name() } : {}),
+        },
+      ],
+      w = [
+        [T('Themen'), 'themen', () => thema_.zeig('themen')],
+        [T('Quelle holen'), 'holen', () => thema_.zeig('holen')],
+        ...(v.can?.length > 1 || v.form === 'landscape' ? [[T('Ansicht: {0}', T(NAMEN[v.form])), 'form', () => thema_.wechsle()]] : []),
+      ],
+      breit = w.map(([t]) => t.length * 0.031 + 0.11),
+      ganz = breit.reduce((a, b) => a + b, 0);
+    let x = -ganz / 2;
+    w.forEach(([text, k, tat], i) => {
+      l.push({ k, text, x: x + breit[i] / 2, y: 0.02, g: 0.058, dick: 600, farbe: GOLD, tat });
+      x += breit[i];
+    });
+    const warum =
+      v.why && v.form
+        ? v.by && v.by !== 'room'
+          ? T('Von der KI geordnet: {0}', v.why)
+          : T(v.why)
+        : !v.form && daten.sources.some((q) => q.read)
+          ? T('Für ein eigenes Bild ist das noch zu wenig Text. Hol weitere Quellen dazu.')
+          : '';
+    if (warum) l.push({ k: 'warum', text: warum, x: 0, y: -0.105, g: 0.053, dick: 400, farbe: LEISE, max: 2.2, zeilen: 2 });
+    return l;
+  };
+  // a website that is open in a portal can stay here as a source
+  const offeneSeite = (gast) => {
+    const p = portal?.plaetze?.find(
+      (p) => p.id && p.ziel && p.lauf > 0.75 && p.d?.art === 'seite' && p.d.wo && !p.d.licht && p.d.zustand === 'da',
+    );
+    if (!p || gewaehlt !== raum || zuBesuch) return null;
+    const wer = p.id + p.d.wo + p.d.titel + (p.name ?? '');
+    if (wer !== seiteVon) {
+      seiteVon = wer;
+      seiteWort = '';
+    }
+    const ort = p.g.localToWorld(new V(0, p.u.halb.value.y + 0.13, 0.03));
+    return {
+      ort,
+      dreh: Math.atan2(gast.x - ort.x, gast.z - ort.z),
+      worte: [
+        {
+          k: 'nimm',
+          text: seiteWort || T('Als Quelle behalten'),
+          x: 0,
+          y: 0,
+          g: 0.062,
+          dick: 600,
+          farbe: GOLD,
+          max: 1.25,
+          zeilen: 2,
+          ...(seiteWort
+            ? {}
+            : {
+                tat: async () => {
+                  const w = wer;
+                  seiteWort = T('Wird geholt …');
+                  const a = await frag({ page: p.id });
+                  if (w === seiteVon) seiteWort = a.error ? T(a.error) : T('Liegt jetzt in deinem Thema.');
+                  if (!a.error) klang?.auf?.();
+                  else
+                    setTimeout(() => {
+                      if (w === seiteVon) seiteWort = '';
+                    }, 5000);
+                },
+              }),
+        },
+      ],
+    };
   };
 
   let leser = null;
@@ -256,7 +463,7 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       if (lese?.id === s.id && lese.seite === d.seite) male();
     } else if (d.was === 'gelesen') {
       s.fertig = true;
-      if (!s.read && !gast && ['pdf', 'text', 'data'].includes(s.art)) {
+      if (!s.read && !zuBesuch && ['pdf', 'text', 'data'].includes(s.art)) {
         s.read = true;
         fetch('./quellen/text', {
           method: 'POST',
@@ -343,8 +550,17 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       raeume();
       raum = d.room ?? null;
       gezeigt = d.show?.at ?? 0;
+      zuBesuch = !!d.guest;
+      if (raum) {
+        if (d.base !== raum) gewaehlt = raum;
+        /* a topic, or a guest: no overview before it */ if (nachher && gewaehlt === raum) {
+          themen.zeig(nachher);
+          nachher = null;
+        }
+      }
     }
-    gast = !!d.guest;
+    zuBesuch = !!d.guest;
+    form.nimm(raum ? d.view : null, (id) => d.sources.find((s) => s.id === id)?.title ?? '');
     if (!raum) return;
     daten = d;
     neu = true;
@@ -578,10 +794,15 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     fragen: null,
     /* listen to him */ sage: null,
     /* a sentence for the AI of the room */ get offen() {
-      return !!lese;
+      return !!lese || form.wahl !== null || (themen.vorn && (themen.ansicht !== 'themen' || gewaehlt !== null));
     },
     get da() {
-      return da > 0.5 && !!raum;
+      return (da > 0.5 && !!raum) || stehtDa;
+    },
+    themen,
+    form,
+    get gewaehlt() {
+      return gewaehlt;
     },
     get anker() {
       return anker;
@@ -601,7 +822,7 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     nimm,
     hole,
     get wo() {
-      if (!lese || da < 0.5 || gast) return null;
+      if (!lese || da < 0.5 || zuBesuch) return null;
       const w = lese.wahl;
       return { source: lese.id, page: lese.seite, box: w?.box ?? null, text: w ? kurz(w.text) : '' };
     },
@@ -611,7 +832,15 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       return welt(x, y, 0.03, o);
     },
     zurueck() {
-      if (!lese) return false;
+      if (themen.vorn) {
+        if (themen.zurueck()) return true;
+        if (!lese) return false;
+      }
+      if (!lese) {
+        if (form.wahl === null) return false;
+        form.waehle(null);
+        return true;
+      }
       if (lese.wahl) waehle(null);
       else schliesse();
       return true;
@@ -623,7 +852,17 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     },
     // asking for studies comes before everything else that understands a sentence
     vor(t) {
-      if (da < 0.5 || gast) return null;
+      if (themen.eingabe && hoertBis > uhr)
+        return () => {
+          hoertBis = 0;
+          themen.hoert(t);
+        };
+      if (raum && !zuBesuch && server && (stehtDa || da > 0.5)) {
+        if (SAETZE.themenZeig?.test(t)) return () => thema_.zeig('themen');
+        if (SAETZE.themaNeu?.test(t)) return () => thema_.waehle(null);
+        if (SAETZE.quelleHol?.test(t) && gewaehlt === raum) return () => thema_.zeig('holen');
+      }
+      if (da < 0.5 || zuBesuch) return null;
       const st = SAETZE.studien?.exec(t);
       return st ? () => api.studien(st[1], t) : thema > uhr ? () => api.studien(t) : null;
     },
@@ -655,9 +894,12 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     },
     ziele() {
       if (da < 0.5) return [];
-      const l = liste()
-        .filter((s) => s.id !== lese?.id)
-        .map((s) => ({ id: 'quelle-' + s.id, name: s.title, wo: (v) => v.copy(s.ort) }));
+      const l = lese ? [] : form.ziele();
+      l.push(
+        ...liste()
+          .filter((s) => s.id !== lese?.id)
+          .map((s) => ({ id: 'quelle-' + s.id, name: s.title, wo: (v) => v.copy(s.ort) })),
+      );
       if (lese?.mass) {
         l.push({
           id: 'seite',
@@ -680,7 +922,12 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     },
     // pointing: first the words, then the open page, then the shelf
     bediene(z) {
-      if (da < 0.6 || !raum || !z.da) return null;
+      if (!raum || !z.da) return null;
+      if (stehtDa) {
+        const h = themen.bediene(z);
+        if (h || themen.vorn) return h;
+      }
+      if (da < 0.6) return null;
       let q = null;
       if (lese?.mass && lese.k > 0.5) {
         q = treffe(z, lese.pos, lese.dreh);
@@ -727,20 +974,6 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
           }
         }
       }
-      if (suchDa > 0.5 && anker) {
-        const h = treffe(z, suchOrt, such.m.rotation.y);
-        if (h && Math.abs(h.x) < suchBreit / 2 + 0.06 && Math.abs(h.y) < 0.075) {
-          const frisch = zeigtAuf !== 'suchen';
-          zeigtAuf = 'suchen';
-          zeigtBis = uhr + 0.12;
-          if (z.start) {
-            klang?.waehlt?.();
-            thema = uhr + 30;
-            api.fragen?.();
-          }
-          return { weit: h.weit, neu: frisch, gewaehlt: z.start };
-        }
-      }
       let nah = null;
       for (const s of liste()) {
         if (s.id === lese?.id || s.auf < 0.5) continue;
@@ -749,7 +982,7 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
         const [b, hh] = s.b.u.mass.value.toArray();
         if (Math.abs(h.x) < b / 2 + 0.03 && h.y < hh / 2 + 0.03 && h.y > -hh / 2 - 0.3 && (!nah || h.weit < nah.weit)) nah = { ...h, s };
       }
-      if (!nah) return null;
+      if (!nah) return form.bediene(z);
       const frisch = zeigtAuf !== nah.s.id;
       zeigtAuf = nah.s.id;
       zeigtBis = uhr + 0.12;
@@ -760,6 +993,48 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       uhr += dt;
       if (warte.length) lade();
       const an = hier && !!raum && raum === halle.jetzt?.id;
+      gastJetzt = gast;
+      blickJetzt = blick;
+      if (halle.an || (halle.jetzt && halle.jetzt.type !== 'study')) {
+        gewaehlt = null;
+        themen.zeig(null);
+      }
+      if (an && !anker && geerbt) {
+        anker = geerbt;
+        geerbt = null;
+      }
+      if (an && !anker && Math.hypot(blick.x, blick.z) > 0.1)
+        anker = { ort: gast.clone(), w: Math.atan2(-blick.x, -blick.z), hoch: gast.y };
+      if (an && server && !zuBesuch && daten.topics && gewaehlt !== raum && !laeuft && !themen.vorn) themen.zeig('themen');
+      // a landscape belongs to the open topic: it rises with it, and sinks while something else is being chosen in front of him
+      if (an && server && !laeuft && daten.room === raum) {
+        const s = gewaehlt === raum && !themen.vorn ? `${raum} ${daten.view?.form}` : raum;
+        if (s !== gestellt) {
+          gestellt = s;
+          sende({ view: s !== raum });
+        }
+      }
+      {
+        const vorn = themen.vorn,
+          p = an ? offeneSeite(gast) : null,
+          zeile = an && !zuBesuch && server && !lese && !vorn && da > 0.3 ? kopfzeile() : null;
+        themen.ankerIst(anker);
+        themen.bild(dt, gast, blick, { da: an && darf, d: daten, zeile, portal: p });
+        stehtDa = an && (!!p || (darf && (vorn || !!zeile)));
+        darf &&= !vorn;
+        if (anker) {
+          richt(anker.w - 0.04);
+          _a.copy(anker.ort)
+            .addScaledVector(_r, 2.45)
+            .setY(anker.hoch - 0.14);
+        }
+        form.bild(dt, {
+          da: an && darf && da > 0.3 && !!anker && gewaehlt === raum,
+          ort: anker ? _a : null,
+          dreh: (anker?.w ?? 0) - 0.04,
+          zart: !!lese || redet,
+        });
+      }
       da = klemm(da + (an && darf ? dt / 0.6 : -dt / 0.35));
       if (!an) {
         anker = null;
@@ -769,19 +1044,12 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
         for (const s of regal.values()) {
           s.b.m.visible = s.w.m.visible = false;
         }
-        grosse.m.visible = kopf.m.visible = notiz.m.visible = leerWort.m.visible = stand.m.visible = such.m.visible = false;
-        suchDa = 0;
+        grosse.m.visible = kopf.m.visible = notiz.m.visible = leerWort.m.visible = stand.m.visible = false;
         for (const k of Object.values(knoepfe)) k.m.visible = false;
         return;
       }
-      if (an && !anker && geerbt) {
-        anker = geerbt;
-        geerbt = null;
-      }
-      if (an && !anker && Math.hypot(blick.x, blick.z) > 0.1)
-        anker = { ort: gast.clone(), w: Math.atan2(-blick.x, -blick.z), hoch: gast.y };
       if (!anker) return;
-      if (anker.land !== land) anker.land = land;
+      land ||= form.steht;
       const sicht = weich(da),
         l0 = liste(),
         funde = l0.filter((s) => s.find),
@@ -839,15 +1107,14 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       {
         const leer = !n && neu && server;
         const t = leer
-          ? T('Hier liegt noch keine Quelle.') +
-            T('Zieh eine Datei in das Fenster des Raums: PDF, Text, Tabelle oder Bild. Sie steht dann hier als Seite.')
+          ? T('Hier liegt noch keine Quelle.') + T('Zeig oben auf „Quelle holen“: Studien, Dateien vom PC oder eine Webseite.')
           : '';
         if (leer && t !== leerText) {
           leerText = t;
           leerWort.schreibe([
             { text: T('Hier liegt noch keine Quelle.'), px: 52, dick: 600, farbe: WARM },
             {
-              text: T('Zieh eine Datei in das Fenster des Raums: PDF, Text, Tabelle oder Bild. Sie steht dann hier als Seite.'),
+              text: T('Zeig oben auf „Quelle holen“: Studien, Dateien vom PC oder eine Webseite.'),
               px: 38,
               dick: 400,
               farbe: LEISE,
@@ -863,11 +1130,11 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
           leerWort.m.position
             .copy(anker.ort)
             .addScaledVector(_r, REGAL)
-            .setY(anker.hoch - 0.1);
+            .setY(anker.hoch - 0.16);
           leerWort.m.rotation.y = anker.w + mitte;
         }
       }
-      // above the shelf: how the search for studies stands, and the word that starts one
+      // above the shelf: how the search for studies stands
       {
         const f = daten.search,
           frisch = f && (f.state === 'searching' || Date.now() - f.at < 90000 || (f.state === 'done' && funde.some((x) => !x.find.keep))),
@@ -919,22 +1186,6 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
             .setY(hoch + 0.17 + stand.hoehe / 2);
           stand.m.rotation.y = mw;
         }
-        const an_ = server && !gast && !lese && f?.state !== 'searching' && thema <= uhr && !redet;
-        suchDa = klemm(suchDa + (an_ ? dt / 0.4 : -dt / 0.2));
-        suchHell = zu(suchHell, zeigtAuf === 'suchen' ? 1 : 0, dt, 12);
-        if (an_ && such.text !== T('Studien suchen')) {
-          schild(such, T('Studien suchen'));
-          suchBreit = such.breit;
-        }
-        such.u.da.value = suchDa * sicht * (0.72 + 0.28 * suchHell);
-        such.u.hell.value = suchHell * 2;
-        such.m.visible = suchDa > 0.01;
-        suchOrt
-          .copy(anker.ort)
-          .addScaledVector(_r, REGAL - 0.05 * suchHell)
-          .setY(hoch + 0.06);
-        such.m.position.copy(suchOrt).setY(suchOrt.y - 0.055 + such.hoehe / 2);
-        such.m.rotation.y = mw;
       }
       // the open page: it comes out of its place in the shelf, a chosen paragraph comes to the height of the eyes
       const u = grosse.u,
@@ -1001,6 +1252,8 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
     // a live update: the page he reads stays open
     uebernimm(alt) {
       const a = alt?.lese;
+      gewaehlt = alt?.gewaehlt ?? alt?.daten?.room ?? null;
+      if (alt?.themen?.ansicht && alt.themen.ansicht !== 'tippen') themen.zeig(alt.themen.ansicht);
       if (alt?.anker) geerbt = { ...alt.anker, ort: alt.anker.ort.clone() };
       /* everything stays where it stood */ if (alt?.daten) nimm({ room: null });
       hole().then(() => {
@@ -1014,9 +1267,38 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       raeume();
       leser?.terminate();
       grosse.raus();
-      for (const w of [kopf, notiz, leerWort, stand, such, ...Object.values(knoepfe)]) weg(w);
+      themen.raus();
+      form.raus();
+      for (const w of [kopf, notiz, leerWort, stand, ...Object.values(knoepfe)]) weg(w);
       for (const a of warte) a.bild.close();
       warte.length = 0;
+    },
+  };
+  // what the menu of this room offers; the same as the words over the topic
+  const einmal = (f) => () => {
+      if (letzteTat === uhr) return;
+      letzteTat = uhr;
+      f();
+    },
+    frei = () => !!raum && !zuBesuch && server;
+  api.taten = {
+    topics: {
+      da: frei,
+      an: () => themen.ansicht === 'themen',
+      name: () => T('Themen'),
+      tu: einmal(() => (themen.ansicht === 'themen' ? thema_.zurueck() : thema_.zeig('themen'))),
+    },
+    'new-topic': { da: frei, name: () => T('Neues Thema'), tu: einmal(() => thema_.waehle(null)) },
+    'add-sources': {
+      da: () => frei() && gewaehlt === raum,
+      an: () => ['holen', 'ordner'].includes(themen.ansicht),
+      name: () => T('Quelle holen'),
+      tu: einmal(() => (['holen', 'ordner'].includes(themen.ansicht) ? themen.zeig(null) : thema_.zeig('holen'))),
+    },
+    'change-view': {
+      da: () => frei() && gewaehlt === raum && !themen.vorn && (daten.view?.can?.length > 1 || daten.view?.form === 'landscape'),
+      name: () => T('Ansicht: {0}', T(NAMEN[daten.view?.form] ?? '')),
+      tu: einmal(() => thema_.wechsle()),
     },
   };
   let steht = '';
@@ -1062,7 +1344,7 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
       if (viele_ && lese.seite > 1) setz('zurueck', T('Vorige Seite'), -0.52, unten - 0.06, () => seite(lese.seite - 1));
       if (viele_ && lese.seite < s.seiten) setz('vor', T('Nächste Seite'), 0.52, unten - 0.06, () => seite(lese.seite + 1));
       setz('zu', T('Zurücklegen'), 0, unten - 0.17, () => schliesse());
-      if (s.find?.pdf && !gast)
+      if (s.find?.pdf && !zuBesuch)
         setz(
           'mehr',
           s.find.fetch === 'runs' ? T('Volltext kommt …') : s.find.fetch === 'failed' ? T('Volltext geht nicht') : T('Volltext holen'),
@@ -1073,13 +1355,13 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
           },
           s.find.fetch ? LEISE : GOLD,
         );
-      if (s.find && !s.find.keep && !gast) setz('merken', T('Behalten'), 0, unten - 0.28, () => sende({ keep: s.id }));
+      if (s.find && !s.find.keep && !zuBesuch) setz('merken', T('Behalten'), 0, unten - 0.28, () => sende({ keep: s.id }));
       if (s.art === 'data')
         setz('mehr', T('Als Landschaft'), 0.52, unten - 0.17, () => {
           halle.sende({ do: 'open', room: raum, item: s.id });
           schliesse();
         });
-      if (!gast)
+      if (!zuBesuch)
         setz(
           'weg',
           T('Herausnehmen'),
@@ -1107,7 +1389,7 @@ export function baueQuellen(maler, szene, klang, draht, { halle, server = !mobil
         () => seite(b_.page, b_.text),
         EIS,
       );
-    if (w && !gast) {
+    if (w && !zuBesuch) {
       const y = sy - (redet || antworten.length ? 0.52 : 0.0);
       setz('fragen', T('Dazu fragen'), sx, y + (redet || antworten.length ? 0 : 0.06), () => api.fragen?.());
       if (p && !antworten.length)

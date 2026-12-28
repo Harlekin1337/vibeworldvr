@@ -505,7 +505,15 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
       w = 2.1;
       h = w / s;
     }
-    p.halbZiel = new THREE.Vector2(w / 2 + RAND, h / 2 + RAND);
+    if (p.d?.gross) {
+      h = s < 1 ? 1.62 : 1.42;
+      w = h * s;
+      if (w > 2.2) {
+        w = 2.2;
+        h = w / s;
+      }
+    }
+    /* the thing he is making: as tall as a person, in the middle of the room */ p.halbZiel = new THREE.Vector2(w / 2 + RAND, h / 2 + RAND);
   };
   // ---- place: in front of where the visitor looks when it opens; further ones beside it, on a circle around him
   let gastOrt = new V(0, 1.7, 0),
@@ -515,12 +523,12 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
     masse(p);
     const h = p.halbZiel,
       fest = p.d.ort && api.platzVon?.(p.d.ort),
-      weit = Math.max(1.55, h.x / Math.tan(0.47));
+      weit = p.d.gross ? 2.15 : Math.max(1.55, h.x / Math.tan(0.47));
     if (fest) {
       p.g.position.copy(fest.mitte);
       _a.copy(fest.blick ?? gastOrt);
     } else {
-      let w = Math.atan2(blickR.x, blickR.z);
+      let w = Math.atan2(blickR.x, blickR.z) - (p.d.gross ? (api.seitlich ?? 0) : 0);
       const andere = plaetze.filter((x) => x !== p && x.id && x.ziel);
       for (let i = 0; i < 7; i++) {
         const v = w + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3,
@@ -652,8 +660,8 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
           p.d = d;
           if (alt.art !== d.art || alt.stand !== d.stand || (d.art === 'seite' && alt.form !== d.form)) {
             p.neu = true;
-            p.da = false;
-            lies(p);
+            if (!(d.werk && alt.werk && p.vorn)) p.da = false;
+            /* one more part has come: the old picture stays until the new one is there */ lies(p);
           }
           if (d.art === 'horcht') sagt(p, d.wort);
           else sagt(p, d.zustand === 'fehler' ? T(d.wort || 'Die Seite lässt sich nicht öffnen') : '');
@@ -726,9 +734,31 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
     aufAbbruch: null,
     nimm,
     get offen() {
-      return plaetze.filter((p) => p.id && p.ziel).map((p) => ({ id: p.id, titel: p.d.titel, wo: p.d.wo }));
+      return plaetze.filter((p) => p.id && p.ziel).map((p) => ({ id: p.id, titel: p.d.titel, wo: p.d.wo, werk: p.d.werk === true }));
     },
-    zu(id) {
+    /* everything but the thing that is being built: that one is no window he has opened, it belongs to the room, and he talks while it stands there */ get fremd() {
+      return this.offen.filter((p) => !p.werk);
+    },
+    /* the thing in front of him: words that belong to it stand to its right, the being waits to its left */ daneben(aus, tief = 0) {
+      const p = plaetze.find((p) => p.id && p.ziel && p.d.werk);
+      if (!p || api.seitlich) return null;
+      _a.subVectors(p.g.position, gastOrt);
+      if (_a.length() > 5 || _a.setY(0).normalize().dot(blickR) < 0.5) return null;
+      return p.g.localToWorld(aus.set(p.halbZiel.x + 0.78, 0.12 - tief, 0.16));
+    },
+    seitlich: 0,
+    /* where the big one stands from now on, for one beside the map */ rueckeWerk() {
+      for (const p of plaetze)
+        if (p.id && p.ziel && p.d.werk) {
+          const o = p.g.position.clone(),
+            q = p.g.quaternion.clone();
+          stelle(p);
+          p.nach = { o: p.g.position.clone(), q: p.g.quaternion.clone() };
+          p.g.position.copy(o);
+          p.g.quaternion.copy(q);
+        }
+    },
+    /* it glides there */ zu(id) {
       for (const p of plaetze) if (p.id && p.ziel && (!id || p.id === id)) weg(p);
     },
     // something of the room itself in a portal, without the server: the listening (see zuruf.js)
@@ -765,7 +795,16 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
       const ab = { orb: 0.34, galaxie: 0.75, schwarm: 1 }[name],
         da = plaetze.filter((p) => p.id && p.ziel);
       if (!ab || !da.length) return null;
-      let p = null;
+      if (api.seitlich && da.every((p) => p.d.werk)) {
+        _a.subVectors(da[0].nach?.o ?? da[0].g.position, gastOrt).setY(0);
+        if (_a.lengthSq() < 0.04 || _a.length() > 5) return null;
+        _a.normalize().applyAxisAngle(oben, api.seitlich * 1.8);
+        return aus
+          .copy(gastOrt)
+          .addScaledVector(_a, 2.1)
+          .setY(gastOrt.y - 0.12);
+      }
+      /* beside the map: it waits on the other side, so that nothing lies over the points */ let p = null;
       for (const x of da) {
         _a.subVectors(x.g.position, gastOrt);
         const l = _a.length();
@@ -775,7 +814,7 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
       if (!p) return null;
       let seite = -1;
       for (const x of da) if (x !== p && p.g.worldToLocal(_a.copy(x.g.position)).x < 0) seite = 1;
-      return p.g.localToWorld(aus.set(seite * (p.u.halb.value.x + ab), 0.12, 0.1));
+      return p.g.localToWorld(aus.set(seite * (p.u.halb.value.x + ab * (p.d.werk ? 1.75 : 1)), 0.12, 0.1));
     }, // out of the way as long as the visitor looks at it, on the side where nothing else hangs
     haelt: (z) => griffe.has(z),
     // one hand in one picture. grenze = how far away something nearer lies. Returns null or { weit }: then the portal has taken the hand.
@@ -1007,6 +1046,15 @@ export function bauePortal(szene, maler, klang, draht, { adresse = './portale' }
       for (const p of plaetze) {
         if (!p.id) continue;
         const u = p.u;
+        if (p.nach) {
+          if (!p.ziel || [...griffe.values()].some((g) => g.p === p)) p.nach = null;
+          else {
+            const f = 1 - Math.exp(-dt * 3.2);
+            p.g.position.lerp(p.nach.o, f);
+            p.g.quaternion.slerp(p.nach.q, f);
+            if (p.g.position.distanceTo(p.nach.o) < 0.004) p.nach = null;
+          }
+        }
         u.uhr.value = (u.uhr.value + dt) % 1000;
         if (!p.ziel) u.von.value.lerp(p.d.von ?? orb, 1 - Math.exp(-dt * 6));
         p.lauf = p.ziel ? Math.min(1, p.lauf + dt / AUF) : Math.max(0, p.lauf - dt / ZU);

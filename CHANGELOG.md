@@ -2,6 +2,19 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.9.4
+- **From an idea to an app:** say "I want an app that ..." in a new room and an outline appears at once. With `node agent.mjs` running, your AI builds it part by part while you go on talking. The result is a page with example contents: no real data, no network, nothing is published. A website or a whole room is made the same way. So far this ran only with prepared answers. [How it works](docs/making.md).
+- **Creating with words:** a new room is empty and dark. "A small forest by the lake" grows out of sparks, even without an AI. [Creating with words](docs/creating.md).
+- **Topics in the study room:** each with its own sources, shown as a net of terms, a timeline, a scale or a landscape. Every point leads to the sentence it comes from. Two more examples: the bee colony and the way into space.
+- Sources can be taken without leaving the headset: from the folder `meine-quellen`, or out of a website that is open in a portal.
+- **Right wrist:** a menu with what this room can do. The watch on the left keeps what is the same everywhere.
+- Leaving a room is instant. The white room asks afterwards whether to keep it. Nothing is deleted.
+- **Sea of stars**, a sixth door: you join stars until the figure in the sky wakes up.
+- Building asks your AI often, up to 48 times an hour with the usual settings. [Limits](docs/connect-an-agent.md#answer-inside-the-room).
+- Fixed: controllers are visible in every room, reflections appear only where there is water.
+- Fixed: at an open page in the study room, "Keep", "Get the full text" and "Take away" were missing.
+- Fixed: with Codex and OpenCode, quotations never lit up in the source and the AI could not look for studies.
+
 ## 28 December 2026, 0.9.2
 - **Companions** come along into every room. Call the raven or the orb, send it away, let it point at something, or put two to four of them together as a team. [Companions](docs/companions.md).
 - What you ask them to remember holds in all rooms. They keep only your own words, at most 40 sentences, and you can take them back.

@@ -211,6 +211,21 @@ test('a broken file from an agent does not end the server', async () => {
     assert.equal(await status(weg, { strom: LEITUNGEN.includes(weg) }).catch((e) => e.message + raum.klage()), 200, weg);
   assert.ok(raum.lebt(), raum.klage());
 });
+test('the picture of a room is for the room only, and the folder for sources is not on the server', async () => {
+  const { room } = JSON.parse((await frag('/raeume', { method: 'POST', body: '{"do":"new"}' })).text);
+  const bild = (r) => '/raeume/bild?room=' + encodeURIComponent(r);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(400)]).toString('base64');
+  assert.equal(await status(bild(room)), 404);
+  assert.equal(await status('/raeume', { method: 'POST', body: JSON.stringify({ do: 'picture', room, data: jpeg }) }), 200);
+  const a = await frag(bild(room));
+  assert.deepEqual([a.status, a.kopf['content-type'], a.kopf['x-content-type-options']], [200, 'image/jpeg', 'nosniff']);
+  assert.equal(await status(bild(room), { headers: { origin: 'https://example.com' } }), 403);
+  for (const r of ['../stand', '..', '', 'x/../' + room]) assert.equal(await status(bild(r)), 404, r);
+  fs.mkdirSync(join(ordner, 'meine-quellen'), { recursive: true });
+  fs.writeFileSync(join(ordner, 'meine-quellen', 'diary.txt'), 'secret');
+  for (const weg of ['/meine-quellen/diary.txt', '/../meine-quellen/diary.txt', '/%2e%2e/meine-quellen/diary.txt'])
+    assert.notEqual(await status(weg), 200, weg);
+});
 test('no script is loaded from elsewhere', () => {
   const alle = (d) =>
     fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? alle(join(d, e.name)) : [join(d, e.name)]));

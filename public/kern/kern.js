@@ -7,7 +7,7 @@
 import { THREE } from '../vendor/iwsdk.js';
 import { T } from './sprache.js';
 import { baueKernbild } from './kernbild.js';
-import { bind, moves, fixed, inputWord, inputMark, PAIRS, kindOf } from './steuerung-daten.js';
+import { bind, moves, fixed, inputWord, inputMark, inMenu, PAIRS, kindOf } from './steuerung-daten.js';
 const V = THREE.Vector3,
   klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
   tot = (x) => (Math.abs(x) < 0.16 ? 0 : (x - Math.sign(x) * 0.16) / 0.84);
@@ -61,8 +61,10 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
     drin = () => imVR() || !!document.getElementById('tor')?.classList.contains('weg');
 
   // ---- keys and wheel of the screen. Esc belongs to the core alone, therefore first in line
-  const runter = (e) => {
-      if (haken.aktiv && !haken.aktiv()) return;
+  const schreibt = (e) =>
+      e.code !== 'Escape' && !!e.target?.closest?.('input, textarea, [contenteditable]') /* he is writing, these are letters */,
+    runter = (e) => {
+      if ((haken.aktiv && !haken.aktiv()) || schreibt(e)) return;
       if (e.code === 'Escape') {
         if (!drin() || imVR()) return;
         e.stopImmediatePropagation();
@@ -89,7 +91,9 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
   const sag = (text, mal) => T(text, mal ?? ''),
     wie = (d, i) => sag(inputWord(d, i), inputMark(i));
   const zeilen = (d) => ({
-    hier: bindung()[d].map((r) => [r.label ?? T(r.name), wie(d, r.input)]),
+    hier: bindung()
+      [d].filter((r) => d === 'desk' || r.input !== 'watch')
+      .map((r) => [r.label ?? T(r.name), wie(d, r.input)]),
     gehen: moves(raum.type, d).map((m) => [T(m.name), wie(d, m.input)]),
     immer: fixed(d).map((f) => [T(f.name), wie(d, f.input)]),
   });
@@ -243,12 +247,14 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
         case 'stick-press-right':
           ab = an = R.stickKlick;
           break;
-        case 'point': {
-          const h = vr ? (R.start ? R : L) : z.maus;
-          an = h.druck;
-          ab = h.start;
-          break;
-        }
+        case 'point':
+          if (vr && haken.belegt?.()) break;
+          /* both hands are busy with the menu of the room */ {
+            const h = vr ? (R.start ? R : L) : z.maus;
+            an = h.druck;
+            ab = h.start;
+            break;
+          }
         case 'watch':
         case 'triggers':
         case 'two-hands':
@@ -461,8 +467,13 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
   // what is shown on arriving: at most three things this room can do, and the way out
   const uhrOffen = () => !!haken.uhr?.(); // the words at the hands make room for the watch
   const kurzZeilen = (d) => {
-    const z_ = zeilen(d);
-    return [...z_.hier.slice(0, 3), ...z_.immer.filter(([n]) => n === T('Pause'))];
+    const z_ = zeilen(d),
+      m = d !== 'desk' && api.menue.length ? z_.immer.find(([n]) => n === T('Menü des Raums')) : null;
+    if (m) return [z_.hier[0], m, z_.hier[1], ...z_.immer.filter(([n]) => n === T('Pause'))].filter(Boolean);
+    /* the menu beside the hand that wears it, the pause beside the watch */ return [
+      ...z_.hier.slice(0, 3),
+      ...z_.immer.filter(([n]) => n === T('Pause')),
+    ];
   };
 
   const api = {
@@ -498,7 +509,7 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
         bindung()[geraet].some((r) => !r.own && [r.input, ...r.more].some((i) => ['two-hands', 'two-hands-turn', 'triggers'].includes(i)))
       );
     },
-    // the watch: its face is the pause, the sparks below it are the actions that have no button of their own
+    // the watch: its face is the pause
     uhr: {
       get name() {
         return T('Pause');
@@ -506,10 +517,16 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
       an: () => offen,
       tu: () => oeffne(),
     },
-    get funken() {
+    // the menu of the room: its actions by name. haken.lage says how one stands at the moment: { an, name }, null = it does nothing now
+    get menue() {
       if (offen) return [];
-      const l = bindung()[geraet].filter((r) => !r.own && r.input === 'watch');
-      return l.map((r) => ({ id: r.id, name: r.label ?? T(r.name), tu: () => vonAussen.add(r.id) }));
+      return bindung()
+        [geraet].filter((r) => inMenu(raum.type, r))
+        .map((r) => {
+          const l = haken.lage ? haken.lage(r.id) : {};
+          return l && { id: r.id, name: r.label ?? l.name ?? T(r.name), an: !!l.an, tu: () => vonAussen.add(r.id) };
+        })
+        .filter(Boolean);
     },
     halt: { id: 'kern', nurHand: true, zeit: 1.1, geht: () => !offen && imVR(), tu: () => oeffne() },
     haltZu: { id: 'kern-zu', geht: () => offen, tu: () => weiter() },

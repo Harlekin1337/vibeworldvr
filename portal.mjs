@@ -54,8 +54,10 @@ export function liesPortale(ordner, jetzt = Date.now()) {
     try {
       const p = join(ordner, f),
         s = fs.statSync(p);
-      if (s.size > 8192 || jetzt - s.mtimeMs > GILT) continue;
-      const d = lese(fs.readFileSync(p, 'utf8'));
+      if (s.size > 8192) continue;
+      const d = lese(fs.readFileSync(p, 'utf8')),
+        werk = d.werk === true && EIGEN.test(d.seite) && /-werk\.html$/.test(d.seite);
+      /* what is being built in the open room stays as long as he is there */ if (!werk && jetzt - s.mtimeMs > GILT) continue;
       if (d.zu === true) continue;
       const o = { id: f.slice(0, -5), titel: kurz(d.titel, 60), ort: NAME.test(d.ort) ? d.ort : null, seit: Math.round(s.mtimeMs) };
       if (BILD.test(d.bild)) {
@@ -64,7 +66,16 @@ export function liesPortale(ordner, jetzt = Date.now()) {
         aus.push({ ...o, art: 'bild', bild: d.bild, stand: Math.round(b.mtimeMs) });
       } else if (EIGEN.test(d.seite)) {
         const b = fs.statSync(join(ordner, d.seite), { throwIfNoEntry: false });
-        if (b) aus.push({ ...o, art: 'seite', seite: d.seite, form: FORM[d.form] ? d.form : 'breit', stand: Math.round(b.mtimeMs) });
+        if (b)
+          aus.push({
+            ...o,
+            art: 'seite',
+            seite: d.seite,
+            form: FORM[d.form] ? d.form : 'breit',
+            ...(d.gross === true ? { gross: true } : {}),
+            ...(werk ? { werk } : {}),
+            stand: Math.round(b.mtimeMs),
+          });
       } else {
         const u = new URL(d.seite);
         if (u.protocol === 'https:' || u.protocol === 'http:')
@@ -154,6 +165,11 @@ const lausche = (k, hoere) => {
     if (a < d.length) teile.push(d.subarray(a));
   });
 };
+// runs inside the page: headings, paragraphs, lists and rows of its main part, as simple Markdown
+const lesen = `() => { const WEG = 'script,style,noscript,template,nav,footer,aside,form,button,select,svg,iframe,[hidden],[aria-hidden=true],[role=navigation],[role=banner],[role=contentinfo],[role=dialog],sup.reference,.mw-editsection,.navbox,.reflist,.references,.toc,.metadata,.noprint', viel = e => [...e.querySelectorAll('p')].reduce((s, p) => s + p.textContent.length, 0);
+  const ganz = viel(document.body); let w = document.body; for (const e of document.querySelectorAll('article,main,[role=main],.mw-parser-output')) if (viel(e) > ganz * .5 && w.contains(e)) w = e; const aus = [], sagt = e => { const k = e.cloneNode(true); for (const x of k.querySelectorAll(WEG)) x.remove(); return k.textContent.replace(/\\[\\s*(?:\\d+|[a-z])\\s*\\]/g, '').replace(/\\s+/g, ' ').trim(); }; let n = 0;
+  for (const e of w.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,tr,dd,figcaption')) { if (n > 380000 || aus.length > 5000) break; if (e.closest(WEG) || (e.checkVisibility && !e.checkVisibility())) continue; const a = e.tagName; if ((a === 'LI' || a === 'BLOCKQUOTE' || a === 'DD') && e.querySelector('p,li')) continue; if (a !== 'TR' && e.closest('tr')) continue; const t = a === 'TR' ? [...e.children].map(sagt).filter(Boolean).join(' · ') : sagt(e); if (t.length < 2) continue; n += t.length; aus.push((/^H/.test(a) ? '#'.repeat(Math.max(2, +a[1])) + ' ' : a === 'LI' ? '- ' : '') + t.replace(/^([#>-]|\\d+[.)])(?=\\s)/, '\\$1')); }
+  const h = document.querySelector('h1'); return { title: (h && sagt(h).length > 2 ? sagt(h) : document.title).slice(0, 200), text: aus.join('\\n\\n') }; }`;
 function baueBrowser(hier, eigene, { mehr = [], neues }) {
   let kind = null,
     bereit = null,
@@ -263,7 +279,19 @@ function baueBrowser(hier, eigene, { mehr = [], neues }) {
       return;
     }
     if (!s) return;
-    if (m.method === 'Page.screencastFrame') {
+    if (m.method === 'Fetch.requestPaused') {
+      still(
+        p.request.url.startsWith(s.eigen) ? 'Fetch.continueRequest' : 'Fetch.failRequest',
+        { requestId: p.requestId, ...(p.request.url.startsWith(s.eigen) ? {} : { errorReason: 'BlockedByClient' }) },
+        s.S,
+      );
+      return;
+    }
+    if (s.werk && s.bild && s.zustand === 'laedt' && m.method === 'Page.screencastFrame') {
+      still('Page.screencastFrameAck', { sessionId: p.sessionId }, s.S);
+      return;
+    }
+    /* while it renews itself the last picture stays */ if (m.method === 'Page.screencastFrame') {
       const j = Date.now(),
         warte = Math.max(0, 60 - (j - (s.zuletzt ?? 0)));
       s.zuletzt = j;
@@ -344,6 +372,8 @@ function baueBrowser(hier, eigene, { mehr = [], neues }) {
           wecke() {
             for (const f of [...s.horcht]) f();
           },
+          werk: d.werk === true,
+          eigen: d.werk ? eigene('') : '',
         };
       seiten.set(id, s);
       try {
@@ -354,7 +384,12 @@ function baueBrowser(hier, eigene, { mehr = [], neues }) {
         s.S = (await ruf('Target.attachToTarget', { targetId: s.ziel, flatten: true })).sessionId;
         ziele.set(s.S, s);
         await ruf('Page.enable', {}, s.S);
-        await ruf('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: DICHT, mobile: false }, s.S);
+        if (s.werk) await ruf('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, s.S);
+        /* what an AI has written here a minute ago reaches nothing but its own file, whatever it tries */ await ruf(
+          'Emulation.setDeviceMetricsOverride',
+          { width: w, height: h, deviceScaleFactor: DICHT, mobile: false },
+          s.S,
+        );
         await still('Emulation.setUserAgentOverride', { userAgent: kennung, acceptLanguage: raumsprache.liste() }, s.S);
         if (!d.hell) await still('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, s.S); // a white page is glaring in the headset; those that have a dark dress put it on
         if (EIGEN.test(d.seite)) await still('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 1 } }, s.S);
@@ -381,6 +416,23 @@ function baueBrowser(hier, eigene, { mehr = [], neues }) {
       clearTimeout(s.geduld);
       s.wecke();
       if (s.ziel) still('Target.closeTarget', { targetId: s.ziel });
+    },
+    // the words of the page that is open, in a world of their own where the page cannot listen. They are material from outside like any other file
+    async worte(id) {
+      const s = seiten.get(id);
+      if (!s?.S) return null;
+      const { frameTree } = await ruf('Page.getFrameTree', {}, s.S),
+        url = frameTree.frame.url;
+      if (!/^https?:/.test(url)) return null;
+      if (frameTree.frame.mimeType === 'application/pdf') return { pdf: true, url, title: s.name };
+      const { executionContextId: contextId } = await ruf('Page.createIsolatedWorld', { frameId: frameTree.frame.id }, s.S),
+        a = await Promise.race([
+          ruf('Runtime.evaluate', { expression: `(${lesen})()`, contextId, returnByValue: true, timeout: 4000 }, s.S),
+          new Promise((_, nein) => setTimeout(nein, 6000, new Error('Die Seite antwortet nicht')).unref()),
+        ]);
+      return typeof a?.result?.value?.text === 'string'
+        ? { url, title: String(a.result.value.title ?? ''), text: a.result.value.text }
+        : null;
     },
     aus() {
       for (const id of [...seiten.keys()]) this.schliesse(id);
@@ -602,8 +654,10 @@ export function portale(
           seit: p.seit,
           stand: p.stand,
           wo,
-          licht: p.art === 'seite' && EIGEN.test(p.seite),
-          form: s ? s.w / s.h : null,
+          licht: p.art === 'seite' && !p.werk && EIGEN.test(p.seite),
+          /* the thing he is making is a real screen, no picture out of light */ form: s ? s.w / s.h : null,
+          ...(p.gross ? { gross: true } : {}),
+          ...(p.werk ? { werk: true } : {}),
           zustand: s?.zustand ?? (p.art === 'bild' ? 'da' : 'laedt'),
           wort: s?.wort ?? '',
         };
@@ -790,6 +844,11 @@ export function portale(
       return true;
     }
     return false;
+  };
+  // for the study room: the words of an open website, never of one of Claude's own drawings
+  griff.worte = async (id) => {
+    const p = liste.find((p) => p.id === id);
+    return p?.art === 'seite' && !EIGEN.test(p.seite) ? browser.worte(id) : null;
   };
   // the news travel on the line that the room holds open anyway
   griff.leitung = (q, r) => {

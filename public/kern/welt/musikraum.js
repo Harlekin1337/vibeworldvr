@@ -728,8 +728,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     });
     brett.t.needsUpdate = true;
   };
-  let titelZeit = 0,
-    folgt = true;
+  let titelZeit = 0;
   const sage = (gross, klein) => {
     if (!titel) return;
     const { x, k, dichte: d } = titel;
@@ -885,7 +884,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         for (const k of Object.keys(lager)) delete lager[k];
         holt = null;
       },
-      // his own settings count here as well: how loud the music is, how loud the water. While he is in here the music of the lake makes room
+      // his own settings count here as well: how loud the music is, how loud the water. While he is in here his other music makes room
       bild(drin, rede) {
         if (!musik.st.an) return;
         const t = ac.currentTime,
@@ -894,6 +893,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         if (drin === still_) {
           still_ = !drin;
           musik.haupt.gain.setTargetAtTime(drin ? 0 : 1, t, 0.7);
+          musik.ruht = drin; /* files and radio stand still */
         }
         aus.gain.setTargetAtTime(drin ? duck : 0, t, drin ? 0.35 : 0.5);
         spiel.gain.setTargetAtTime(l, t, 0.1);
@@ -924,6 +924,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         }
       },
       raus() {
+        if (!still_) musik.ruht = false;
         try {
           if (!still_) musik.haupt.gain.setTargetAtTime(1, ac.currentTime, 0.4);
           aus.gain.setTargetAtTime(0, ac.currentTime, 0.1);
@@ -940,6 +941,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     zurueck = [],
     hoert = null /* the melody that is running: { n, t, laut } */,
     seitTon = 99,
+    aufgestellt = false /* the harp was put up in front of him, and there it stays */,
     uhr = 0,
     sichert = 0,
     begruesst = false;
@@ -949,8 +951,9 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     zahl = TOENE.map(() => [0, 0, 0, 0]);
   const zaehle = (sofort = false) => {
     for (const z of zahl) z.fill(0);
-    for (const n of lied) zahl[n.i][n.st]++;
-    const w = (c, a, k) => (c ? 1 - (1 - a) * k ** (c - 1) : 0);
+    for (const n of hoert ? lied.slice(0, hoert.n) : lied) zahl[n.i][n.st]++;
+    /* while it listens, only what has sounded so far stands there; the piece itself stays whole */ const w = (c, a, k) =>
+      c ? 1 - (1 - a) * k ** (c - 1) : 0;
     const setze = () => {
       zahl.forEach((c, i) => {
         soll[i][0] = w(c[0], 0.52, 0.6);
@@ -1002,7 +1005,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
       zurueck = [];
       fertig = zaehle();
       sichert = 2.5;
-    }
+    } else if (hoert) fertig = zaehle();
     const wo = wohin(i, st),
       dauer = [1.5, 1.15, 1.6, 1.25][st];
     sende(i, st, dauer, wo);
@@ -1032,7 +1035,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     _q = new THREE.Quaternion(),
     _s = new V(),
     lo = new V(),
-    hm = new V(); /* where the harp stands, it follows him slowly */
+    hm = new V(); /* where the harp stands */
   let R = 0.62,
     hoehe = 1.15,
     gier = 0,
@@ -1172,7 +1175,16 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         if (hoert) {
           hoert = null;
           seitTon = 0;
-        } else if (lied.length) hoert = { n: 0, t: 0.5, laut: 1 };
+        } else if (lied.length) {
+          hoert = { n: 0, t: 3, laut: 1 };
+          warten.length = 0;
+        }
+        zaehle()();
+        return true;
+      } // first it sinks back into the water, then it grows again with every note
+      if (id === 'bring') {
+        aufgestellt = false;
+        klang?.tipp?.();
         return true;
       }
       if (id === 'undo') {
@@ -1235,7 +1247,12 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         hd = (haende[seite] ??= { th: null, i: -1 });
       let gespielt = false;
       // touched: the tip of the finger or of the controller passes through a string
-      if (seite !== 'maus') {
+      if (z.z?.start) {
+        hd.an = true;
+        hd.eben = -1;
+      }
+      if (!z.z?.druck) hd.an = false;
+      /* nothing sounds without the trigger: neither looking nor a hand that passes by */ if (seite !== 'maus') {
         const f = z.finger;
         if (f) _a.copy(f);
         else _a.copy(z.ort).addScaledVector(z.richt, z.z?.hand ? 0 : 0.07);
@@ -1244,20 +1261,24 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         _a.z -= hm.z;
         const rho = Math.hypot(_a.x, _a.z),
           th = Math.atan2(_a.x, -_a.z) / u.weite.value + 5.5,
-          nah = Math.abs(rho - R) < 0.17 && Math.abs(_a.y - hoehe) < h.halb.value * 0.95;
+          nah = !!hd.an && !hd.brett && Math.abs(rho - R) < 0.17 && Math.abs(_a.y - hoehe) < h.halb.value * 0.95;
         if (nah && hd.th !== null) {
           const lo_ = Math.min(th, hd.th),
             hi = Math.max(th, hd.th),
             tempo = z.z?.schwung?.length?.() ?? 0.5;
           if (hi - lo_ < 4 && tempo > 0.05)
             for (let i = Math.max(0, Math.ceil(lo_)); i <= Math.min(S - 1, Math.floor(hi)); i++)
-              if (i > lo_ && i <= hi) {
+              if (i > lo_ && i <= hi && i !== hd.eben /* it sounded when the trigger went down */) {
                 klinge(i, stimme, klemm(0.28 + tempo * 0.42), { neu: true, wann: Math.abs(i - hd.th) * 0.012 });
                 gespielt = true;
               }
         }
         hd.th = nah ? th : null;
-        if (gespielt) return { weit: 0, gewaehlt: true };
+        if (nah && !z.z.start) {
+          if (Math.abs(th - hd.eben) > 0.6) hd.eben = -1;
+          hd.i = klemm(Math.round(th), 0, S - 1);
+          return { weit: 0, gewaehlt: gespielt };
+        }
       }
       // pointed at the board
       if (brett) {
@@ -1326,7 +1347,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
       zeigt[i] = Math.max(zeigt[i], 1);
       if (z.z?.start) {
         klinge(i, stimme, 0.72, { neu: true });
-        hd.i = i;
+        hd.i = hd.eben = i;
         gespielt = true;
       } else if (z.z?.druck && !hd.brett && hd.i >= 0 && i !== hd.i) {
         const s = Math.sign(i - hd.i);
@@ -1379,15 +1400,15 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
           u.weite.value = w;
           stelleBaeume();
         }
-        R = vr ? 0.62 : 1.5;
-        h.halb.value = vr ? 0.34 : 0.5;
+        R = vr ? 0.82 : 1.5;
+        h.halb.value = vr ? 0.42 : 0.5;
         h.radius.value = R;
       }
       // ---- what he does
       if (api.drin && dt > 0) {
         if (tun) {
-          for (const id of ['instrument', 'listen', 'undo', 'fresh'])
-            if (tun.start(id) && id !== 'fresh' && !(id === 'instrument' && gewartet > 0)) api.tu(id);
+          for (const id of ['instrument', 'listen', 'undo', 'fresh', 'bring'])
+            if (tun.start(id) && !(id === 'instrument' && gewartet > 0)) api.tu(id);
         }
         seitTon += dt;
         if (sichert > 0 && (sichert -= dt) <= 0) api.sichern = true;
@@ -1396,7 +1417,6 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
           sage(T('Spiel etwas'), T('Aus jedem Ton wächst die Landschaft'));
           titelZeit = 7;
         }
-        if (!hoert && lied.length && seitTon > 9 && ton?.da !== false) hoert = { n: 0, t: 0.6, laut: 0.42 }; // nobody plays: the landscape plays itself, softly
         if (hoert) {
           hoert.t -= dt;
           while (hoert && hoert.t <= 0.03) {
@@ -1404,28 +1424,30 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
             if (!n) {
               hoert = null;
               seitTon = 1;
+              zaehle()();
               break;
             }
-            klinge(n.i, n.st, n.v, { leise: hoert.laut, wann: Math.max(0, hoert.t) });
             hoert.n++;
+            klinge(n.i, n.st, n.v, { leise: hoert.laut, wann: Math.max(0, hoert.t) });
             hoert.t += hoert.n < lied.length ? Math.max(0.02, lied[hoert.n].d) : 4;
           }
         }
       }
       for (let k = warten.length - 1; k >= 0; k--) if (uhr >= warten[k].t) warten.splice(k, 1)[0].tu();
       // ---- everything grows slowly and answers softly
+      const eilt = hoert && !hoert.n ? 2.2 : 1;
       for (let i = 0; i < S; i++) {
         const s = u.stand.value[i],
           p = u.puls.value[i],
           q = pz[i],
           z = soll[i];
-        s.x = zu(s.x, z[0], dt, 0.85);
-        s.z = zu(s.z, z[2], dt, 0.8);
-        s.w = zu(s.w, z[3], dt, 0.8);
+        s.x = zu(s.x, z[0], dt, 0.85 * eilt);
+        s.z = zu(s.z, z[2], dt, 0.8 * eilt);
+        s.w = zu(s.w, z[3], dt, 0.8 * eilt);
         for (let k = 0; k < 4; k++) q[k] *= Math.exp(-dt * 1.05);
         p.set(zu(p.x, q[0], dt, 5), zu(p.y, q[1], dt, 5), zu(p.z, q[2], dt, 3.5), zu(p.w, q[3], dt, 4));
       }
-      u.rest.value = zu(u.rest.value, u.rest.soll ?? 0, dt, 0.4);
+      u.rest.value = zu(u.rest.value, u.rest.soll ?? 0, dt, 0.4 * eilt * eilt);
       {
         let n = 0;
         for (const s of u.stand.value) n += s.z;
@@ -1483,24 +1505,18 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         heimweg.matrixWorldNeedsUpdate = true;
         heimweg.material.uniforms.da.value = helligkeit * api.tafeln * weich((1 - zuK) / 0.35);
       }
-      // ---- the harp: as high as he holds his head, and it comes along when he walks
+      // ---- the harp: as high as he holds his head, and there it stays until he wants it back in front of him
       if (!api.drin) {
-        hm.set(0, 0, 0);
-        folgt = true;
-        kopf = lo.y - hebe;
-        begruesst = false;
-      } else {
-        const x = lo.x - hm.x,
-          z = lo.z - hm.z,
-          w = Math.hypot(x, z);
-        if (w > 0.28) folgt = true;
-        else if (w < 0.03) folgt = false;
-        /* leaning over leaves the harp where it is, walking takes it along until he stands in its middle again */ if (folgt) {
-          const k = 1 - Math.exp(-dt * 3.2);
-          hm.x += x * k;
-          hm.z += z * k;
+        begruesst = aufgestellt = false;
+        if (hoert) {
+          hoert = null;
+          zaehle()();
         }
-        if (Math.abs(lo.y - hebe - kopf) > 0.16) kopf = zu(kopf, lo.y - hebe, dt, 1.6);
+      }
+      if (!aufgestellt) {
+        hm.set(lo.x, 0, lo.z);
+        kopf = lo.y - hebe;
+        aufgestellt = api.drin && api.tafeln >= 1;
       }
       hoehe = hebe + kopf - (vr ? 0.47 : 0.52);
       da = api.drin ? helligkeit * api.tafeln : 0;
@@ -1529,8 +1545,8 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         if (brett) {
           male(wahl);
           const a = -(5.5 * u.weite.value + (vr ? 17 : 13) * W),
-            r = vr ? 0.8 : 1.7,
-            g = vr ? 1 : 1.18;
+            r = vr ? 1.02 : 1.7,
+            g = vr ? 1.24 : 1.18;
           brett.m.position.set(hm.x + Math.sin(a) * r, hebe + kopf - (vr ? 0.3 : 0.28), hm.z - Math.cos(a) * r).applyMatrix4(lage);
           _a.set(gast.x, brett.m.position.y + 0.1, gast.z);
           brett.m.lookAt(_a);

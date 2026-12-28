@@ -4,7 +4,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
-import { anfang, pruefe, tu, betritt, merke, bringtMit, angesprochen, ziele, mitglieder, figur, FORMAT } from '../begleiter-daten.mjs';
+import {
+  anfang,
+  pruefe,
+  tu,
+  betritt,
+  merke,
+  bringtMit,
+  angesprochen,
+  ziele,
+  mitglieder,
+  figur,
+  weise,
+  WEISEN,
+  FORMAT,
+} from '../begleiter-daten.mjs';
 import * as B from '../begleiter.mjs';
 import { ROLES, pruefe as raum } from '../raum-daten.mjs';
 import * as R from '../raeume.mjs';
@@ -169,4 +183,76 @@ test('an answer may point and remember, but only what is listed and what he said
     show: 'saturn',
     remember: ['b'],
   });
+});
+test('its ways stand in its file: checked, limited, and only what the body can do', () => {
+  const f = (w) => figur({ format: FORMAT, kind: 'companion', name: 'X', shape: w.shape ?? 'rabe', ways: w }, 'x').ways;
+  assert.deepEqual(f({}), WEISEN.rabe);
+  assert.equal(f({ distance: 99 }).distance, 5);
+  assert.equal(f({ distance: '3' }).distance, 2.5);
+  assert.equal(f({ distance: NaN }).distance, 2.5);
+  assert.equal(f({ lands: false }).lands, false);
+  assert.equal(f({ lands: 'nein' }).lands, true);
+  assert.deepEqual(f({ plays: ['dive', 'explode'] }).plays, ['dive']);
+  assert.deepEqual(f({ plays: [] }).plays, []);
+  assert.ok(!('lands' in f({ shape: 'orb', lands: true, hand: true })));
+  assert.deepEqual(f({ shape: 'loewe', distance: 1 }), {});
+  for (const x of [null, 3, [], 'x', { __proto__: { lands: false } }]) assert.deepEqual(weise(x, 'rabe'), WEISEN.rabe);
+  f({ plays: null }).plays.push('x');
+  assert.equal(WEISEN.rabe.plays.length, 2);
+});
+test('raven and orb describe themselves, and the figures in the room start with the same', () => {
+  const q = join(import.meta.dirname, '..'),
+    code = fs.readFileSync(join(q, 'public/kern/leben.js'), 'utf8');
+  for (const s of ['rabe', 'orb']) {
+    assert.deepEqual(JSON.parse(fs.readFileSync(join(q, 'beispiele/begleiter', s + '.json'), 'utf8')).ways, WEISEN[s]);
+    const js = [...code.matchAll(/\beig = (\{[^}]*\})/g)].map((m) =>
+      JSON.parse(
+        m[1]
+          .replace(/(\w+):/g, '"$1":')
+          .replace(/'/g, '"')
+          .replace(/([ :])\.(\d)/g, '$10.$2'),
+      ),
+    );
+    assert.ok(
+      js.some((e) => {
+        try {
+          assert.deepEqual(e, WEISEN[s]);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+      s,
+    );
+  }
+});
+test('one of its ways changed: in a file of his own, seen by the room and by the AI, and taken back', () => {
+  const h = neu();
+  B.eigen(h, 'orb', 'distance', '2,5');
+  assert.equal(B.fuerBrille(h).ways.orb.distance, 2.5);
+  assert.ok(fs.existsSync(join(h, 'begleiter/figuren/orb.json')));
+  assert.equal(B.fuerBrille(h).ways.rabe.distance, 2.5);
+  B.eigen(h, 'rabe', 'hand', 'nein');
+  B.tuBegleiter(h, { tat: 'call', shape: 'rabe' });
+  assert.match(B.alsAuftrag(h, raum({ id: 'a' })).join('\n'), /setzt sich nicht auf die Hand/);
+  B.eigen(h, 'orb', 'distance', '-');
+  assert.equal(B.fuerBrille(h).ways.orb.distance, 1.45);
+  B.eigen(h, 'orb', 'plays', 'nichts');
+  assert.deepEqual(B.fuerBrille(h).ways.orb.plays, []);
+  assert.throws(() => B.eigen(h, 'orb', 'hand', 'ja'));
+  assert.throws(() => B.eigen(h, 'orb', '__proto__', 'ja'));
+  assert.throws(() => B.eigen(h, 'rabe', 'lands', 'vielleicht'));
+  assert.throws(() => B.eigen(h, 'niemand', 'lands', 'ja'));
+});
+test('two of the same body keep their own ways', () => {
+  const h = neu();
+  fs.mkdirSync(join(h, 'begleiter/figuren'), { recursive: true });
+  fs.writeFileSync(
+    join(h, 'begleiter/figuren/munin.json'),
+    JSON.stringify({ format: FORMAT, kind: 'companion', name: 'Munin', shape: 'rabe', ways: { lands: false, distance: 4 } }),
+  );
+  B.tuBegleiter(h, { tat: 'call', figure: 'munin', shape: 'rabe' });
+  assert.equal(B.fuerBrille(h).ways.rabe.lands, false);
+  B.tuBegleiter(h, { tat: 'call', shape: 'rabe' });
+  assert.equal(B.fuerBrille(h).ways.rabe.lands, true);
 });

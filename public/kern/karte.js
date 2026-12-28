@@ -384,9 +384,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     blickR = new V(0, 0, -1),
     Y = new V(0, 1, 0),
     hand = {};
-  const leerOrt = new V();
-  let leer = null,
-    karte = null,
+  let karte = null,
     offen = false,
     steht = false,
     uhr = 0,
@@ -1098,8 +1096,8 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     mitte.y += ym;
     _a.subVectors(gast, mitte).setY(0);
     const s = (_a.length() < 9 ? _a.dot(n) : -blickR.dot(n)) < 0 ? -1 : 1;
-    let d = 2.2;
-    for (const p of l)
+    let d = punkte.size < 9 ? 3.3 : 2.2;
+    /* the first points find their place around the middle without anybody having to turn */ for (const p of l)
       d = Math.max(d, s * p.dot(n) + (Math.abs(p.dot(q) - xm) + 0.3) / HALB, s * p.dot(n) + (Math.abs(p.y - ym) + 0.25) / OBEN);
     n.multiplyScalar(s);
     const ort = new V().copy(mitte).addScaledVector(n, d);
@@ -1119,7 +1117,30 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
   }; // an open panel would stay behind, and under it the map is silent
   let hinAb =
     -1; /* the flight to the view over the map waits until he stands in the open: -1 = nothing waits, else the seconds it has been free */
+  // the land that has grown in this room carries the map: it rises with it, and he with the map
+  let grund = 0,
+    hebt = false;
   const api = {
+    get grundHoehe() {
+      return grund;
+    },
+    grund(h) {
+      if (Math.abs(h - grund) > 0.05) {
+        soll.p.y += h - grund;
+        grund = h;
+        hebt = offen && !!schau;
+      }
+      if (hebt && !api.flug?.fliegt) {
+        hebt = false;
+        if (offen) zumAusblick();
+      }
+    },
+    waechst() {
+      if (!schau || api.flug?.fliegt || gast.distanceTo(schau.ort) > 0.7) return;
+      const vor = schau,
+        n = ausblick();
+      if (n.weit > vor.weit + 0.35) zumAusblick();
+    },
     nimm,
     hat,
     lage,
@@ -1300,6 +1321,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     uebernimm(alt) {
       api.stelle(alt.lage.p, alt.lage.w, alt.lage.s);
       offen = alt.offen;
+      grund = alt.grundHoehe ?? 0;
       u.da.value = alt.u.da.value;
       letztesZeig = alt.letztesZeig;
       hub = alt.hub ?? 0;
@@ -2106,19 +2128,6 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
       s.soll = 1;
       zahl++;
     }
-    // nothing said yet: a few words instead of emptiness
-    if (!punkte.size && offen) {
-      leer ??= schild(
-        [
-          { t: T('Erzähl mir von deiner Idee'), px: 52, dick: 600 },
-          { t: T('Sie wächst hier, während wir sprechen'), px: 38, farbe: '#d9d5e6', vor: 6 },
-        ],
-        { breit: 900, em: 1.6, dunst: 0.5 },
-      );
-      if (leer.k < 0.03) leerOrt.copy(blickR).setY(0).normalize().multiplyScalar(2.2).add(gast);
-      leer.stelle(leerOrt, 2.2, gast, 0);
-      leer.soll = 1;
-    } else if (leer) leer.soll = 0;
     let n = 0;
     for (const w of wege.values()) {
       if (w.schild) w.schild.soll = 0;

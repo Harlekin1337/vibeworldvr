@@ -1,7 +1,19 @@
 // The controls of every kind of room: everything reachable on every device, nothing belongs to two actions, the way out belongs to nobody but the core.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, DEVICES, RESERVED, FIXED, bind, checkActions, moves, fixed, inputWord, allWords } from '../public/kern/steuerung-daten.js';
+import {
+  inMenu,
+  KINDS,
+  DEVICES,
+  RESERVED,
+  FIXED,
+  bind,
+  checkActions,
+  moves,
+  fixed,
+  inputWord,
+  allWords,
+} from '../public/kern/steuerung-daten.js';
 import { worte } from '../public/kern/sprachen/en.js';
 
 test('every action of every kind of room can be reached with controllers, bare hands and at the screen', () => {
@@ -58,6 +70,16 @@ test('a boolean without a button of its own goes to the watch, at the screen to 
   } finally {
     delete KINDS.probe;
   }
+});
+test('the menu of the room has something in every kind of room, never the core and never what needs pointing', () => {
+  for (const type of Object.keys(KINDS))
+    for (const d of ['controller', 'hand']) {
+      const l = bind(type, {}, d).rows.filter((r) => inMenu(type, r));
+      assert.ok(l.length > 0, `${type} on ${d}`);
+      assert.ok(!l.some((r) => r.own || (r.input === 'point' && d === 'controller') || RESERVED.includes(r.id)), type);
+    }
+  assert.ok(!bind('universe', { 'home-scale': { off: true } }, 'controller').rows.some((r) => r.id === 'home-scale'));
+  assert.equal(bind('map', { places: { label: 'Reiseziele' } }, 'hand').rows.find((r) => r.id === 'places').label, 'Reiseziele');
 });
 test('every word of the controls has an English one', () => {
   assert.deepEqual(

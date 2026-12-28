@@ -9,6 +9,9 @@ In every room the way out is the same. Everything else depends on the kind of ro
 | Stop, close | B or Y | flat right hand to the front | |
 | Pause | look at the watch on your left wrist, touch its face | the same | Esc |
 | Pause without the watch | press a stick in and hold | keep the flat right hand up | |
+| Room menu | look at the back of your right wrist, choose with the left hand | the same | number keys, see Pause > Controls |
+
+The watch on the left wrist holds what is the same everywhere. The room menu on the right wrist holds only what this room can do. It stays closed while the right hand points, holds or presses something, and it closes as soon as the right trigger is pressed. Move the watch to the other wrist (`SEITE` in `uhr.js`) and the room menu changes sides with it.
 
 If the headset sees no hand and no controller, a light appears on the ground after a few seconds. Look at it for a moment and the pause opens. Its entries can be chosen by looking, too.
 
@@ -25,7 +28,8 @@ KINDS.universe = {
 };
 ```
 - `kind`: `boolean` is pressed or not, `float` is a speed from -1 to 1. The inputs to choose from are in `INPUTS`.
-- The first suggestion that is free wins. A `boolean` without one becomes a spark on the watch, at the screen a number key.
+- The first suggestion that is free wins. A `boolean` without one stands in the room menu, at the screen it gets a number key.
+- `'watch'` as an input means a line in the room menu. Every `boolean` that is not `own` and not only pointed at stands there, also when it has a button. A part of the room can add `taten: { id: { tu, da, an, name } }` to say what the action does, whether it does something right now, whether it is on, and another word for the moment (`raum-handlungen.js`).
 - `name` is a German key, the translation goes into `sprachen/en.js` (see [add-a-language.md](add-a-language.md)).
 - `own: true` means that older code of the room reads this input itself; the core keeps it free and shows it.
 

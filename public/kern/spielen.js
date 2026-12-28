@@ -53,7 +53,7 @@ export function baueSpielen({ ki, dinge, see, klang, hinweis }, { melde = () => 
       melde({ spiel: p, ...mehr });
     },
     rabe = () => ki.gestalt === 'rabe',
-    sitzt = () => rabe() && ki.W.rabe.zustand === 'sitzt';
+    sitzt = () => rabe() && ki.W.rabe.bereit;
   const maulBild = () => {
     const b = rabe() && ki.W.rabe.k?.schnabel;
     if (b) {
@@ -187,7 +187,17 @@ export function baueSpielen({ ki, dinge, see, klang, hinweis }, { melde = () => 
         hielt.set(h, h.haelt ?? null);
       }
       if (phase === 'aus') {
-        if (los && KANN.includes(ki.gestalt) && !ki.wandelt && !um.reist && !um.belegt && !um.gesperrt && spricht < 0.8) geworfen(los, um);
+        if (
+          los &&
+          KANN.includes(ki.gestalt) &&
+          ki.W[ki.gestalt].eig?.fetches !== false &&
+          !ki.wandelt &&
+          !um.reist &&
+          !um.belegt &&
+          !um.gesperrt &&
+          spricht < 0.8
+        )
+          geworfen(los, um);
         if (phase === 'aus') return;
       }
       if (um.reist || um.belegt || ki.wandelt || !KANN.includes(ki.gestalt))

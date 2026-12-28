@@ -6,6 +6,7 @@
 //   u.tuer({ lage, breite, hoehe, rund })   the opening: matrixWorld with its origin in the middle of the sill, +z into the white room; tuer(null) takes it away
 //   u.offen = 0..1                    how far the door is open          u.drin = true   he stands inside; the white opening behind him swings shut and is gone (u.zu). The way back belongs to the core: pause, watch, Esc
 //   u.bild(dt, { gast, blick, zoom }) once for every picture            u.bediene(z) -> { weit } | null   pointing at the ladder of sizes and choosing a stop
+//   one hand holds and pulls: what he sees turns with it, and swings on a little when let go. Both hands: larger, smaller. The ladder answers only to a grip that begins on it
 //   u.handlungen, u.tu(id, wert)      what can be done here, by name. Nothing in this file knows a button: whoever owns the input binds it and shows it.
 //   u.raum() / u.stelle(d)            size and turn as plain numbers for the file of the room             u.raus()   everything goes
 import { THREE } from '../../vendor/iwsdk.js';
@@ -98,14 +99,14 @@ void main(){ vec2 p=(gl_PointCoord-.5)*2.; float d=length(p); if(d>1.) discard; 
 
 // night behind everything, the Earth as a body, the dusk over the meadow
 const HUELLE_F = /* glsl */ `
-precision highp float; varying vec3 P; uniform vec3 mitte,sonne,hoch; uniform mat3 drehKehr; uniform float radius,erde,abend,hell,luft; uniform sampler2D tag; ${TUERBLICK}
+precision highp float; varying vec3 P; uniform vec3 mitte,sonne,hoch; uniform mat3 drehKehr; uniform float radius,erde,abend,hell,luft,senke; uniform sampler2D tag; ${TUERBLICK}
 void main(){ vec3 a=${AUGE}, r=normalize(P-a); float da=1.; if(tuerMass.w>.5){ vec3 q=durchTuer(a,P); if(q.z<0.) discard; if(q.z<1.5) da=inTuer(q.xy); if(da<=0.) discard; }
-  vec3 c=vec3(0.); float al=0.; float hoehe=dot(r,hoch); vec3 o=a-mitte; float l=length(o), b=dot(o,r), h=l-radius, D=b*b-h*(l+radius); bool boden=b<0.&&D>0.;
+  vec3 c=vec3(0.); float al=0.; float hoehe=dot(r,hoch)+senke; vec3 o=a-mitte; float l=length(o), b=dot(o,r), h=l-radius, D=b*b-h*(l+radius); bool boden=b<0.&&D>0.;
   if(abend>.002){ // dusk: rose and violet above a thin glowing edge
     float az=dot(normalize(r-hoch*hoehe),normalize(sonne-hoch*dot(sonne,hoch)))*.5+.5; az*=az; float y=max(hoehe,0.);
     vec3 zen=vec3(.050,.045,.105), mitt=vec3(.20,.105,.19), warm=mix(vec3(.24,.12,.17),vec3(.93,.36,.10),az), glut=mix(vec3(.30,.15,.16),vec3(1.,.66,.26),az);
     vec3 k=mix(zen,mitt,exp(-y*4.2)); k=mix(k,warm,exp(-y*11.)*.86); k=mix(k,glut,exp(-y*46.)*.85);
-    if(boden||hoehe<0.){ float t=max(-hoehe,0.); k=mix(vec3(.012,.013,.022),warm*.42,exp(-t*15.)*.8)+vec3(.030,.018,.028)*exp(-t*3.); }
+    if(hoehe<0.){ float t=max(-hoehe,0.); k=mix(vec3(.012,.013,.022),warm*.42,exp(-t*15.)*.8)+vec3(.030,.018,.028)*exp(-t*3.); }
     c=k*abend; al=abend; }
   if(erde>.002){ float nah=sqrt(max(l*l-b*b,0.))-radius; vec3 s=normalize(sonne);
     if(boden){ float t=-b-sqrt(D); vec3 n=normalize(o+r*t); float li=dot(n,s), v=max(-dot(n,r),0.); vec3 m=drehKehr*n; vec2 uv=vec2(atan(-m.z,m.x)/6.28318+.5,asin(clamp(m.y,-1.,1.))/3.14159+.5); vec3 bild=textureLod(tag,uv,0.).rgb; bild*=bild;
@@ -165,14 +166,77 @@ export async function baueUniversum(
     KPC = PC * 1e3,
     MPC = PC * 1e6,
     UM = 1e-6;
-  // ---- all layers of light, from far to near. f = window in powers of ten (comes, is there, stays, goes) · g = gain, a number or a course over s
+  // ---- three things no file brings: the ground between the meadow and the first towns, and the way of the Moon. Without them one size was gone before the next could be seen
+  const eigen = {},
+    setze = (n, zahl, s0, s1, punkt) => {
+      const o = new Float32Array(zahl * 4),
+        f = new Float32Array(zahl * 4);
+      for (let i = 0; i < zahl; i++) {
+        const { p, gr, c } = punkt(i),
+          t = klemm((Math.log2(gr) - s0) / (s1 - s0));
+        o.set([...p, t * 2 - 1], i * 4);
+        f.set([...c, t], i * 4);
+      }
+      eigen[n] = { o, f };
+      L[n] = { n: zahl, B: 1, s: [s0, s1], w: [s0 * 2, s1 * 2], nor: 0, da: true, eigen: true };
+    };
+  {
+    const r = wuerfler(11),
+      weiler = Array.from({ length: 1100 }, () => ({ l: 1.7 + 3 * r(), a: 6.2832 * r(), g: 0.015 + 0.05 * r() })),
+      glocke = () => (r() + r() + r() - 1.5) * 1.4; // every power of ten gets the same number of lights: grass, then paths and fields, then villages
+    setze('boden', 64000, -13, 8, () => {
+      let l = -0.5 + 5.1 * r(),
+        a = 6.2832 * r(),
+        dorf = false;
+      if (l > 1.7 && r() < 0.8) {
+        const q = weiler[Math.floor(r() * weiler.length)];
+        dorf = true;
+        l = q.l + glocke() * q.g;
+        a = q.a + glocke() * q.g * 2.3;
+      }
+      const R = 10 ** l,
+        x = klemm((l - 0.7) / 1.3),
+        h = 0.45 + 0.55 * r(),
+        gr = [0.42 * h, 0.8 * h, 0.3 * h],
+        we = [0.86 * h, 0.6 * h, 0.3 * h],
+        c = dorf
+          ? [1, 0.6 + 0.2 * r(), 0.3 + 0.2 * r()]
+          : r() < 0.05 * (1 - x)
+            ? [1, 0.86, 0.45]
+            : gr.map((v, k) => v * (1 - x) + we[k] * x);
+      return {
+        p: [Math.cos(a) * R, -0.27 - (R * R) / (2 * ERDE), Math.sin(a) * R],
+        gr: R * (dorf ? 0.0022 : 0.0013) * (0.6 + 0.8 * r()),
+        c,
+      };
+    });
+  }
+  {
+    const r = wuerfler(5),
+      m = B.mond.map((x, i) => x - B.erde[i]),
+      l = Math.hypot(...m),
+      e = m.map((x) => x / l),
+      S = B.sun,
+      d = S[0] * e[0] + S[1] * e[1] + S[2] * e[2],
+      q = S.map((x, i) => x - d * e[i]),
+      ql = Math.hypot(...q);
+    setze('mondbahn', 5000, 14, 26, () => {
+      const t = r() ** 1.5,
+        a = -6.2832 * t,
+        R = l * (1 + (r() - 0.5) * 0.004),
+        c = 1 - t * 0.78;
+      return { p: e.map((x, i) => (x * Math.cos(a) + (q[i] / ql) * Math.sin(a)) * R), gr: l * 0.0022, c: [0.8 * c, 0.88 * c, c] };
+    });
+  }
+  // ---- all layers of light, from far to near. Windows overlap widely: the next size can be made out before the last one is gone. f = window in powers of ten (comes, is there, stays, goes) · g = gain, a number or a course over s
   const LAGEN = [
     { n: 'hintergrund', U: 4.4e26, f: [25.6, 26.5, 40, 41], g: 0.45, rim: 1.6, minr: 1.1 },
     {
       n: 'all_wolke',
       U: 4.4e26,
-      f: [24.8, 25.5, 40, 41],
+      f: [24.2, 25.2, 40, 41],
       g: [
+        [24, 0.5],
         [25, 0.5],
         [27, 0.16],
       ],
@@ -181,8 +245,9 @@ export async function baueUniversum(
     {
       n: 'all',
       U: 4.4e26,
-      f: [24.8, 25.5, 40, 41],
+      f: [24.1, 25.2, 40, 41],
       g: [
+        [24, 1],
         [25, 1.1],
         [26.4, 0.4],
         [27.2, 0.16],
@@ -192,15 +257,17 @@ export async function baueUniversum(
     {
       n: 'netz_wolke',
       U: MPC,
-      f: [21.8, 23.4, 24.95, 25.55],
+      f: [21.2, 23.2, 24.95, 25.7],
       g: [
         [22, 1.2e5],
+        [23, 6e4],
         [24, 2.4e4],
         [25.5, 1.6e4],
       ],
       rund: 148,
       nebel: [
-        [22.4, 0.012],
+        [20.6, 2e-4],
+        [22.4, 0.006],
         [23.8, 0.13],
       ],
       max: 30,
@@ -208,60 +275,71 @@ export async function baueUniversum(
     {
       n: 'netz',
       U: MPC,
-      f: [21.8, 23.2, 24.95, 25.55],
+      f: [20.95, 21.9, 24.95, 25.7],
       g: [
-        [22, 2e5],
-        [23, 5e4],
+        [20, 3e5],
+        [21.2, 3e5],
+        [22, 6e5],
+        [23, 2.4e5],
         [24, 3e4],
         [25.5, 9e3],
       ],
       rund: 148,
       nebel: [
-        [22.4, 0.012],
+        [20.6, 2e-4],
+        [22.4, 0.006],
         [23.8, 0.12],
       ],
       minr: 0.95,
-      max: 12,
+      max: [
+        [22.8, 2.6],
+        [24, 12],
+      ],
     },
     {
       n: 'netzgal',
       U: MPC,
-      f: [21.7, 22.4, 25, 25.6],
+      f: [18.4, 20.4, 25, 25.7],
       g: [
-        [22, 6e4],
-        [23.5, 1e4],
+        [19, 3e4],
+        [21.1, 1.3e4],
+        [21.6, 7e4],
+        [22, 1.5e5],
+        [23.5, 2.6e4],
         [25, 7e3],
       ],
       minr: 1.05,
       max: 6,
       rund: 148,
       nebel: [
-        [22.4, 0.012],
-        [23.8, 0.1],
+        [20.6, 2e-4],
+        [22.4, 0.006],
+        [23.8, 0.09],
       ],
     },
     {
       n: 'spiralen',
       U: MPC,
-      f: [21.7, 22.5, 24.6, 25.3],
+      f: [21, 21.9, 24.6, 25.4],
       g: [
-        [22, 1500],
-        [23, 500],
+        [21, 3000],
+        [22, 6000],
+        [23, 1800],
         [24.5, 260],
       ],
       minr: 0.9,
     },
     { n: 'gal_mini_wolke', off: A.off, R: A.R, U: 1, f: [0, 0, 0, 0], g: 0 },
-    { n: 'gal_mini', ...B.tri, f: [20.2, 21.4, 24.2, 25.2], g: 2.4, minr: 0.8 },
-    { n: 'zwerg', ...B.lmc, f: [20.2, 21.4, 24.2, 25.2], g: 1.6, minr: 0.8 },
-    { n: 'zwerg', ...B.smc, f: [20.2, 21.4, 24.2, 25.2], g: 1.6, minr: 0.8 },
-    { n: 'galaxie_wolke', off: A.off, R: A.R, U: A.U, f: [20.7, 21.7, 23.6, 24.6], g: 60, ton: [1, 0.93, 0.84], max: 60 },
+    { n: 'gal_mini', ...B.tri, f: [20.2, 21.4, 23, 23.8], g: 2.4, minr: 0.8 },
+    { n: 'zwerg', ...B.lmc, f: [20.2, 21.4, 23, 23.8], g: 1.6, minr: 0.8 },
+    { n: 'zwerg', ...B.smc, f: [20.2, 21.4, 23, 23.8], g: 1.6, minr: 0.8 },
+    { n: 'galaxie_wolke', off: A.off, R: A.R, U: A.U, f: [20.7, 21.7, 22.9, 23.7], g: 60, ton: [1, 0.93, 0.84], max: 60 },
     {
       n: 'galaxie',
       off: A.off,
       R: A.R,
       U: A.U,
-      f: [20.7, 21.7, 23.6, 24.6],
+      f: [20.7, 21.7, 22.9, 23.7],
       g: 100,
       ton: [1, 0.93, 0.84],
       minr: 0.85,
@@ -272,7 +350,7 @@ export async function baueUniversum(
       n: 'galaxie_wolke',
       R: B.ECL,
       U: KPC,
-      f: [15.6, 17.4, 23.6, 24.6],
+      f: [15.6, 17.4, 22.9, 23.7],
       g: [
         [17, 9],
         [18, 7],
@@ -286,11 +364,11 @@ export async function baueUniversum(
       n: 'galaxie',
       R: B.ECL,
       U: KPC,
-      f: [5, 6.4, 23.6, 24.6],
+      f: [5, 6.4, 22.9, 23.7],
       g: [
-        [7, 26],
-        [13, 26],
-        [14.6, 9],
+        [7, 44],
+        [13, 44],
+        [14.6, 12],
         [17, 20],
         [18, 14],
         [19.5, 8],
@@ -304,16 +382,16 @@ export async function baueUniversum(
       ],
       teil: [0, 0.8],
     },
-    { n: 'galaxie_dunkel', R: B.ECL, U: KPC, f: [18.6, 20, 23.4, 24.4], g: 0.55, dunkel: true, max: 40, minr: 1.5, gam: 1 },
+    { n: 'galaxie_dunkel', R: B.ECL, U: KPC, f: [18.6, 20, 22.8, 23.6], g: 0.55, dunkel: true, max: 40, minr: 1.5, gam: 1 },
     {
       n: 'galaxie',
       R: B.ECL,
       U: KPC,
-      f: [5, 6.4, 23.6, 24.6],
+      f: [5, 6.4, 22.9, 23.7],
       g: [
-        [7, 26],
-        [13, 26],
-        [14.6, 9],
+        [7, 44],
+        [13, 44],
+        [14.6, 12],
         [17, 20],
         [18, 14],
         [19.5, 8],
@@ -331,7 +409,7 @@ export async function baueUniversum(
       n: 'mitte',
       R: B.ECL,
       U: KPC,
-      f: [19.2, 20.2, 23.6, 24.6],
+      f: [19.2, 20.2, 22.9, 23.7],
       g: [
         [18, 12],
         [19.5, 8],
@@ -350,9 +428,9 @@ export async function baueUniversum(
       g: [
         [4, 2.4e-3],
         [5.5, 1.4e-3],
-        [7, 1.3e-3],
-        [14, 1.3e-3],
-        [16, 1.6e-3],
+        [7, 2.8e-3],
+        [14, 2.8e-3],
+        [16, 1.9e-3],
         [17, 1.6e-3],
         [18, 4e-4],
         [19.5, 3e-5],
@@ -360,20 +438,37 @@ export async function baueUniversum(
       minr: 1.05,
       max: 7,
     },
-    { n: 'oort', off: B.sonne, R: B.ECL, U: AE, f: [13.6, 14.8, 16.1, 17], g: 0.16, minr: 1 },
+    { n: 'oort', off: B.sonne, R: B.ECL, U: AE, f: [12.8, 14.2, 16.1, 17.2], g: 0.24, minr: 1 },
     { n: 'kuiper', off: B.sonne, R: B.ECL, U: AE, f: [11.6, 12.4, 14.4, 15.6], g: 40, minr: 0.95 },
-    { n: 'sonnensystem', off: B.sonne, R: B.ECL, U: AE, f: [10.4, 11.3, 14.2, 15.4], g: 34, minr: 1, max: 5 },
+    {
+      n: 'sonnensystem',
+      off: B.sonne,
+      R: B.ECL,
+      U: AE,
+      f: [8.4, 10.2, 14.2, 15.6],
+      g: [
+        [8.5, 40],
+        [10.4, 50],
+        [11.4, 34],
+      ],
+      minr: 1,
+      max: [
+        [10, 1.7],
+        [11, 5],
+      ],
+    },
+    { n: 'mondbahn', off: B.erde, U: 1, f: [7.2, 8.2, 10, 11], g: 7, minr: 1, max: 3 },
     { glanz: true },
-    { n: 'mond', off: B.mond, U: 1.7374e6, f: [7, 8, 10.2, 10.8], g: 4, cull: 1, sonnig: 1, sonne: sunMond, minr: 1 },
+    { n: 'mond', off: B.mond, U: 1.7374e6, f: [6.8, 7.8, 9, 9.7], g: 4, cull: 1, sonnig: 1, sonne: sunMond, minr: 1 },
     { huelle: true },
-    { n: 'erdetag', off: B.erde, R: B.ERD, U: ERDE, f: [5.6, 6.8, 10.2, 10.9], g: 1.6, cull: 1, sonnig: 1, sonne: sunErde, minr: 0.95 },
-    { n: 'wolken', off: B.erde, R: B.ERD, U: ERDE, f: [5.4, 6.6, 10.2, 10.9], g: 0.7, cull: 1, sonnig: 1, sonne: sunErde, minr: 1 },
+    { n: 'erdetag', off: B.erde, R: B.ERD, U: ERDE, f: [5.6, 6.8, 8.8, 9.5], g: 1.6, cull: 1, sonnig: 1, sonne: sunErde, minr: 0.95 },
+    { n: 'wolken', off: B.erde, R: B.ERD, U: ERDE, f: [5.4, 6.6, 8.8, 9.5], g: 0.7, cull: 1, sonnig: 1, sonne: sunErde, minr: 1 },
     {
       n: 'erdenacht',
       off: B.erde,
       R: B.ERD,
       U: ERDE,
-      f: [5.4, 6.2, 10.2, 10.9],
+      f: [5.4, 6.2, 8.8, 9.5],
       g: [
         [6, 0.03],
         [7.2, 0.07],
@@ -399,24 +494,39 @@ export async function baueUniversum(
       max: 3.5,
     },
     {
+      n: 'boden',
+      U: 1,
+      f: [-1, 0.5, 4.4, 5.6],
+      g: [
+        [-0.5, 1],
+        [0.6, 5],
+        [3, 6],
+        [5, 5],
+      ],
+      minr: 1,
+      max: 3,
+      nebel: 0.02,
+    },
+    {
       n: 'gras',
       U: 1,
-      f: [-1.7, -0.7, 1.6, 2.8],
+      f: [-1.9, -0.7, 1.6, 2.8],
       ton: [0.9, 1.15, 0.7],
       g: [
         [-0.4, 0.5],
-        [1, 0.06],
-        [2.6, 0.01],
+        [0.4, 0.3],
+        [1.1, 0.1],
+        [2.6, 0.02],
       ],
       minr: 1,
     },
     {
       n: 'feld',
       U: 1,
-      f: [-2, -1.1, 2.2, 3],
+      f: [-2.6, -1.1, 2.2, 3.2],
       g: [
         [-0.4, 5e-4],
-        [1.4, 1.2e-4],
+        [1.4, 2.4e-4],
       ],
       minr: 0.95,
       ton: [1, 0.8, 0.58],
@@ -425,7 +535,7 @@ export async function baueUniversum(
     {
       n: 'blume_wolke',
       U: 0.01,
-      f: [-3.7, -3, 1.8, 2.8],
+      f: [-4.3, -3.2, 1.8, 2.8],
       g: [
         [-1, 0.3],
         [0.5, 0.1],
@@ -436,7 +546,7 @@ export async function baueUniversum(
     {
       n: 'blume',
       U: 0.01,
-      f: [-3.7, -3, 1.8, 2.8],
+      f: [-4.3, -3.2, 1.8, 2.8],
       g: [
         [-1, 1.25],
         [0.5, 0.5],
@@ -449,7 +559,7 @@ export async function baueUniversum(
       n: 'wand_wolke',
       R: B.RD,
       U: UM,
-      f: [-5.7, -4.8, -3, -2.3],
+      f: [-6.6, -5, -3, -2.2],
       g: [
         [-4, 2200],
         [-3, 400],
@@ -460,7 +570,7 @@ export async function baueUniversum(
       n: 'wand',
       R: B.RD,
       U: UM,
-      f: [-5.7, -4.8, -3, -2.3],
+      f: [-6.6, -5, -3, -2.2],
       g: [
         [-4, 2600],
         [-3, 700],
@@ -472,7 +582,7 @@ export async function baueUniversum(
       n: 'chloro',
       R: B.RD,
       U: UM,
-      f: [-5.7, -4.9, -3, -2.3],
+      f: [-6.6, -5.1, -3, -2.2],
       g: [
         [-4, 2.4e4],
         [-3, 5e3],
@@ -481,18 +591,21 @@ export async function baueUniversum(
       minr: 1,
       wob: 0.02,
     },
-    { n: 'plasma', R: B.RD, U: UM, f: [-5.8, -5, -3.6, -3], g: 180, minr: 1, wob: 0.05, wf: 1.5 },
+    { n: 'plasma', R: B.RD, U: UM, f: [-6.6, -5.2, -3.6, -3], g: 180, minr: 1, wob: 0.05, wf: 1.5 },
     { n: 'kernhuelle', R: B.RD, U: UM, f: [-7, -6.1, -3.6, -3], g: 6, rim: 1.8, minr: 1 },
     { n: 'nukleolus', R: B.RD, U: UM, f: [-7.2, -6.4, -3.8, -3.2], g: 0.6, wob: 0.01, minr: 1 },
     { n: 'chrom_wolke', R: B.RD, U: UM, f: [-7, -6.2, -3.6, -3], g: 3, max: 60 },
-    { n: 'chrom', R: B.RD, U: UM, f: [-7.95, -7.1, -3.6, -3], g: 8, minr: 0.95, wob: 0.0015 },
-    { n: 'dna', R: B.RD, U: 1e-9, f: [-9.75, -9, -7.2, -6.5], g: 170, rim: -1, cull: 1, minr: 1, max: 9, wob: 0.006, wf: 2.2 },
+    { n: 'chrom', R: B.RD, U: UM, f: [-8.9, -7.4, -3.6, -3], g: 8, minr: 0.95, wob: 0.0015 },
+    { n: 'dna', R: B.RD, U: 1e-9, f: [-10.3, -9.1, -7.2, -6.3], g: 170, rim: -1, cull: 1, minr: 1, max: 9, wob: 0.006, wf: 2.2 },
     {
       n: 'atom',
       off: B.kern,
       U: 1e-10,
-      f: [-12.4, -10.8, -9.3, -8.7],
+      f: [-15.4, -12.6, -9.3, -8.5],
       g: [
+        [-14.4, 0.25],
+        [-13.6, 0.8],
+        [-12.4, 1.4],
         [-10.6, 1.6],
         [-9.9, 0.5],
       ],
@@ -505,21 +618,26 @@ export async function baueUniversum(
       off: B.kern,
       R: () => dreh(0.35, geteilt.zeit.value * 0.1, 0),
       U: 1e-10,
-      f: [-10.75, -9.95, -9.45, -8.75],
-      g: 1.1,
+      f: [-11.7, -10.3, -9.45, -8.6],
+      g: [
+        [-11.6, 0.004],
+        [-11.1, 0.03],
+        [-10.6, 0.3],
+        [-10.1, 1.1],
+      ],
       rim: 1.5,
       minr: 1,
       wob: 0.006,
       wf: 1.6,
     },
-    ...B.nukgasten
+    ...B.nukleonen
       .concat([B.proton])
       .map((q, i) => ({
         n: (B.art[i] ?? 1) ? 'nukp' : 'nukn',
         off: () => q.map((x, k) => x + 6e-17 * Math.sin(geteilt.zeit.value * [2.1, 2.6, 1.8][k] + i * 1.9)),
         R: () => dreh(i * 0.7, i * 1.3 + geteilt.zeit.value * 0.25, 0),
         U: 0.86e-15,
-        f: [-30, -29, -13, -12.2],
+        f: [-30, -29, -12.8, -11.8],
         g: 1.3,
         rim: 0.9,
         minr: 1,
@@ -550,6 +668,11 @@ export async function baueUniversum(
     })),
     { off: B.kern, c: [1, 0.72, 0.62], gr: () => 0.16, h: (s) => 1.1 * weich((s + 13.4) / 0.9) * (1 - weich((s + 9.5) / 0.6)) },
     { off: B.galzentrum, c: [1, 0.74, 0.42], gr: (s) => 0.2, h: (s) => 0.22 * weich((s - 16) / 1.4) * (1 - weich((s - 22.5) / 1)) },
+    // Earth, Moon and the galaxies stay to be seen when their bodies are smaller than a point. New lights go to the end: the companion counts them by place
+    { off: B.erde, c: [0.42, 0.68, 1], gr: (s) => 0.2, h: (s) => 0.9 * weich((s - 7.7) / 0.9) * (1 - weich((s - 10.4) / 1)) },
+    { off: B.mond, c: [0.86, 0.9, 1], gr: () => 0.06, h: (s) => 0.8 * weich((s - 7.6) / 0.8) * (1 - weich((s - 9.8) / 0.9)) },
+    { off: B.galzentrum, c: [0.78, 0.86, 1], gr: () => 0.15, h: (s) => 0.75 * weich((s - 21.4) / 0.8) * (1 - weich((s - 23.6) / 1.1)) },
+    { off: A.off, c: [0.8, 0.86, 1], gr: () => 0.11, h: (s) => 0.55 * weich((s - 21.6) / 0.8) * (1 - weich((s - 23.6) / 1.1)) },
   ];
 
   // ---- building
@@ -582,6 +705,14 @@ export async function baueUniversum(
     formen.set(n, f);
     return f;
   };
+  for (const [n, q] of Object.entries(eigen)) {
+    const f = form(n),
+      a = new THREE.BufferAttribute(q.o, 4);
+    f.setAttribute('position', a);
+    f.setAttribute('ort4', a);
+    f.setAttribute('farbe', new THREE.BufferAttribute(q.f, 4));
+    f.boundingSphere = new THREE.Sphere(new V(), 1e9);
+  }
   const glanzForm = new THREE.BufferGeometry();
   for (const [n, k] of [
     ['position', 3],
@@ -628,6 +759,7 @@ export async function baueUniversum(
     radius: { value: 1 },
     erde: { value: 0 },
     abend: { value: 0 },
+    senke: { value: 0 },
     luft: { value: 0.03 },
     tag: { value: leerBild },
   };
@@ -884,6 +1016,7 @@ export async function baueUniversum(
       w,
       titel,
       y,
+      H,
       platz,
       male,
       bild(dt, da, s, stufe) {
@@ -911,6 +1044,14 @@ export async function baueUniversum(
   }
 
   // ---- where everything stands in the room
+  const griffe = new Map(),
+    achse = new V(1, 0, 0),
+    quer = new V();
+  let kipp = 0,
+    kippSoll = 0,
+    wg = 0,
+    wk = 0,
+    doppel = null; // who holds what; the tilt and the axis it goes around; how fast it swings on
   const lage = new THREE.Matrix4(),
     M = new THREE.Matrix4(),
     rz = new Float64Array(9),
@@ -932,7 +1073,8 @@ export async function baueUniversum(
     laedt = null,
     hebe = 0,
     steht = 0,
-    zu = 0;
+    zu = 0,
+    sprung = true;
   const ort = (off, D, ziel, aus) => {
     const x = ((off[0] - ziel[0]) / D) * ABSTAND,
       y = ((off[1] - ziel[1]) / D) * ABSTAND,
@@ -1008,6 +1150,7 @@ export async function baueUniversum(
       return dateien.get(n);
     }; // several sets may lie in one file (kuerze.py)
   const hole = async (n) => {
+    if (L[n].eigen) return;
     if (geladen.has(n)) return geladen.get(n);
     const p = (async () => {
       const i = L[n],
@@ -1027,6 +1170,121 @@ export async function baueUniversum(
     return p;
   };
 
+  const zeigtLeiter = (q) => {
+    if (!leiter?.w.visible) return null;
+    let b = null,
+      m = 1.9 * W;
+    STUFEN.forEach((st, i) => {
+      for (const x of [0, 0.1, 0.22, 0.34]) {
+        _a.set(x, x ? leiter.platz[i] : leiter.y(st.s), 0)
+          .applyMatrix4(leiter.w.matrixWorld)
+          .sub(q.ort);
+        const weit = _a.length(),
+          w = Math.acos(klemm(_a.dot(q.richt) / weit, -1, 1));
+        if (w < m) {
+          m = w;
+          b = { i, weit };
+        }
+      }
+    });
+    const o = aufLeiter(q);
+    if (o && Math.abs(o.x) < 0.06 && Math.abs(o.y) < 0.92) b = { i: b?.i ?? -1, weit: o.weit, linie: true };
+    return b;
+  };
+  const aufLeiter = (q) => {
+    quer.set(0, 0, 1).transformDirection(leiter.w.matrixWorld);
+    _a.setFromMatrixPosition(leiter.w.matrixWorld).sub(q.ort);
+    const n = q.richt.dot(quer),
+      weit = _a.dot(quer) / n;
+    if (Math.abs(n) < 0.1 || !(weit > 0)) return null;
+    _a.copy(q.ort).addScaledVector(q.richt, weit);
+    leiter.w.worldToLocal(_a);
+    return { x: _a.x, y: _a.y, weit };
+  };
+  // what the hands hold, once for every picture. Returns the pull of both hands when they do not use the triggers the room watches
+  const halte = (dt, gast, zoom) => {
+    if (!griffe.size) {
+      doppel = null;
+      return zoom;
+    }
+    if (!(dt > 0) || !api.drin) {
+      griffe.clear();
+      return zoom;
+    }
+    for (const [z, g] of griffe)
+      if (!z.da || !(z.druck || z.fasst)) {
+        griffe.delete(z);
+        if (g.i >= 0 && g.art !== 'dreh' && z.da && g.zeit < 0.5 && g.weg < 0.09) api.tu('fly-to', STUFEN[g.i].id);
+      }
+    if (griffe.size > 1 && !zoom) {
+      const [a, b] = [...griffe.keys()].filter((z) => z.seite !== 'maus').sort((a, b) => (a.seite < b.seite ? -1 : 1));
+      if (b && (a.fasst || b.fasst)) {
+        _a.subVectors(b.ort, a.ort);
+        const d = Math.max(0.05, _a.length()),
+          w = Math.atan2(-_a.z, _a.x),
+          neu = !doppel;
+        if (neu) doppel = { d, w };
+        zoom = { faktor: d / doppel.d, dreh: Math.atan2(Math.sin(w - doppel.w), Math.cos(w - doppel.w)), neu };
+      }
+    } else doppel = null;
+    const beide = !!zoom || griffe.size > 1;
+    quer.set(F.z - gast.z, 0, gast.x - F.x).multiplyScalar(-1);
+    if (quer.lengthSq() < 1e-4) quer.set(1, 0, 0);
+    quer.normalize(); // his right hand side, seen towards the thing
+    for (const [z, g] of griffe) {
+      g.zeit += dt;
+      const o = _v.copy(z.ort).sub(gast),
+        az = Math.atan2(z.richt.dot(quer), z.richt.x * quer.z - z.richt.z * quer.x),
+        el = Math.asin(klemm(z.richt.y, -1, 1));
+      if (!g.ort || beide) {
+        if (beide) {
+          g.weg = 9;
+          g.art = 'dreh';
+          wg = wk = 0;
+        }
+        (g.ort ??= new V()).copy(o);
+        g.az = az;
+        g.el = el;
+        continue;
+      }
+      const maus = z.seite === 'maus',
+        x = (o.x - g.ort.x) * quer.x + (o.z - g.ort.z) * quer.z,
+        y = o.y - g.ort.y,
+        da = Math.atan2(Math.sin(az - g.az), Math.cos(az - g.az)),
+        dx = maus ? da * 2.6 : x * 3.4 + da * 2,
+        dy = maus ? (el - g.el) * 2.4 : y * 3 + (el - g.el) * 1.7;
+      g.ort.copy(o);
+      g.az = az;
+      g.el = el;
+      g.weg += Math.abs(dx) + Math.abs(dy);
+      if (g.art === 'linie') {
+        if (g.weg < 0.09) continue;
+        const p = aufLeiter(z);
+        if (!p) continue;
+        flug = null;
+        ruhe = 0;
+        v = 0;
+        s += (klemm((p.y / leiter.H + 0.5) * (BIS - VON) + VON, VON, BIS) - s) * (1 - Math.exp(-dt * 9));
+        g.weit = p.weit;
+        continue;
+      }
+      if (g.art === 'name') {
+        if (g.weg < 0.12) continue;
+        g.art = 'dreh';
+        g.weit = klemm(F.distanceTo(z.ort), 0.6, 2.6);
+      }
+      if (Math.abs(kipp) + Math.abs(kippSoll) < 0.04) achse.copy(quer).transformDirection(kehrLage.copy(lage).invert()).setY(0).normalize();
+      const frei = neigbar(s);
+      gierSoll += dx;
+      kippSoll = klemm(kippSoll - dy * frei, -1.25, 1.25);
+      const t = 1 - Math.exp(-dt * 14);
+      wg += (klemm(dx / dt, -7, 7) - wg) * t;
+      wk += (klemm((-dy * frei) / dt, -4, 4) - wk) * t;
+    }
+    return zoom;
+  };
+  const kehrLage = new THREE.Matrix4(),
+    neigbar = (s) => 1 - fenster(s, [-3, -2.3, 6.5, 7.2]); // on the ground the horizon stays level: there one only looks around
   const api = {
     gruppe,
     STUFEN,
@@ -1050,12 +1308,7 @@ export async function baueUniversum(
         id: 'turn-world',
         art: 'achse',
         name: T('Drehen'),
-        vorschlag: {
-          haende: 'beide-kneifen-drehen',
-          controller: ['beide-trigger-drehen'],
-          maus: 'ziehen',
-          tasten: ['ArrowLeft', 'ArrowRight'],
-        },
+        vorschlag: { haende: 'kneifen-ziehen', controller: ['trigger-ziehen'], maus: 'ziehen', tasten: ['ArrowLeft', 'ArrowRight'] },
       },
       {
         id: 'fly-to',
@@ -1090,6 +1343,7 @@ export async function baueUniversum(
                 ? STUFEN.findLast((q) => q.s < (flug?.b ?? s) - 0.2)
                 : null;
       if (!zu) return false;
+      if (id === 'home-scale') kippSoll = wg = wk = 0;
       const w = Math.abs(zu.s - s);
       if (w < 0.02) return true;
       flug = { a: s, b: zu.s, t: 0, dauer: klemm(1.5 + 0.3 * w, 1.6, 8.5) };
@@ -1132,12 +1386,17 @@ export async function baueUniversum(
         );
       }
     },
-    raum: () => ({ kind: 'universe', s: +(flug?.b ?? s).toFixed(2), turn: +gier.toFixed(2) }),
+    raum: () => ({ kind: 'universe', s: +(flug?.b ?? s).toFixed(2), turn: +gier.toFixed(2), tilt: +kipp.toFixed(2) }),
     stelle(d) {
       if (Number.isFinite(d?.s)) s = klemm(d.s, VON, BIS);
       if (Number.isFinite(d?.turn)) gier = gierSoll = d.turn;
+      kipp = kippSoll = Number.isFinite(d?.tilt) ? klemm(d.tilt, -1.25, 1.25) : 0;
+      wg = wk = 0;
+      achse.set(1, 0, 0);
+      griffe.clear();
       v = 0;
       flug = null;
+      sprung = true;
     },
     // everything, the nearest sizes first; `nur`: only what is needed near the present size
     async lade(nur = false) {
@@ -1201,32 +1460,39 @@ export async function baueUniversum(
       }
       api.fortschritt = 0;
     },
-    // pointing at the ladder: the nearest stop within a few degrees; the caller tells whether the trigger went down (z.start)
-    bediene(z) {
-      if (!leiter?.w.visible || !api.drin || !z.da) {
-        return null;
+    // z.z: the hand itself (or the mouse). Trigger, side button and pinch are the same grip. A short grip on a name flies there, a grip on the line of the ladder pulls the size along, every other grip turns what he sees
+    bediene(q) {
+      const z = q.z ?? q;
+      if (!api.drin || !q.da) return null;
+      const g = griffe.get(z);
+      if (g) {
+        if (g.art === 'name') api.gezeigt = g.i;
+        return { weit: g.weit, gewaehlt: false };
       }
-      let b = null,
-        m = 2.2 * W;
-      STUFEN.forEach((q, i) => {
-        for (const x of [0, 0.1, 0.22, 0.34]) {
-          _a.set(x, x ? leiter.platz[i] : leiter.y(q.s), 0)
-            .applyMatrix4(leiter.w.matrixWorld)
-            .sub(z.ort);
-          const weit = _a.length(),
-            w = Math.acos(klemm(_a.dot(z.richt) / weit, -1, 1));
-          if (w < m) {
-            m = w;
-            b = { i, weit };
-          }
-        }
-      });
-      if (b) {
-        api.gezeigt = b.i;
-        if (z.start) api.tu('fly-to', STUFEN[b.i].id);
-        return { weit: b.weit, stufe: STUFEN[b.i] };
-      }
-      return null;
+      const b = zeigtLeiter(q);
+      if (b && b.i >= 0) api.gezeigt = b.i;
+      if (!(z.start || z.fasstStart)) return b && { weit: b.weit, stufe: STUFEN[b.i], gewaehlt: false };
+      const n = {
+        art: b?.linie ? 'linie' : b ? 'name' : 'dreh',
+        i: b?.i ?? -1,
+        weit: b?.weit ?? klemm(F.distanceTo(q.ort), 0.6, 2.6),
+        zeit: 0,
+        weg: 0,
+        ort: null,
+        richt: new V(),
+      };
+      griffe.set(z, n);
+      wg = wk = 0;
+      return { weit: n.weit, gewaehlt: true };
+    },
+    get griffe() {
+      return griffe;
+    },
+    get gier() {
+      return gier;
+    },
+    get kipp() {
+      return kipp;
     },
     bild(dt, { gast, blick = null, zoom = null, tun = null } = {}) {
       dt = Math.min(dt, 0.05);
@@ -1246,9 +1512,17 @@ export async function baueUniversum(
           ruhe = 0;
           v += (-w * (2.5 + 4.5 * Math.abs(w)) - v) * (1 - Math.exp(-dt * 8)); /* full stick: seven powers of ten in a second */
         }
-        if (q) gierSoll += q * dt * 1.2;
+        if (q || tun.wert('turn-keys')) gierSoll += (q || tun.wert('turn-keys')) * dt * 1.2;
         for (const id of ['next-scale', 'previous-scale', 'home-scale']) if (tun.start(id)) api.tu(id);
       }
+      zoom = halte(dt, gast, zoom);
+      if (!griffe.size && (wg || wk)) {
+        gierSoll += wg * dt;
+        kippSoll = klemm(kippSoll + wk * dt, -1.25, 1.25);
+        wg *= Math.exp(-dt * 1.9);
+        wk *= Math.exp(-dt * 2.8);
+        if (Math.abs(wg) + Math.abs(wk) < 0.004) wg = wk = 0;
+      } // let go, it swings on a little
       // both hands (or both triggers): apart = into the small. One wide pull is about two powers of ten, and it keeps gliding when let go
       if (zoom && api.drin) {
         flug = null;
@@ -1285,7 +1559,16 @@ export async function baueUniversum(
           s += d * (1 - Math.exp(-dt * 1.5));
         }
       } // near a stop it settles there by itself
-      gier += (gierSoll - gier) * (1 - Math.exp(-dt * 7));
+      {
+        const t = 1 - Math.exp(-dt * (griffe.size || wg || wk ? 18 : 7));
+        gier += (gierSoll - gier) * t;
+        kipp += (kippSoll - kipp) * t;
+      }
+      const kw = kipp * neigbar(s),
+        ck = Math.cos(kw),
+        sk = Math.sin(kw),
+        ax = achse.x,
+        az = achse.z;
       const x = klemm((s - B.s0) / B.ds, 0, B.ziel.length - 1.001),
         i = Math.floor(x),
         f = x - i,
@@ -1304,9 +1587,13 @@ export async function baueUniversum(
         const a = q0[k] * (1 - f) + q1[k] * f,
           b = q0[3 + k] * (1 - f) + q1[3 + k] * f,
           c = q0[6 + k] * (1 - f) + q1[6 + k] * f,
-          X = cw * a + sw * c,
-          Z = -sw * a + cw * c;
-        for (let j = 0; j < 3; j++) rz[j * 3 + k] = e[j] * X + e[4 + j] * b + e[8 + j] * Z;
+          X0 = cw * a + sw * c,
+          Z0 = -sw * a + cw * c,
+          m = (ax * X0 + az * Z0) * (1 - ck),
+          X = X0 * ck - az * b * sk + ax * m,
+          Y = b * ck + (az * X0 - ax * Z0) * sk,
+          Z = Z0 * ck + ax * b * sk + az * m;
+        for (let j = 0; j < 3; j++) rz[j * 3 + k] = e[j] * X + e[4 + j] * Y + e[8 + j] * Z;
       }
       steht_ = { D, ziel };
       F.set(0, hebe + HOCH - ABSTAND * Math.sin(nei), -ABSTAND * Math.cos(nei)).applyMatrix4(lage); // on the ground one looks down at it, everywhere else straight ahead
@@ -1321,13 +1608,20 @@ export async function baueUniversum(
       }
       for (const l of LAGEN) {
         if (!l.n) continue;
-        const da = fenster(s, l.f),
+        const nun = fenster(s, l.f),
+          da = (l.jetzt = sprung ? nun : Math.max(nun, (l.jetzt ?? 0) * Math.exp(-dt * 4.5))),
           i = L[l.n];
-        l.da += ((i.da ? 1 : 0) - l.da) * (1 - Math.exp(-dt * 2.5));
+        /* what goes takes its time, however fast he zooms */ l.da += ((i.da ? 1 : 0) - l.da) * (1 - Math.exp(-dt * 2.5));
         const k = da * l.da;
         l.o.visible = k > 0.002;
         if (!l.o.visible) continue;
-        const t = anteil(l.n),
+        const t =
+            anteil(l.n) *
+            klemm(
+              da * 2.4,
+              0.1,
+              1,
+            ) /* what only just shows needs few points, each of them brighter; so two sizes at once cost hardly more than one */,
           [a, b] = l.teil ?? [0, 1];
         l.o.geometry.setDrawRange(0, Infinity);
         l.von = Math.floor(i.n * a);
@@ -1338,6 +1632,7 @@ export async function baueUniversum(
         l.u.minr.value = (l.minr ?? 1) * (mobil ? 1.15 : 1);
         richte(l, D, ziel);
       }
+      sprung = false;
       {
         const p = glanzForm.attributes.position,
           h = glanzForm.attributes.wie;
@@ -1356,8 +1651,8 @@ export async function baueUniversum(
         glanz.visible = da > 0.003;
       }
       {
-        const er = fenster(s, [5.2, 6.1, 10.2, 11]),
-          ab = fenster(s, [-2.5, -1.6, 4.6, 6]);
+        const er = fenster(s, [5.2, 6.1, 8.9, 9.6]),
+          ab = fenster(s, [-3, -1.6, 4.6, 6]);
         hu.erde.value = er;
         hu.abend.value = ab;
         huelle.visible = er > 0.002 || ab > 0.002;
@@ -1372,7 +1667,12 @@ export async function baueUniversum(
             if (!Number.isFinite(_v.x) || r > 1e6) _v.set(gast.x, F.y - (0.27 / D) * ABSTAND - R, gast.z);
           }
           hu.mitte.value.copy(_v);
-          hu.radius.value = R;
+          {
+            const h = Math.max(0, gast.distanceTo(_v) - R),
+              k = r / (r + h);
+            hu.senke.value = Math.sqrt(Math.max(0, 1 - k * k));
+          }
+          /* the higher he stands, the deeper lies the horizon */ hu.radius.value = R;
           const S = B.sun;
           hu.sonne.value.set(
             rz[0] * S[0] + rz[1] * S[1] + rz[2] * S[2],
@@ -1406,6 +1706,9 @@ export async function baueUniversum(
           [21.4, 0.25],
           [22.6, 0.2],
           [23.4, 0],
+          [26.4, 0],
+          [26.8, 1],
+          [27.4, 1],
         ];
         let h = 0;
         for (let i = 1; i < leere.length; i++)

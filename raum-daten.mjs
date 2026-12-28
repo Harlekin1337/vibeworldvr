@@ -54,6 +54,7 @@ export const TYPES = {
   quiet: { name: 'Stille', stage: 'stille' },
   universe: { name: 'Universum', stage: 'entwickeln' }, // a place of its own, see public/kern/welten.js
   music: { name: 'Musik', stage: 'entwickeln' }, // strings of light, and a landscape that grows out of what is played: public/kern/welt/musikraum.js
+  stars: { name: 'Sternenspiel', stage: 'entwickeln' }, // stars that belong together, and what wakes up when they are joined: public/kern/welt/sternenmeer.js
   landscape: { name: 'Landschaft', stage: 'konzept', opens: 'landscape' },
   study: { name: 'Studium', stage: 'entwickeln', opens: 'landscape' }, // the sources stand around as pages, see quellen.mjs and public/kern/quellen.js
 };
@@ -267,7 +268,8 @@ export function pruefe(roh, id = roh?.id) {
     if (x) r.actions = x;
   }
   if (NAME.test(roh.like ?? '')) r.like = roh.like;
-  if (UID.test(roh.uid ?? '')) r.uid = roh.uid;
+  if (NAME.test(roh.topic ?? '') && roh.topic !== id) r.topic = roh.topic;
+  /* a topic of this study room (themen.mjs). It never goes into a file for somebody else */ if (UID.test(roh.uid ?? '')) r.uid = roh.uid;
   if (roh.license) r.license = kurz(roh.license, 30);
   if (roh.origin && typeof roh.origin === 'object') {
     const ahnen = liste(roh.origin.basedOn, 24).map(ahne).filter(Boolean);
@@ -280,7 +282,8 @@ export function pruefe(roh, id = roh?.id) {
   }
   if (r.origin && NAME.test(roh.origin.preset ?? '')) r.origin.preset = roh.origin.preset;
   if (roh.guest === true) r.guest = true;
-  for (const [k, n, m] of [
+  if (['ask', 'later'].includes(roh.keep)) r.keep = roh.keep;
+  /* he has not decided yet whether this room gets a door */ for (const [k, n, m] of [
     ['questions', 5, 170],
     ['start', 12, 32],
   ]) {

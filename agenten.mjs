@@ -63,12 +63,23 @@ export function ausText(t) {
   for (const x of [s, s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)])
     try {
       const j = JSON.parse(x);
-      if (typeof j?.answer === 'string')
+      if (typeof j?.form === 'string' && Array.isArray(j.nodes)) return j;
+      /* the arrangement of a topic, checked in darstellung.mjs */ if (
+        (Array.isArray(j?.parts) && j.look) ||
+        typeof j?.html === 'string' ||
+        (Array.isArray(j?.build) && typeof j.answer !== 'string')
+      )
+        return j;
+      /* a piece of what is being built, checked in werden.mjs */ if (typeof j?.answer === 'string')
         return {
           answer: j.answer,
           points: Array.isArray(j.points) ? j.points : [],
           style: Array.isArray(j.style) ? j.style : [],
           ...(typeof j.show === 'string' ? { show: j.show } : {}),
+          ...(Array.isArray(j.later) ? { later: j.later } : {}),
+          ...(Array.isArray(j.build) ? { build: j.build } : {}),
+          ...(Array.isArray(j.evidence) ? { evidence: j.evidence } : {}),
+          ...(typeof j.search === 'string' ? { search: j.search } : {}),
           ...(Array.isArray(j.remember) ? { remember: j.remember } : {}),
           ...(Array.isArray(j.beside) ? { beside: j.beside } : {}),
           ...(j.closing && typeof j.closing === 'object' ? { closing: j.closing } : {}),
@@ -122,6 +133,7 @@ export const PROGRAMME = {
   claude: {
     name: 'Claude',
     programm: 'Claude Code',
+    anmelden: 'claude auth login',
     hilfe: 'https://code.claude.com/docs/en/setup',
     da: ['auth', 'status'],
     angemeldet: (t) => /"loggedIn":\s*true/.test(t),
@@ -158,6 +170,7 @@ export const PROGRAMME = {
   codex: {
     name: 'Codex',
     programm: 'Codex',
+    anmelden: 'codex login',
     hilfe: 'https://developers.openai.com/codex/cli',
     da: ['login', 'status'],
     angemeldet: (t, code) => code === 0 && !/not logged in/i.test(t),
@@ -226,6 +239,7 @@ export const PROGRAMME = {
   opencode: {
     name: 'OpenCode',
     programm: 'OpenCode',
+    anmelden: 'opencode auth login',
     hilfe: 'https://opencode.ai/docs',
     da: ['auth', 'list'],
     angemeldet: () => null,

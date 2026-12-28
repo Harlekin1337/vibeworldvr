@@ -853,7 +853,7 @@ export class Rabe {
       for (let i = 0; i < 11; i++) this.federn[S].push([g.k[`arm${S}${i}`], 80 + i * 1.6, 'arm', i]);
       for (let i = 0; i < 5; i++) this.federn[S].push([g.k[`arm${S}${11 + i}`], 92 + i * 2, 'arm', 11 + i]);
     }
-    this.fuesse = new Fuesse([0, 0.5], (x, z) => Math.max(this.platz.y, boden(x, z)));
+    this.fuesse = new Fuesse([0, 0.5], (x, z) => (this.auf ? Math.max(this.platz.y, boden(x, z)) : boden(x, z)));
     this.beine = [new Bein(k, 'beinL', 'laufL', 'zehenL', null, 1), new Bein(k, 'beinR', 'laufR', 'zehenR', null, 1)];
     this.haftet = 0;
     this.tempo = 0;
@@ -896,6 +896,7 @@ export class Rabe {
   }
   hoehe = 1.25;
   art = 'rabe';
+  eig = { distance: 2.5, lands: true, hand: true, touch: true, fetches: true, lively: 0.5, plays: ['roll', 'dive'] }; // its ways, from its file: see begleiter-daten.mjs
   mass = 1;
   massF = [1, 0];
   auf = null;
@@ -1054,14 +1055,34 @@ export class Rabe {
     ])
       f[0] = f[1] = 0;
   }
-  sitzplatz(gast, ki) {
+  // What carries it: the ground or the water that really is there, and only near the visitor. null = nothing does (the visitor is high up, or there is no ground in this room at all, ki.leer): then it stays on the wing. A hand carries it too, see bild
+  traegt(ki, gast, x, z, hoch = 4) {
+    if (ki.leer || !this.eig.lands) return null;
+    const b = boden(x, z);
+    return gast.y - b > hoch ? null : b;
+  }
+  // on the wing beside the visitor at once, for when it appears where nothing carries it
+  inDieLuft(gast) {
+    this.ort.y = gast.y - 1;
+    this.zustand = 'schwebt';
+    this.uhr = 6;
+    this.haftet = 0;
+    this.spann = this.flug = 1;
+    this.v.set(0, 0, 0);
+  }
+  // near the visitor and ready: it sits, or where nothing carries it, it holds itself in the air beside him
+  get bereit() {
+    return this.zustand === 'sitzt' || (this.zustand === 'schwebt' && this.dabei === true);
+  }
+  sitzplatz(gast, ki, mal = 0) {
     const w =
         ki.blickrichtung +
         (ki.nurRechts || Math.random() < 0.5 ? -1 : 1) * ((ki.nurRechts ? 0.68 : 0.15) + (ki.nurRechts ? 0.25 : 0.8) * Math.random()),
-      r = 2.2 + 1.1 * Math.random();
+      r = this.eig.distance * (0.88 + 0.44 * Math.random());
     this.platz.set(ki.stand.x - Math.sin(w) * r, 0, ki.stand.z - Math.cos(w) * r);
-    this.platz.y = boden(this.platz.x, this.platz.z);
-    if (gast.y - this.platz.y > 4) this.platz.y = gast.y - 1.6;
+    const b = this.traegt(ki, gast, this.platz.x, this.platz.z);
+    if (b === null) return mal < 5 ? this.sitzplatz(gast, ki, mal + 1) : null;
+    this.platz.y = b;
     return this.platz;
   }
   // with the visitor right before its beak it first hops round, then it goes: no bird starts into a face
@@ -1205,7 +1226,7 @@ export class Rabe {
   }
   einfall(ki) {
     const r = ki.betrachtet?.an ? 0.47 + 0.13 * Math.random() : Math.random();
-    this.tunUhr = 2 + Math.random() * 4;
+    this.tunUhr = (2 + Math.random() * 4) / (0.3 + 1.4 * this.eig.lively);
     this.tunT = 0;
     this.seite = Math.random() < 0.5 ? -1 : 1;
     if (r < 0.34) {
@@ -1478,8 +1499,29 @@ export class Rabe {
       this.trug = 0.85;
     } // The visitor is off on a journey: up at once and along with him
     if (amBoden) {
-      const grund = Math.max(this.platz.y, boden(ort.x, ort.z));
-      if (this.zustand === 'duckt' && this.uhr < 0.17);
+      const grund = this.auf ? Math.max(this.platz.y, boden(ort.x, ort.z)) : boden(ort.x, ort.z);
+      if (!this.auf && this.zustand === 'sitzt') {
+        // nothing under it any more: up. The ground sank or went: wings open, down to what is there now. The visitor rose high: after him
+        const faellt = this.huepf <= 0 && ort.y > grund + 0.6;
+        this.fernUhr = this.traegt(ki, gast, ort.x, ort.z, 4.6) === null ? (this.fernUhr ?? 0) + dt : 0;
+        if (ki.leer || !this.eig.lands || faellt) {
+          this.zustand = 'kehrt';
+          this.geduld = 9;
+          this.kommUhr = 0;
+          this.abUhr = 0.5;
+          F.steht = false;
+          this.tun = null;
+          this.abflug = false;
+          this.huepf = 0;
+          this.v.set(Math.sin(this.a) * 1.6, 1.2, Math.cos(this.a) * 1.6);
+          this.vf[0] = 1.6;
+          this.vh[0] = 1.2;
+          this.vf[1] = this.vh[1] = 0;
+          this.zug?.set(0, 0, 0);
+          this.hocke[1] = -1;
+        } else if (this.fernUhr > 1.2 && this.huepf <= 0 && !this.abflug) this.fliege(true);
+      }
+      if (this.zustand === 'kehrt' || (this.zustand === 'duckt' && this.uhr < 0.17));
       else if (ort.y > grund + 0.6) {
         ort.y = zu(ort.y, grund, dt, 6);
       } else ort.y = zu(ort.y, grund, dt, 14);
@@ -1545,10 +1587,10 @@ export class Rabe {
           );
         if (hr.bei) {
           this.uhr = Math.max(this.uhr, 7);
-          if (this.kommUhr < 0 && this.huepf <= 0 && !unterwegs && (weit > 3.6 || seitab(ort, ki) > 1.2)) {
+          if (this.kommUhr < 0 && this.huepf <= 0 && !unterwegs && (weit > this.eig.distance + 1.1 || seitab(ort, ki) > 1.2)) {
             this.kommUhr = 2.5;
-            if (weit < 5.5 && seitab(ort, ki) < 1.2) {
-              beiGast(ort, ki, 2.5, this.geh);
+            if (weit < this.eig.distance + 3 && seitab(ort, ki) < 1.2) {
+              beiGast(ort, ki, this.eig.distance, this.geh);
               this.platz.set(this.geh.x, boden(this.geh.x, this.geh.z), this.geh.z);
               this.tun = 'huepft';
               this.tunT = -4;
@@ -1583,7 +1625,7 @@ export class Rabe {
         if (hr.bei) lehnt = 0.05 * (1 - st.da);
         plustert = Math.max(plustert, sm * (0.35 + 0.35 * weich((ta?.dauer ?? 0) / 5)));
         if (this.uhr < 0 && ruhig && this.huepf <= 0) {
-          if (Math.random() < (gesehen ? 0.15 : 0.45) && !ki.bleib) this.fliege();
+          if (Math.random() < (gesehen ? 0.3 : 0.9) * this.eig.lively && !ki.bleib) this.fliege();
           else this.uhr = 9 + Math.random() * 14;
         }
         if (weit > 9 && this.huepf <= 0) this.fliege(hr.bei);
@@ -1714,9 +1756,8 @@ export class Rabe {
           this.v.z *= 8 / h;
         }
         this.v.y = klemm(this.v.y, -2, 2);
-        beiGast(ort, ki, 2.5, this.platz);
+        beiGast(ort, ki, this.eig.distance, this.platz);
         this.platz.y = boden(this.platz.x, this.platz.z);
-        if (gast.y - this.platz.y > 4) this.platz.y = gast.y - 1.6;
         const px = this.platz.x - ort.x,
           pz = this.platz.z - ort.z;
         if (Math.hypot(px, pz) > 1.2 && Math.abs(winkel(Math.atan2(px, pz) - this.a)) < 0.9) this.zustand = z = 'landet';
@@ -1725,10 +1766,9 @@ export class Rabe {
         this.geduld -= dt;
         if (this.kommUhr <= 0 || ki.hol) {
           if (ki.hol) this.platz.copy(ki.hol.platz);
-          else beiGast(ort, ki, 2.5, this.platz);
+          else beiGast(ort, ki, this.eig.distance, this.platz);
           if (ki.zeigt && !ki.hol) zeigPlatz(ki.zeigt.ziel, gast, ort, this.platz);
           this.platz.y = boden(this.platz.x, this.platz.z);
-          if (gast.y - this.platz.y > 4) this.platz.y = gast.y - 1.6;
           this.kommUhr = 60;
         }
         const d = Math.hypot(this.platz.x - ort.x, this.platz.z - ort.z);
@@ -1743,11 +1783,10 @@ export class Rabe {
       if (z === 'kommt') {
         const px0 = this.platz.x - ki.stand.x,
           pz0 = this.platz.z - ki.stand.z;
-        if (this.kommUhr <= 0 || Math.hypot(px0, pz0) > 4.2) {
-          beiGast(ort, ki, 2.5, this.platz);
+        if (this.kommUhr <= 0 || Math.hypot(px0, pz0) > this.eig.distance + 1.7) {
+          beiGast(ort, ki, this.eig.distance, this.platz);
           if (ki.zeigt) zeigPlatz(ki.zeigt.ziel, gast, ort, this.platz);
           this.platz.y = boden(this.platz.x, this.platz.z);
-          if (gast.y - this.platz.y > 4) this.platz.y = gast.y - 1.6;
           this.kommUhr = 60;
         }
         this.geduld -= dt;
@@ -1772,38 +1811,61 @@ export class Rabe {
       }
       if (z === 'kreist') {
         // wide rounds out over the lake; the middle of the rounds drifts along when the visitor walks on
-        const cx = ki.stand.x - Math.sin(sw) * 13,
-          cz = ki.stand.z - Math.cos(sw) * 13;
+        const seit = (ki.leer || !this.eig.lands) && ki.nurRechts,
+          cw = sw - (seit ? (ki.platz ?? 0.74) + 0.24 : 0),
+          cr = seit ? 8.5 : 13,
+          cx = ki.stand.x - Math.sin(cw) * cr,
+          cz = ki.stand.z - Math.cos(cw) * cr;
         if (!(Math.abs(this.mx - cx) < 60)) {
           this.mx = cx;
           this.mz = cz;
         }
         this.mx = zu(this.mx, cx, dt, 0.4);
         this.mz = zu(this.mz, cz, dt, 0.4);
-        const r = 10.5 + 2.5 * Math.sin(t * 0.23) + 1.2 * Math.sin(t * 0.51),
+        const r = seit ? 3.5 + 0.3 * Math.sin(t * 0.23) : 10.5 + 2.5 * Math.sin(t * 0.23) + 1.2 * Math.sin(t * 0.51),
           w = Math.atan2(ort.x - this.mx, ort.z - this.mz) + this.sinn * 0.62;
         will = Math.atan2(this.mx + Math.sin(w) * r - ort.x, this.mz + Math.cos(w) * r - ort.z);
         eile = 7 - 0.5 * this.v.y;
-        vy = klemm((Math.max(ki.stand.y, 1.7) + 2.6 + 1.7 * Math.sin(t * 0.37) - ort.y) * 0.7, -1.3, 1.5);
+        {
+          const h = Math.max(gast.y, 1.7) + (seit ? 0.3 : 2.6) + (seit ? 0.5 : 1.7) * Math.sin(t * 0.37) - ort.y;
+          vy = klemm(h * 0.7, h < -5 ? -4.5 : -1.3, h > 5 ? 5.5 : 1.5);
+        }
+        if (seit) eile = 4.4;
         // it comes down only when the place lies ahead of it
         if (this.uhr < 0 || ki.ruf) {
           if (!this.sucht) {
             this.sucht = true;
             this.geduld = ki.ruf ? 7 : 14;
-            this.sitzplatz(gast, ki);
+            if (!this.sitzplatz(gast, ki)) {
+              this.sucht = false;
+              if (ki.ruf) {
+                this.zustand = z = 'schwebt';
+                this.uhr = 8;
+                this.platz.copy(ki.stand);
+              } else this.uhr = 9 + 8 * Math.random();
+            }
           }
           this.geduld -= dt;
           const px = this.platz.x - ort.x,
             pz = this.platz.z - ort.z,
             d = Math.hypot(px, pz),
             quer = Math.abs(winkel(Math.atan2(px, pz) - this.a));
-          if ((d > 6.5 && d < 15 && quer < 0.75) || (this.geduld < 0 && d > 4)) {
+          if (this.sucht && ((d > 6.5 && d < 15 && quer < 0.75) || (this.geduld < 0 && d > 4))) {
             this.zustand = z = 'landet';
             this.sucht = false;
             ki.ruf = false;
           }
         } else this.sucht = false;
       }
+      if (z === 'kommt' || z === 'kehrt' || z === 'landet') {
+        const b = this.traegt(ki, gast, this.platz.x, this.platz.z);
+        if (b === null) {
+          this.zustand = z = 'schwebt';
+          this.uhr = 8;
+          this.sucht = false;
+        } else if (z === 'landet') this.platz.y = b;
+      }
+      if (z !== 'schwebt') this.dabei = false;
       let nah = 0;
       if (z === 'arm') {
         // to the hand: straight in, slower and slower, a little from above, wings wide for the last stretch
@@ -1939,6 +2001,77 @@ export class Rabe {
         this.vh[1] = 0;
         this.zug?.set(0, 0, 0);
         if (Math.abs(fehlt) < 0.5 && weit > 4.6) ki.vor.da = true;
+      } else if (z === 'schwebt') {
+        // nothing here carries it: beating its wings it holds itself in the air beside the visitor as long as it is needed (he speaks to it, it shows or brings something), then it goes back to circling
+        const zg = ki.zeigt;
+        if (zg || hr.bei || ki.hol || ki.spiel || st.stumm < 1.5) this.uhr = Math.max(this.uhr, 3);
+        if (ki.hol) _w.copy(ki.hol.platz);
+        else if (zg) {
+          const l = Math.hypot(zg.ziel.x - gast.x, zg.ziel.z - gast.z),
+            w = Math.atan2(zg.ziel.x - gast.x, zg.ziel.z - gast.z),
+            s = ki.nurRechts || winkel(Math.atan2(ort.x - gast.x, ort.z - gast.z) - w) < 0 ? -1 : 1,
+            q = w + s * 0.8,
+            r = klemm(l - 0.6, 2.2, 3.1) + 0.4 * Math.sin(PI * klemm(zg.t / 1.1, 0, 1));
+          _w.set(gast.x + Math.sin(q) * r, 0, gast.z + Math.cos(q) * r);
+        } else beiGast(ort, ki, this.eig.distance + 0.4, _w); /* its open wings need room: beside what it shows, never before it */
+        this.platz.copy(_w);
+        if (this.traegt(ki, gast, _w.x, _w.z, 3.6) !== null && !ki.reise) {
+          this.zustand = 'kommt';
+          this.geduld = 9;
+          this.kommUhr = 0;
+        }
+        this.platz.y = gast.y - 1.0;
+        _v.set(this.platz.x, this.platz.y + 0.09 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 3.7), this.platz.z).sub(ort);
+        const d = _v.length();
+        this.dabei = d < 0.8;
+        if (this.dabei) ki.ruf = false;
+        _v.multiplyScalar(Math.min(7.5, d * 2.2) / Math.max(0.01, d))
+          .sub(this.v)
+          .multiplyScalar(1 - Math.exp(-dt * 3.2));
+        if (_v.length() > 20 * dt) _v.setLength(20 * dt);
+        this.v.add(_v);
+        umGast(this.v, ort, gast, this.platz, dt);
+        {
+          const x = (ort.x - gast.x) / Math.max(weit, 0.05),
+            y = (ort.z - gast.z) / Math.max(weit, 0.05),
+            rein = this.v.x * x + this.v.z * y,
+            s = weich((2.3 - weit) / 0.7);
+          if (rein < 0) {
+            this.v.x -= x * rein * s;
+            this.v.z -= y * rein * s;
+          }
+          if (weit < 1.6) {
+            const f = Math.min((1.6 - weit) * dt * 9, dt * 3);
+            ort.x += x * f;
+            ort.z += y * f;
+          }
+        }
+        ort.addScaledVector(this.v, dt); /* never through him */
+        const h = Math.hypot(this.v.x, this.v.z),
+          los = this.uhr < 1 && this.zustand === 'schwebt',
+          weg = Math.atan2(ort.x - gast.x, ort.z - gast.z),
+          hin = los
+            ? weg
+            : zg
+              ? Math.atan2(zg.ziel.x - ort.x, zg.ziel.z - ort.z)
+              : Math.atan2(gast.x - ort.x, gast.z - ort.z) + 0.6 * this.blickseite(),
+          da = winkel((h > 1.6 ? Math.atan2(this.v.x, this.v.z) : hin) - this.a);
+        if (zg && this.dabei && Math.abs(da) < 0.5) zg.t += dt;
+        if (los && this.uhr < 0 && Math.abs(winkel(weg - this.a)) < 0.6) {
+          this.zustand = 'kreist';
+          this.uhr = 12 + 8 * Math.random();
+          this.mx = NaN;
+          this.sinn = Math.random() < 0.5 ? -1 : 1;
+        }
+        /* first it turns away from him, then it goes */ feder(this.om, klemm(da * 5, -5, 5), dt, 9);
+        this.a += this.om[0] * dt;
+        feder(this.kF, klemm(this.om[0] * 0.13, -0.6, 0.6), dt, 6);
+        this.vf[0] = h;
+        this.vf[1] = 0;
+        this.vh[0] = klemm(this.v.y, -2, 2);
+        this.vh[1] = 0;
+        this.zug?.set(0, 0, 0);
+        nah = 0.33 * weich((2.2 - h) / 1.4);
       } else if (z === 'holt') {
         // off over the lake for something, small rounds out there, and back with full strokes; round the visitor, never through him
         const q0 = ki.hol,
@@ -2088,10 +2221,12 @@ export class Rabe {
         !this.rolle &&
         (this.rollUhr -= dt * (gesehen && be.dauer > 0.8 ? 4 : 1)) < 0 &&
         ort.y > gast.y + 1.4 &&
-        weit > 4
+        weit > 4 &&
+        this.eig.plays.length
       ) {
-        const s = this.kF[0] > 0 ? -1 : 1;
-        this.rolle = { was: Math.random() < 0.6 ? 'rolle' : 'sturz', t: 0, s };
+        const s = this.kF[0] > 0 ? -1 : 1,
+          p = this.eig.plays;
+        this.rolle = { was: p.includes('roll') && (Math.random() < 0.6 || !p.includes('dive')) ? 'rolle' : 'sturz', t: 0, s };
         this.rollUhr = 6 + Math.random() * 9;
       }
       let eng2 = 0,
@@ -2127,10 +2262,19 @@ export class Rabe {
       if (z === 'reist') kraftSoll = 1.2 - 0.85 * pfeil;
       if (z === 'vor') kraftSoll = 1.05;
       if (z === 'kehrt') kraftSoll = 0.9;
+      if (z === 'schwebt') kraftSoll = 1;
       if (z === 'arm') kraftSoll = 0.95;
       if (z === 'holt') kraftSoll = ki.hol?.phase === 'her' && this.v.y < -1.5 ? 0.35 : Math.hypot(this.v.x, this.v.z) < 7.5 ? 0.55 : 1.05;
       takt =
-        z === 'holt' ? 15 : z === 'steigt' || z === 'reist' || z === 'vor' ? 17 : z === 'kehrt' ? 14 : z === 'arm' ? 15 : 11.5 + 5.5 * nah;
+        z === 'holt'
+          ? 15
+          : z === 'steigt' || z === 'reist' || z === 'vor'
+            ? 17
+            : z === 'kehrt'
+              ? 14
+              : z === 'arm' || z === 'schwebt'
+                ? 15
+                : 11.5 + 5.5 * nah;
       this.vorn = zu(this.vorn ?? 0, nah > 0.35 ? 1 : 0, dt, 5);
       if (F.steht) {
         let los = z !== 'steigt';
@@ -2404,7 +2548,7 @@ export class Rabe {
     this.k.kopf.getWorldPosition(ki.kopf);
     this.k.wurzel.getWorldPosition(ki.mitte);
     ki.mitte.y += 0.15;
-    ki.angekommen = this.zustand === 'sitzt' && weit < 3.7 && this.huepf <= 0 && !this.abflug && this.tun !== 'huepft';
+    ki.angekommen = this.bereit && weit < this.eig.distance + 1.2 && this.huepf <= 0 && !this.abflug && this.tun !== 'huepft';
   }
   // it likes to stand half turned away and look at the visitor with one eye; which one changes from landing to landing
   lege(b, zu) {
@@ -2472,7 +2616,60 @@ const abstand = (o, gast, min, dt) => {
   }
 };
 
-// The orb is the curious one. In company it hovers at the visitor's side; now and then it circles a thing or a raised hand, loops around him or darts off and back.
+// room around the visitor for those that never touch him: a column from his head down to his hips, and a tube along each arm. p is moved out of it, the shortest way; true if it had to move
+const _r = new V(),
+  _rh = new V(),
+  SEITE = 0.16,
+  raeume_ = (p, gast, haende, leib, arm) => {
+    let weg = false;
+    const y = Math.max(gast.y - 1.05, Math.min(gast.y + 0.05, p.y));
+    _r.set(p.x - gast.x, p.y - y, p.z - gast.z);
+    let l = _r.length();
+    if (l < leib) {
+      if (l < 0.02) (_r.set(1, 0, 0), (l = 1));
+      p.addScaledVector(_r, (leib - l) / l);
+      weg = true;
+    }
+    if (arm > 0)
+      for (const h of haende) {
+        if (!h.da) continue;
+        const hx = h.ort.x - gast.x,
+          hz = h.ort.z - gast.z,
+          hl = Math.hypot(hx, hz) || 1,
+          sx = gast.x + (hx / hl) * Math.min(SEITE, hl),
+          sy = gast.y - 0.28,
+          sz = gast.z + (hz / hl) * Math.min(SEITE, hl);
+        _rh.set(h.ort.x - sx, h.ort.y - sy, h.ort.z - sz);
+        const k = klemm(((p.x - sx) * _rh.x + (p.y - sy) * _rh.y + (p.z - sz) * _rh.z) / Math.max(1e-4, _rh.lengthSq()), 0, 1);
+        _r.set(p.x - sx - _rh.x * k, p.y - sy - _rh.y * k, p.z - sz - _rh.z * k);
+        l = _r.length();
+        if (l < arm) {
+          if (l < 0.02) (_r.set(hx / hl, 0.3, hz / hl), (l = _r.length()));
+          p.addScaledVector(_r, (arm - l) / l);
+          weg = true;
+        }
+      }
+    return weg;
+  };
+// from one side of the visitor to the other it goes around him, never through him
+const herum = (o, ziel, gast, r) => {
+  const ox = o.x - gast.x,
+    oz = o.z - gast.z,
+    zx = ziel.x - gast.x,
+    zz = ziel.z - gast.z,
+    lo = Math.hypot(ox, oz),
+    lz = Math.hypot(zx, zz);
+  if (lo > 4 || lz > 4) return;
+  const a = Math.atan2(ox, oz),
+    d = winkel(Math.atan2(zx, zz) - a);
+  if (Math.abs(d) < 1.1) return;
+  const w = a + Math.sign(d),
+    R = Math.max(r, Math.min(lo, 2));
+  ziel.x = gast.x + Math.sin(w) * R;
+  ziel.z = gast.z + Math.cos(w) * R;
+};
+
+// The orb is the curious one. In company it hovers at the visitor's side, about a metre away; now and then it circles a thing, loops around him or darts off and back. It never lands and never nestles: it gives way to his head, his body and his arms, and comes nearer only when it is called (ki.nahe, seconds).
 // When he flies it overtakes, waits, falls behind and winds around his path. While he speaks to it, or points at it, it holds still.
 const ORB = {
   hin: { vor: 0.15, y: -0.03 },
@@ -2482,14 +2679,16 @@ const ORB = {
   weit: { weit: 0.16, vor: -0.05 },
   wiegt: { wieg: 0.1 },
 };
+const ORBSPIEL = { runde: 'around', husch: 'dart', looping: 'loop', spaeht: 'peek', ding: 'things' };
 export class Orb {
+  eig = { distance: 1.45, fetches: true, lively: 0.5, plays: ['around', 'loop', 'peek', 'dart', 'things'] }; // its ways, from its file: see begleiter-daten.mjs
   constructor(g) {
     this.g = g;
     this.ort = new V(0.9, 1.5, -1.5);
     this.v = new V();
     this.uhr = 9;
-    this.w = -0.42;
-    this.r = 1.25;
+    this.w = -0.52;
+    this.r = this.eig.distance;
     this.tut = 'bei';
     this.p = 0;
     this.ruhe = 0;
@@ -2536,8 +2735,8 @@ export class Orb {
   setze(p) {
     this.ort.copy(p);
     this.v.set(0, 0, 0);
-    this.w = this.w < 0 ? -0.34 : 0.34;
-    this.r = 1.25;
+    this.w = this.w < 0 ? -0.52 : 0.52;
+    this.r = this.eig.distance;
     this.uhr = 7;
     this.tut = 'bei';
     this.hol = 0;
@@ -2552,20 +2751,16 @@ export class Orb {
       u = ki.umfeld;
     this.wen = null;
     if (u) {
-      const nah = u.dinge.filter((d) => d.zustand === 'da' && !d.halter.length && d.g.position.distanceTo(gast) < 7 && d.g.position.y > -1),
-        hand = u.haende.find((h) => h.da && h.ort.y > gast.y - 0.55 && h.ort.distanceTo(gast) > 0.3);
+      const nah = u.dinge.filter((d) => d.zustand === 'da' && !d.halter.length && d.g.position.distanceTo(gast) < 7 && d.g.position.y > -1);
       if (nah.length) {
         this.ding = nah[Math.floor(Math.random() * nah.length)];
         wahl.push('ding', 'ding', 'ding');
       }
-      if (hand) {
-        this.hand = hand;
-        wahl.push('hand', 'hand');
-      }
     }
     this.p = 0;
     this.s = Math.random() < 0.5 ? -1 : 1;
-    return wahl[Math.floor(Math.random() * wahl.length)];
+    const darf = wahl.filter((n) => !ORBSPIEL[n] || this.eig.plays.includes(ORBSPIEL[n]));
+    return darf[Math.floor(Math.random() * darf.length)];
   }
   // before it darts off it draws itself together the other way, like something that jumps
   aushol(x, y, z) {
@@ -2580,8 +2775,8 @@ export class Orb {
     else if (this.fuhr) {
       this.fuhr = false;
       this.tut = 'bei';
-      this.w = this.w < 0 ? -0.36 : 0.36;
-      this.r = 1.3;
+      this.w = this.w < 0 ? -0.52 : 0.52;
+      this.r = this.eig.distance;
       this.uhr = 7 + 3 * Math.random();
     }
     st.bild(dt, ki.rede);
@@ -2617,20 +2812,20 @@ export class Orb {
       const d = _w.length();
       if (d > 1.6 || seitab(this.ort, ki) > 0.7) this.aushol(_w.x, _w.y, _w.z);
     }
-    if (hr.bei && Math.abs(this.w) > 0.36) this.w = (this.w < 0 ? -1 : 1) * 0.32;
+    if (hr.bei && (Math.abs(this.w) > 0.62 || Math.abs(this.w) < 0.44)) this.w = (this.w < 0 ? -1 : 1) * 0.52;
     if ((ki.freude ?? 0) > 0.9 && !this.froh) {
       this.froh = 1;
-      if (this.tut !== 'reise') {
+      if (this.tut !== 'reise' && this.eig.plays.includes('loop')) {
         this.tut = 'looping';
         this.p = 0;
         this.aushol(0, 1, 0);
       }
     } else if ((ki.freude ?? 0) < 0.3 && this.tut !== 'looping') this.froh = 0; // something got finished: a loop of joy
-    if (this.tut === 'bei' && !hr.bei && (this.uhr -= dt * (0.6 + ki.eifer)) < 0) {
+    if (this.tut === 'bei' && !hr.bei && (this.uhr -= dt * (0.6 + ki.eifer) * (0.3 + 1.4 * this.eig.lively)) < 0) {
       this.tut = this.denkAus(ki, gast);
       if (this.tut === 'platz') {
-        this.w = (this.w < 0 ? 1 : -1) * (0.25 + Math.random() * 0.75);
-        this.r = 1.1 + Math.random() * 0.8;
+        this.w = (this.w < 0 ? 1 : -1) * (0.45 + Math.random() * 0.55);
+        this.r = this.eig.distance * (0.93 + 0.48 * Math.random());
         this.tut = 'bei';
         this.uhr = 5 + Math.random() * 8;
       }
@@ -2646,7 +2841,11 @@ export class Orb {
     }
     const nah = feder(this.nahF, hr.bei || ki.hoert > 0.4 ? 1 : 0, dt, 2.4),
       w = ki.blickrichtung + this.w,
-      r = this.r + ((hr.anlass === 'wartet' ? 2.1 : hr.anlass ? 1.45 : 1.0) - this.r) * nah - 0.1 * st.da,
+      r =
+        this.r +
+        ((hr.anlass === 'wartet' ? 2.1 : hr.anlass ? 1.45 : this.eig.distance * 0.86) - this.r) * nah -
+        0.05 * st.da -
+        0.31 * this.eig.distance * (this.naehe = zu(this.naehe ?? 0, ki.nahe > 0 ? 1 : 0, dt, 3)),
       wei = 0.35 + 0.65 * frei;
     let we = 1.75,
       d = 0.52,
@@ -2670,8 +2869,8 @@ export class Orb {
       _s.copy(ki.gastV).divideScalar(Math.max(0.01, tempo));
       const eng = 1 - 0.55 * nah,
         vor = 1.5 + 2.1 * Math.sin(this.p) * eng,
-        q = this.s * (1.05 + 0.5 * Math.sin(this.p * 1.7 + 1)) * eng,
-        weit = Math.min(0.75, 0.1 + 0.07 * tempo) * eng,
+        q = this.s * (1.5 + 0.3 * Math.sin(this.p * 1.7 + 1) * eng),
+        weit = Math.min(0.45, 0.1 + 0.07 * tempo) * eng,
         a = t * 2.3;
       _u.crossVectors(_s, HOCH);
       if (_u.lengthSq() < 0.02) _u.set(1, 0, 0);
@@ -2696,7 +2895,7 @@ export class Orb {
       if (this.hol <= 0) this.p += dt;
       const s = weich(this.p / 4.6),
         a = this.p0 + this.s * s * 2 * PI,
-        k = 1.25 + 0.35 * Math.sin(s * PI);
+        k = this.eig.distance + 0.45 * Math.sin(s * PI);
       heim.set(gast.x + Math.sin(a) * k, gast.y - 0.1 + 0.45 * Math.sin(a * 2 + 1) * Math.sin(s * PI), gast.z + Math.cos(a) * k);
       we = 3.4;
       d = 0.8;
@@ -2718,7 +2917,7 @@ export class Orb {
       const P = this.p,
         g0 = (this.g0 ??= Math.abs(this.w)),
         a = ki.blickrichtung + this.s * (g0 + (1.95 - g0) * weich(P / 1.3) + 2.95 * weich((P - 1.9) / 1.3) + 0.83 * weich((P - 4.2) / 0.8)),
-        k = 1.1;
+        k = this.eig.distance;
       heim.set(gast.x - Math.sin(a) * k, gast.y - 0.1 + 0.2 * weich((P - 3.0) / 0.4) * weich((4.4 - P) / 0.4), gast.z - Math.cos(a) * k);
       we = 4.2;
       d = 0.8;
@@ -2775,23 +2974,7 @@ export class Orb {
     }
     const ta = ki.tast,
       sm = (this.sm = feder((this.smF ??= [0, 0]), ta?.an ? 1 : 0, dt, 4));
-    if (ta && !ki.hol && !ki.vor && !ki.zeigt && this.tut !== 'reise' && (ta.nah > 0.25 || ta.wink > 0.7)) {
-      // a hand close by: it stops playing and nestles against it; one held out: it comes and settles above the palm
-      const p = ta.nah > 0.25 ? ta.ort : ta.winkOrt;
-      this.tut = 'bei';
-      this.uhr = Math.max(this.uhr, 4);
-      _s.subVectors(this.ort, p);
-      _s.y = Math.max(_s.y, 0.05) + 0.1;
-      if (ta.nah <= 0.25) _s.set((p.x - gast.x) * 0.5, 0.3, (p.z - gast.z) * 0.5);
-      _s.normalize();
-      heim.copy(p).addScaledVector(_s, 0.2 - 0.03 * sm);
-      heim.y += 0.008 * Math.sin(t * 5);
-      we = 4.6;
-      d = 0.85;
-      schaut = p;
-      this.schmiegt = 1.2;
-    }
-    this.schmiegt = (this.schmiegt ?? 0) - dt;
+    if (ki.nahe > 0) ki.nahe -= dt;
     if (ki.hol && !ki.reise) {
       const h = ki.hol,
         q = h.phase === 'hin' ? h.ziel : h.platz;
@@ -2848,9 +3031,32 @@ export class Orb {
       we = 6;
       d = 0.9;
     }
-    d += 0.35 * this.ruhe * (we < 3 ? 1 : 0);
+    d += 0.35 * this.ruhe * (we < 3 ? 1 : 0); // what it holds for him he may take from it, so then it lets his hand come
+    const gibt = !!ki.spiel || !!ki.hol,
+      leib = gibt ? 0.72 : Math.max(0.45, this.eig.distance - 0.5) * (1 - 0.32 * this.naehe),
+      arm = gibt ? 0 : klemm(this.eig.distance * 0.38, 0.25, 0.9) * (1 - 0.55 * this.naehe),
+      haende = ki.umfeld?.haende ?? [];
+    if (ki.spiel?.traegt && !ki.hol) {
+      const q = ki.blickrichtung + (this.w < 0 ? -0.36 : 0.36);
+      heim.set(ki.stand.x - Math.sin(q) * 0.92, ki.stand.y - 0.1, ki.stand.z - Math.cos(q) * 0.92);
+      we = 2.6;
+      d = 0.8;
+      this.tut = 'bei';
+      this.uhr = Math.max(this.uhr, 2);
+    }
+    /* within reach, as long as he has not taken it */ if (!ki.hol && !ki.vor) herum(this.ort, heim, gast, leib + 0.3);
+    raeume_(heim, gast, haende, leib + 0.08, arm && arm + 0.08);
     gleite(this, heim, dt, we, d, ki, mit);
-    abstand(this, gast, this.tut === 'hand' || this.schmiegt > 0 ? 0.32 : 0.72, dt);
+    _s.copy(this.ort);
+    if (raeume_(_s, gast, haende, leib, arm)) {
+      _s.sub(this.ort);
+      const l = _s.length();
+      this.ort.addScaledVector(_s, Math.min(1, dt * 14));
+      _s.divideScalar(l || 1);
+      const n = this.v.dot(_s);
+      if (n < 0) this.v.addScaledVector(_s, -n);
+    }
+    abstand(this, gast, 0.5, dt);
     // ---- gestures: small ways of their own on top of its place. Speaking: sways, leans in, rises, circles. Listening: nods in the visitor's pauses. Thinking: draws slow eights
     const denkt = feder(this.dk, ki.denkt ?? 0, dt, 2.6),
       hin = _s.subVectors(gast, this.ort);
@@ -2875,6 +3081,8 @@ export class Orb {
       auf = ge.y + ge.kreis * Math.sin(b) + denkt * (0.09 + 0.055 * Math.sin(2 * a)) - 0.055 * nick - 0.03 * st.schlag,
       vor = ge.vor + 0.05 * st.schlag + 0.03 * nick + denkt * 0.06 * Math.cos(a);
     this.zeig.set(this.ort.x + qx * seit + hin.x * vor, this.ort.y + auf, this.ort.z + qz * seit + hin.z * vor);
+    if (this.ort.distanceTo(gast) > leib - 0.1)
+      raeume_(this.zeig, gast, haende, leib - 0.12, 0); /* its gestures lean towards him, but not into his face */
     // ---- the body gives way: long in flight, flat when it brakes, and it quivers a little after. Six springs carry the change of shape (a symmetric matrix), so every direction works alike
     _u.copy(this.v).addScaledVector(ki.gastV, -0.85);
     const sp = _u.length(),

@@ -9,8 +9,8 @@ const V = THREE.Vector3,
 const TON = { arbeitet: '#5c9dff', fertig: '#4dffa0', braucht: '#ff9a1f' },
   SCHRIFT = { arbeitet: '#a9c9ff', fertig: '#8fffc4', braucht: '#ffbe6b' };
 // the wrist as seen from the place where the hand holds something: -x leaves the back of the left hand (+x that of the right one), +y runs along the forearm to the elbow
-const SEITE = 'left',
-  AUSSEN = SEITE === 'left' ? -1 : 1,
+export const SEITE = 'left'; // the menu of the room (raummenue.js) takes the other wrist by itself
+const AUSSEN = SEITE === 'left' ? -1 : 1,
   GELENK = new V(0.04 * AUSSEN, 0.085, 0.012),
   RING = 260,
   PLAETZE = 6,

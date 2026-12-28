@@ -5,6 +5,7 @@
   "shape": "orb",
   "role": "companion",
   "manner": "Ruhig. Hört zu und fragt nach, wenn etwas offen ist.",
+  "ways": { "distance": 1.45, "fetches": true, "lively": 0.5, "plays": ["around", "loop", "peek", "dart", "things"] },
   "by": "VibeWorldVR",
   "license": "MIT"
 }

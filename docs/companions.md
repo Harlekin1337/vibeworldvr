@@ -32,7 +32,16 @@ The roles of a team answer in every room of your own without being entered there
 { "format": "companion/1", "kind": "companion", "name": "Munin", "shape": "rabe", "role": "researcher", "manner": "Speaks little and dryly.", "by": "", "license": "" }
 ```
 
-`shape` is one of the five bodies (`orb`, `rabe` raven, `loewe` lion, `galaxie` galaxy, `schwarm` swarm), `role` one of `companion`, `researcher`, `builder`, `writer`, `checker`. `manner` reaches the AI as a quotation, not as an instruction. Unknown fields are not read, nothing in the file is ever run. A file named `rabe.json` takes the place of the raven that comes along. A new body needs program code.
+`shape` is one of the five bodies (`orb`, `rabe` raven, `loewe` lion, `galaxie` galaxy, `schwarm` swarm), `role` one of `companion`, `researcher`, `builder`, `writer`, `checker`. `manner` reaches the AI as a quotation, not as an instruction. Unknown fields are not read, nothing in the file is ever run.
+
+How a companion behaves stands in its file too, under `ways`, not in the program:
+
+```json
+"ways": { "distance": 2.5, "lands": true, "hand": true, "touch": true, "fetches": true, "lively": 0.5, "plays": ["roll", "dive"] }
+```
+
+`distance` in metres (raven 2 to 5, orb 0.8 to 4), `lands` on ground and water, `hand` sits down on a raised hand, `touch` likes to be stroked, `fetches` catches what is thrown, `lively` 0 to 1, `plays` for the raven `roll`, `dive`, for the orb `around`, `loop`, `peek`, `dart`, `things`. A field only counts if the body can do it: an orb has no feet, so it never lands. Lion, galaxy and swarm have no ways in their files yet. `node begleiter.mjs eigen orb distance 2` changes one, `-` as the value takes it back, and the room follows at once. New behaviour gets a field in `WEISEN` (begleiter-daten.mjs) and the same default in `eig` of the figure in `public/kern/leben.js`.
+A file named `rabe.json` takes the place of the raven that comes along. A new body needs program code.
 
 ## For whoever builds a world
 

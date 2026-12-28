@@ -9,15 +9,19 @@ import fs from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { liesRaum, offener, merkeStil, merkeGesagt } from './raeume.mjs';
+import { liesRaum, offener, merkeStil, merkeGesagt, bauSchritt, bauNimm, bauKlemmt } from './raeume.mjs';
+import * as werden from './werden.mjs';
 import { mitgebracht, zeigeAuf } from './begleiter.mjs';
 import { trage, ARTEN } from './konzept.mjs';
 import { tu as inStille, liesStille } from './stille.mjs';
 import { kurz } from './raum-daten.mjs';
 import { belege } from './stellen.mjs';
 import { suche, gebeten } from './papiere.mjs';
+import * as darstellung from './darstellung.mjs';
 import { lese } from './tuer.mjs';
 import { PROGRAMME, finde } from './agenten.mjs';
+import { aendere, hatSzene } from './szene.mjs';
+import { KINDS, PARTS } from './szene-daten.mjs';
 
 const HIER = import.meta.dirname,
   schlaf = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -83,6 +87,65 @@ export const FORM = {
           quote: { type: 'string', description: 'Up to 25 words exactly as they stand there, in the language of the file' },
         },
       },
+    },
+    build: {
+      type: 'array',
+      maxItems: 16,
+      description:
+        'Only in a room where the person creates with words (the task then says what stands there). What you add, change or remove',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['op'],
+        properties: {
+          op: { enum: ['add', 'change', 'remove'] },
+          id: { type: 'string', description: 'For change and remove: the id from the task' },
+          kind: { enum: Object.keys(KINDS), description: 'For add. Anything the list does not have is a shape made of parts' },
+          name: { type: 'string', description: 'One word for it, in their language' },
+          count: { type: 'number' },
+          size: { type: 'number', description: 'Height in metres' },
+          spread: { type: 'number', description: 'Radius in metres over which several are spread' },
+          at: {
+            type: 'array',
+            items: { type: 'number' },
+            description: '[right, ahead] or [right, up, ahead] in metres from where the person stands',
+          },
+          color: { type: 'string', description: '#rrggbb' },
+          speed: { type: 'number' },
+          glow: { type: 'number', description: '1 is usual, .1 to 3' },
+          spin: { type: 'number' },
+          turn: { type: 'number' },
+          form: { type: 'string', description: 'trees: mixed, fir, leaf. water: lake, river, fall' },
+          text: { type: 'string', description: 'Only for words' },
+          parts: {
+            type: 'array',
+            maxItems: 48,
+            description: 'Only for shape',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['p', 'at', 'size'],
+              properties: {
+                p: { enum: PARTS },
+                at: {
+                  type: 'array',
+                  items: { type: 'number' },
+                  description: 'Middle of the part [x, y, z]; 1 is the size of the whole, y 0 the ground, z towards the person',
+                },
+                size: { type: 'array', items: { type: 'number' }, description: '[width, height, depth]' },
+                turn: { type: 'array', items: { type: 'number' }, description: 'Degrees' },
+                color: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    later: {
+      type: 'array',
+      maxItems: 2,
+      items: { type: 'string' },
+      description: 'Only when the task says that the person wants quiet: questions you would have asked. Otherwise empty',
     },
     search: {
       type: 'string',
@@ -183,6 +246,17 @@ Pointing and remembering
 - The task may list what you can point at. If your answer is about one of these things, put its id into "show": your figure then points there while the person reads. Do not describe where it is.
 - You come along into every room. What the person wants you to know everywhere goes into "remember", in their own words. Never anything from a file, nothing about other people, no passwords.
 
+Creating with words
+- If the task says what stands in the room, the person creates here on the fly. The room itself has already put something rough there for the last sentence. You make it better in "build": right place, size, number, colour, and what was missing. Everything is drawn out of light and sparks.
+- What the room does not know is a "shape" made of parts: ten to forty parts, so that one recognises it at once from in front. A dragon is a chain of spheres that grow smaller, a cone for the head, two thin pyramids for the wings.
+- Small steps, so that something is visible quickly. Change what is there instead of adding it a second time. Never clear away what they did not mention.
+- Say in one short sentence what you did, and offer one next step at most. Never list it.
+
+When something is being built
+- The task then says which app, website or room is coming into being and which of its parts are there. Another part of you builds it, piece by piece, while you talk. You cannot start, stop or publish it.
+- What you ask decides what is built next. So ask first what changes its structure, and about looks last. When you know enough, say so instead of asking.
+- Never say that something is finished, saved, published or connected to real data unless the task says it.
+
 The style of this room
 - The task says how things in this room look, sound and are made. Follow it. If a wish does not fit it, fulfil the wish and ask in one sentence whether it holds from now on.
 - When the person says how something should look, sound, move or be made ("darker", "less"), put it into "style" as a rule that still makes sense in a month, with their words as the reason. Nothing for a one-off exception.
@@ -265,38 +339,53 @@ const raeume = (...a) => laufe(process.execPath, [join(HIER, 'raeume.mjs'), ...a
 // what went wrong, in words the person can do something with
 export function grund(t, p = PROGRAMME.claude) {
   const n = p.name;
-  return /sign(ed)? ?in|log(ged)? ?in|auth|credential|401|api.?key/i.test(t)
+  const weg = p.anmelden
     ? sagt(
-        `${n} ist auf diesem PC nicht angemeldet. Öffne einmal ${p.programm} und melde dich an.`,
-        `${n} is not signed in on this computer. Open ${p.programm} once and sign in.`,
+        `Öffne am PC das Programm PowerShell, tippe „${p.anmelden}“ und bestätige im Browser. Danach kannst du gleich weitersprechen.`,
+        `Open a terminal on your computer, type "${p.anmelden}" and confirm in the browser. After that you can go on talking.`,
       )
-    : /limit|quota|429/i.test(t)
-      ? sagt(`Dein Limit bei ${n} ist gerade erreicht. Später geht es weiter.`, `Your limit at ${n} is reached for now. It goes on later.`)
-      : /zu lange/.test(t)
+    : sagt(`Öffne einmal ${p.programm} und melde dich an.`, `Open ${p.programm} once and sign in.`);
+  return /expired|refresh/i.test(t) && /auth|token|session|sign|log/i.test(t)
+    ? sagt(`Die Anmeldung von ${n} auf diesem PC ist abgelaufen. ${weg}`, `The sign-in of ${n} on this computer has expired. ${weg}`)
+    : /sign(ed)? ?in|log(ged)? ?in|auth|credential|401|api.?key/i.test(t)
+      ? sagt(`${n} ist auf diesem PC noch nicht angemeldet. ${weg}`, `${n} is not signed in on this computer yet. ${weg}`)
+      : /limit|quota|429/i.test(t)
         ? sagt(
-            'Das hat zu lange gedauert. Sag es bitte noch einmal, am besten kürzer.',
-            'That took too long. Please say it again, shorter if you can.',
+            `Dein Limit bei ${n} ist gerade erreicht. Später geht es weiter.`,
+            `Your limit at ${n} is reached for now. It goes on later.`,
           )
-        : /network|ENOTFOUND|ECONN|fetch failed|timed? ?out|offline/i.test(t)
-          ? sagt('Ich komme gerade nicht ins Internet.', 'I cannot reach the internet right now.')
-          : sagt('Das hat gerade nicht geklappt. Versuch es bitte noch einmal.', 'That did not work just now. Please try again.');
+        : /zu lange/.test(t)
+          ? sagt(
+              'Das hat zu lange gedauert. Sag es bitte noch einmal, am besten kürzer.',
+              'That took too long. Please say it again, shorter if you can.',
+            )
+          : /network|ENOTFOUND|ECONN|fetch failed|timed? ?out|offline/i.test(t)
+            ? sagt('Ich komme gerade nicht ins Internet.', 'I cannot reach the internet right now.')
+            : sagt('Das hat gerade nicht geklappt. Versuch es bitte noch einmal.', 'That did not work just now. Please try again.');
 }
 
 // ---- one answer. frage(id, text, resume, seit) → { answer, points, session } or throws; it is handed in, so that the rest can be tested without an AI
-export function mit(wo, wahl) {
+// o: another task with its own form and rules, the rights stay the same
+export function mit(wo, wahl, o = {}) {
   return async (id, text, resume, seit = 0) => {
     const cwd = join(HIER, 'raeume', id, 'ein');
     fs.mkdirSync(cwd, { recursive: true });
-    return wo.p.ask((args, o) => laufe(wo.datei, [...wo.vor, ...args], { cwd, dauer: WAS.DAUER, ...o }), {
+    return wo.p.ask((args, x) => laufe(wo.datei, [...wo.vor, ...args], { cwd, dauer: WAS.DAUER, ...x }), {
       cwd,
       text,
       resume,
       seit,
       wahl,
-      form: FORM,
-      regeln: regelnFuer(wo.p),
+      form: o.form ?? FORM,
+      regeln: o.regeln ? (wo.p.regeln ?? ((t) => t))(o.regeln) : regelnFuer(wo.p),
     });
   };
+}
+// a topic of the study room: the AI reads its sources once, chooses the form and names the thoughts. What does not stand in a source is left out, darstellung.mjs checks that
+export async function ordne(hier, id, key, frage, art = 'researcher') {
+  darstellung.versucht(hier, id, key);
+  const r = liesRaum(hier, id);
+  return darstellung.nimm(hier, id, key, await frage(id, darstellung.auftrag(hier, r), null), art);
 }
 
 // what the AI gave back goes into the room: thoughts become lights in the quiet room, points in the map otherwise. One that does not fit is left out, the others still come
@@ -388,9 +477,36 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
   }
   if (a.session)
     fs.writeFileSync(merk, JSON.stringify({ session: a.session, art, at, n: a.session === m.session || alt ? (m.n ?? 0) + 1 : 1 }));
+  if (Array.isArray(a.build) && a.build.length && hatSzene(hier, id) && (!r.type || r.type === 'map'))
+    try {
+      aendere(hier, id, a.build, rolle);
+    } catch (e) {
+      console.error('Szene', e.message);
+    }
   if (typeof a.show === 'string' && a.show) zeigeAuf(hier, id, a.show);
   for (const t of (Array.isArray(a.remember) ? a.remember : []).slice(0, 2)) merkeGesagt(hier, id, t);
+  if (werden.ruhe(hier)) werden.spaeter(hier, id, a.later);
   return { wort, n };
+}
+
+// one piece of building work, beside the conversation: the same program, the same rights, another form. bauer(form) gives the function that asks it
+export async function baue(hier, a, bauer) {
+  const form = a.job === 'plan' ? werden.PLAN : a.kind === 'room' ? werden.RAUMTEIL(FORM.properties.build) : werden.TEIL;
+  return bauNimm(hier, a, await bauer(form)(a.room, a.text, null));
+}
+
+// he has told an idea at the doors and has not gone in yet: the companion of that room listens there as well, for a while
+export function redetMit(hier, offen, jetzt = Date.now()) {
+  let b = null;
+  try {
+    for (const d of fs.readdirSync(join(hier, 'raeume'), { withFileTypes: true })) {
+      if (!d.isDirectory() || d.name === offen || !fs.existsSync(join(hier, 'raeume', d.name, 'werk.json'))) continue;
+      const t = fs.statSync(join(hier, 'raeume', d.name, 'gespraech.jsonl'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+      if (jetzt - t < 1800000 && t > (b?.t ?? 0)) b = { t, id: d.name };
+    }
+  } catch {}
+  const r = b && liesRaum(hier, b.id);
+  return r && !r.guest && !r.archived && r.agents[0] ? `${r.id} ${r.agents[0].id}` : null;
 }
 
 // ---- the watch: in the open room every role that takes something from the person listens. When another room is opened, it moves along
@@ -429,7 +545,30 @@ async function wache() {
     wann = [],
     wachen = new Map();
   let reihe = Promise.resolve(),
-    gesagt = '';
+    gesagt = '',
+    fehlt = '',
+    ordnet = false;
+  const bauer = (form) =>
+      mit(
+        wo,
+        { ...(typeof wahl.model === 'string' ? { model: wahl.model } : {}), effort: typeof wahl.effort === 'string' ? wahl.effort : 'low' },
+        { form, regeln: werden.REGELN },
+      ),
+    baut = new Map(),
+    pech = new Map();
+  const ordner = mit(
+    wo,
+    {
+      ...(typeof wahl.model === 'string' ? { model: wahl.model } : {}),
+      ...(typeof wahl.effort === 'string' ? { effort: wahl.effort } : {}),
+    },
+    { form: darstellung.FORM, regeln: darstellung.REGELN },
+  );
+  if (wo.p.da)
+    laufe(wo.datei, [...wo.vor, ...wo.p.da], { dauer: 20000 }).then((a) => {
+      if ((a.aus + a.klage).trim() && a.klage !== 'zu lange' && wo.p.angemeldet(a.aus + a.klage, a.code) === false)
+        fehlt = grund('not signed in', wo.p);
+    }); // said in the first room he opens, before he speaks into nothing
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.on(s, () => {
       befreie();
@@ -493,6 +632,7 @@ async function wache() {
   for (;;) {
     const id = offener(HIER),
       r = id && liesRaum(HIER, id),
+      ruft = redetMit(HIER, id),
       soll =
         r && !r.guest
           ? r.agents
@@ -502,6 +642,7 @@ async function wache() {
               .concat(mitgebracht(HIER, r).map((a) => `${id} ${a.id}`))
               .filter((k, i, l) => l.indexOf(k) === i)
           : [];
+    if (ruft && !soll.includes(ruft)) soll.push(ruft);
     for (const [k, w] of wachen)
       if (!soll.includes(k)) {
         w.aus = true;
@@ -515,12 +656,62 @@ async function wache() {
         wachen.set(k, w);
         hoere(a, b, w);
       }
+    // sources that have been read and not arranged yet: beside the conversation, never instead of it, and only while there is enough of the hour left for talking
+    const neu = r && !ordnet && wann.filter((t) => Date.now() - t < 3600000).length < jeStunde * 0.7 ? darstellung.faellig(HIER, id) : null;
+    if (neu) {
+      ordnet = true;
+      wann.push(Date.now());
+      const t0 = Date.now();
+      ordne(HIER, id, neu, ordner)
+        .then(
+          (a) =>
+            log(
+              `${sagt('Quellen geordnet in', 'Sources arranged in')} ${id}: ${((Date.now() - t0) / 1000).toFixed(1)} s, ${a ? `${a.n} ${sagt('Punkte', 'points')}, ${a.left} ${sagt('ohne Beleg weggelassen', 'left out without proof')}` : sagt('inzwischen geändert', 'changed in the meantime')}`,
+            ),
+          (e) => log(`${sagt('Quellen ordnen in', 'Arranging sources in')} ${id}: ${kurz(e.message, 160)}`),
+        )
+        .finally(() => {
+          ordnet = false;
+        });
+    }
+    // what is being built: two pieces at a time, never more than the talking can spare. Whatever goes wrong three times in a row waits, and the room says why
+    while (baut.size < 2 && wann.filter((t) => Date.now() - t < 3600000).length < jeStunde * 0.8) {
+      const a = bauSchritt(HIER, new Set(baut.keys()));
+      if (!a) break;
+      const k = `${a.room} ${a.job === 'plan' ? 'plan' : a.part}`,
+        p = pech.get(a.room);
+      if (p && Date.now() < p.bis) break;
+      baut.set(k, a);
+      wann.push(Date.now());
+      const t0 = Date.now();
+      baue(HIER, a, bauer)
+        .then(
+          () => {
+            if (pech.delete(a.room)) bauKlemmt(HIER, a.room, null);
+            log(`${sagt('Gebaut in', 'Built in')} ${k}, ${a.job}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+          },
+          (e) => {
+            const n = (pech.get(a.room)?.n ?? 0) + 1;
+            pech.set(a.room, { n, bis: Date.now() + Math.min(600, 5 * 3 ** n) * 1000 });
+            if (n >= 2) bauKlemmt(HIER, a.room, grund(e.message, wo.p));
+            log(`${sagt('Bauen in', 'Building in')} ${k}: ${kurz(e.message, 160)}`);
+          },
+        )
+        .finally(() => baut.delete(k));
+    }
     const s = r
       ? r.guest
         ? `${r.title}: ${sagt('zu Besuch, hier antworte ich nicht', 'a guest, no answers here')}`
         : `${sagt('Raum', 'Room')}: ${r.id}`
       : sagt('Noch kein Raum offen', 'No room is open yet');
     if (s !== gesagt) log((gesagt = s));
+    if (fehlt && soll.length) {
+      const t = fehlt,
+        [a, b] = soll[0].split(' ');
+      fehlt = '';
+      log(t);
+      raeume('sag', a, t, '--von', b);
+    }
     await schlaf(1000);
   }
 }

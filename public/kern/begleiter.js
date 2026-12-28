@@ -54,7 +54,8 @@ export function baueBegleiter({ ki, halle, hinweis, klang }, { melde = () => {} 
     hol = { phase: 'hin', ziel, platz },
     gast = new V(),
     blick = new V(0, 0, -1);
-  let probe = null,
+  let weisen = null,
+    probe = null,
     steht = null,
     kommt = null,
     danach = null,
@@ -166,7 +167,7 @@ export function baueBegleiter({ ki, halle, hinweis, klang }, { melde = () => {} 
     if (k.phase === 'her') {
       rechtsVorn(FERN + 0.3);
       const m = ki.ki.mitte,
-        da = k.g === 'rabe' ? ki.W.rabe.zustand === 'sitzt' : Math.hypot(m.x - gast.x, m.z - gast.z) < 2.5;
+        da = k.g === 'rabe' ? ki.W.rabe.bereit : Math.hypot(m.x - gast.x, m.z - gast.z) < 2.5;
       if ((da && k.t > 0.3) || k.t > 12) {
         ki.hol(null);
         k.holt = false;
@@ -301,7 +302,10 @@ export function baueBegleiter({ ki, halle, hinweis, klang }, { melde = () => {} 
       const g = wer?.shape ?? wer ?? erste() ?? ki.gestalt;
       imStillen = false;
       if (halle.an) sag('Kommt mit, sobald du einen Raum betrittst.');
-      else anreise(g);
+      else {
+        anreise(g);
+        ki.ki.nahe = 9;
+      }
       selbst();
       sende({ tat: 'call', shape: g, ...(wer?.id ? { figure: wer.id } : {}) });
       melde({ begleiter: 'ruf', gestalt: g });
@@ -453,7 +457,11 @@ export function baueBegleiter({ ki, halle, hinweis, klang }, { melde = () => {} 
     bild(dt, x) {
       um = x;
       uhr += dt;
-      gast.copy(x.gast);
+      if (halle.daten?.companion && halle.daten.companion.ways !== weisen) {
+        weisen = halle.daten.companion.ways;
+        if (weisen) ki.eigen?.(weisen);
+      }
+      /* its ways, from its own file */ gast.copy(x.gast);
       blick.copy(x.blick);
       heim(dt);
       const r = halle.jetzt?.id ?? null;

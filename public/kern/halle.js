@@ -15,8 +15,8 @@ const V = THREE.Vector3,
     x = klemm(x);
     return x * x * x * (x * (x * 6 - 15) + 10);
   };
-const BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'portal', 'zuruf', 'hinweis', 'halle', 'kern', 'welten']),
-  TUEREN = 6,
+const BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'raummenue', 'portal', 'zuruf', 'hinweis', 'halle', 'kern', 'welten']),
+  TUEREN = 7,
   SEITE = TUEREN - 1,
   ZEILEN = 7,
   STERNE = 14,
@@ -35,6 +35,7 @@ const RAUMART = {
     study: 'Studium',
     universe: 'Universum',
     music: 'Musik',
+    stars: 'Sternenspiel',
   },
   ROLLEN = { companion: 'Begleiter', researcher: 'Forscher', builder: 'Baumeister', writer: 'Schreiber', checker: 'Prüfer' },
   GESTALT = ['orb', 'rabe', 'loewe', 'galaxie', 'schwarm'],
@@ -222,6 +223,48 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       szene.add(m);
       return { m, u: m.material.uniforms };
     });
+  // small pictures of the rooms, taken when he left them (schnappschuss.js)
+  const kleine = Array.from({ length: ZEILEN }, () => {
+      const m = still(
+        new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            depthTest: false,
+            fog: false,
+            toneMapped: false,
+            uniforms: { t: { value: null }, da: { value: 0 } },
+            vertexShader: VS,
+            fragmentShader: `varying vec2 u; uniform sampler2D t; uniform float da; void main(){ vec2 p=(u-.5)*vec2(1.6,1.), b=vec2(.8,.5), q=abs(p)-b+.09; float d=length(max(q,0.))-.09; vec3 c=texture2D(t,u).rgb; gl_FragColor=vec4(c,smoothstep(.012,-.012,d)*da); ${AUS} }`,
+          }),
+        ),
+        18.7,
+      );
+      szene.add(m);
+      return m;
+    }),
+    bildLager = new Map(),
+    leser = new THREE.TextureLoader();
+  const bildVon = ({ id, t }) => {
+    let b = bildLager.get(id);
+    if (!b || b.t !== t) {
+      b?.x?.dispose();
+      b = { t, x: null, alt: 0 };
+      bildLager.set(id, b);
+      leser.load(
+        './raeume/bild?room=' + encodeURIComponent(id) + '&t=' + t,
+        (x) => {
+          x.colorSpace = THREE.SRGBColorSpace;
+          if (tot) x.dispose();
+          else b.x = x;
+        },
+        undefined,
+        () => {},
+      );
+    }
+    return b.x;
+  };
   // the threads of the plan: which kind runs to whom. Small dark beads travel along them in the direction of the work
   const STRANG = 24,
     TEILE = 26,
@@ -278,7 +321,8 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
   });
 
   // ---- what there is and what the visitor sees of it
-  let erreicht = false,
+  let bauFolgt = null,
+    erreicht = false,
     neueste = null,
     weggelegt = false,
     tauft = false,
@@ -349,14 +393,30 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
   // every room keeps its place: the order is the one in which they were made, so that he finds them again without looking
   const ganze = () =>
       d.rooms
-        .filter((r) => !(r.unnamed && r.id !== offen) && !!r.archived === weggelegt)
+        .filter(
+          (r) =>
+            !(r.topic && !r.archived) /* the topics of a study room stand in there, not here */ &&
+            !(r.blank && r.id !== offen) &&
+            !!r.archived === weggelegt,
+        )
         .sort((a, b) => a.created.localeCompare(b.created) || (a.id < b.id ? -1 : 1)),
     abgelegt = () => d.rooms.filter((r) => r.archived).length,
     blaetter = () => Math.max(1, Math.ceil(ganze().filter((r) => !istVorlage(r)).length / ZEILEN));
   // the doors that stand here: those he has pinned, always at the same place; then what needs him, what has just come, the room he was in, and after that the ones used last. All others are in the list
   const vorn = () => {
     const l = ganze().filter((r) => !istVorlage(r) || r.id === d.now || r.pinned),
-      rang = (r) => (r.pinned ? 0 : r.id === neueste ? 1 : r.needs?.kind === 'answer' ? 2 : r.id === d.now ? 3 : r.needs ? 4 : 5),
+      rang = (r) =>
+        r.pinned
+          ? 0
+          : r.id === neueste
+            ? 1
+            : r.id === d.now
+              ? 2 /* where he has just come from always stands here */
+              : r.needs?.kind === 'answer'
+                ? 3
+                : r.needs
+                  ? 4
+                  : 5,
       w = [...l].sort((a, b) => rang(a) - rang(b) || b.opened.localeCompare(a.opened)).slice(0, SEITE);
     return l.filter((r) => w.includes(r)).sort((a, b) => !!b.pinned - !!a.pinned);
   };
@@ -405,16 +465,20 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             ? T('Fertig: {0} und {1} weitere', r.needs.text, r.needs.n - 1)
             : T('Fertig: {0}', r.needs.text));
       t.wartet = !!was;
+      const imBau =
+        !was && r.work && r.work.stage !== 'ready' && r.work.parts.length
+          ? T('Im Bau: {0} von {1} Teilen stehen', r.work.parts.filter((p) => p.state !== 'planned').length, r.work.parts.length)
+          : '';
       const zahl = [
         r.guest && (r.origin?.by ? T('Vorlage von {0}', r.origin.by) : T('Vorlage')),
         r.count.points && T(r.count.points === 1 ? '1 Gedanke' : '{0} Gedanken', r.count.points),
         r.count.out && T(r.count.out === 1 ? '1 Ergebnis' : '{0} Ergebnisse', r.count.out),
-        !r.guest && alter(r.opened),
+        !r.guest && (r.id === d.now ? T('eben hier') : alter(r.opened)),
       ]
         .filter(Boolean)
         .join(' · ');
       t.titel.schreibe([{ text: r.title, h: r.title.length > 24 ? 0.112 : 0.134, dick: 500 }], 1.1);
-      const lang = was || r.purpose,
+      const lang = was || imBau || r.purpose,
         satz = lang.length > 62 ? lang.slice(0, 61).replace(/\s+\S*$/, '') + ' …' : lang;
       t.satz.schreibe(
         [
@@ -480,6 +544,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
   // it has a name now. A room that is quite new is asked for its style; one that was made like another has it already
   const nachNamen = (id) => {
     const r = raumVon(id);
+    if (r?.work) return wechsle('bau', id);
     if (r?.style?.open.length && !r.links.length && !r.guest) {
       wechsle('stil', id);
       fragt = true;
@@ -497,6 +562,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             title: '',
             purpose: '',
             unnamed: true,
+            blank: true,
             opened: new Date().toISOString(),
             look: {},
             wants: { in: ['speech'], out: ['map'] },
@@ -547,9 +613,81 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           l.push(['ag:' + a.id, 'ag:' + b.id]);
     return l;
   };
+  // the question after a new room: it stands above the doors, holds nothing up, and goes by itself. No answer counts as later (raeume.mjs)
+  let gefragt = null;
+  const uhrzeit = (t) => new Date(t).toLocaleTimeString(sprache === 'en' ? 'en' : 'de', { hour: '2-digit', minute: '2-digit' }),
+    kuerze = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+  const frageNach = () => {
+    const r = gefragt ? raumVon(gefragt.id) : raumVon(d.now);
+    if (!r || r.archived || r.guest || (!gefragt && r.keep !== 'ask') || (gefragt && uhr > gefragt.bis)) {
+      gefragt = null;
+      return null;
+    }
+    return r;
+  };
+  const frage = (l) => {
+    const r = frageNach();
+    if (!r) return false;
+    const tu = (how) => async () => {
+      const a = await sende({ do: 'keep', room: r.id, how });
+      if (!a) return;
+      if (how === 'keep') gefragt = { id: r.id, tuer: a.pinned, bis: uhr + 14 };
+      else sag(how === 'bin' ? T('Liegt im Papierkorb. Über den Verlauf holst du ihn zurück.') : T('Er liegt im Verlauf.'), 6);
+    };
+    if (gefragt) {
+      l.push(
+        wort(
+          'behalten',
+          gefragt.tuer
+            ? T('„{0}“ hat jetzt eine feste Tür.', kuerze(r.title, 30))
+            : T('„{0}“ ist behalten. Fünf feste Türen stehen schon, er liegt im Verlauf.', kuerze(r.title, 30)),
+          0,
+          1.03,
+          0.096,
+          null,
+          { breit: 2.3 },
+        ),
+        wort(
+          'b-name',
+          T('Anders nennen'),
+          -0.34,
+          0.87,
+          0.088,
+          () => {
+            const id = r.id;
+            gefragt = null;
+            wechsle('plan', id);
+            tauft = true;
+            sprich();
+          },
+          { breit: 0.62, blau: true },
+        ),
+        wort(
+          'b-gut',
+          T('Passt so'),
+          0.34,
+          0.87,
+          0.088,
+          () => {
+            gefragt = null;
+          },
+          { breit: 0.62, blau: true },
+        ),
+      );
+      return true;
+    }
+    l.push(
+      wort('behalten', T('„{0}“ behalten?', kuerze(r.title, 34)), 0, 1.03, 0.11, null, { breit: 2.3, dick: 500 }),
+      wort('b-ja', T('Behalten'), -0.52, 0.87, 0.092, tu('keep'), { breit: 0.62, blau: true }),
+      wort('b-spaeter', T('Später'), 0, 0.87, 0.092, tu('later'), { breit: 0.62, blau: true }),
+      wort('b-weg', T('Verwerfen'), 0.52, 0.87, 0.092, tu('bin'), { breit: 0.62, blau: true }),
+    );
+    return true;
+  };
   const liste = () => {
     const l = [],
-      r = raumVon(offen);
+      r = raumVon(offen),
+      fragtNach = ansicht === 'tueren' && frage(l);
     if (meldung && meldeUhr > 0)
       l.push(
         wort(
@@ -557,14 +695,18 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           meldung,
           0,
           ansicht === 'tueren'
-            ? 0.86
+            ? fragtNach
+              ? 1.2
+              : 0.86
             : ansicht === 'neu'
               ? -0.36
               : ansicht === 'liste'
                 ? 0.97
                 : ansicht === 'stil' && fragt
                   ? -0.56
-                  : -1.03,
+                  : ansicht === 'bau'
+                    ? -0.26
+                    : -1.03,
           0.092,
           null,
           { breit: 2.3, zart: 0.15 },
@@ -576,15 +718,15 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         l.push(
           wort(
             'mehr',
-            n > 0 ? T('Alle Räume und Vorlagen ({0} weitere)', n) : T('Alle Räume und Vorlagen'),
+            n > 0 ? T('Verlauf und alle Räume ({0} weitere)', n) : T('Verlauf und alle Räume'),
             0,
-            imVR ? -1.54 : -1.22,
-            imVR ? 0.096 : 0.08,
+            imVR ? -1.36 : -1.24,
+            imVR ? 0.108 : 0.088,
             () => {
               seite = 0;
               wechsle('liste', null);
             },
-            { zart: 0.25, breit: 2.3 },
+            { pille: true, breit: 2.3 },
           ),
         );
       }
@@ -596,22 +738,50 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         .filter((r) => !istVorlage(r))
         .sort(
           (a, b) =>
-            (b.needs?.kind === 'answer') - (a.needs?.kind === 'answer') ||
-            !!b.needs - !!a.needs ||
-            !!b.pinned - !!a.pinned ||
-            b.opened.localeCompare(a.opened),
-        );
+            (b.needs?.kind === 'answer') - (a.needs?.kind === 'answer') || !!b.needs - !!a.needs || b.opened.localeCompare(a.opened),
+        ); /* newest first */
       if (seite >= blaetter()) seite = 0;
       const kurz_ = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
-      l.push(wort('kopf-r', weggelegt ? T('Weggeräumt') : T('Deine Räume'), -0.62, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
+      l.push(wort('kopf-r', weggelegt ? T('Papierkorb') : T('Verlauf, Neuestes zuerst'), -0.62, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
       alle.slice(seite * ZEILEN, seite * ZEILEN + ZEILEN).forEach((x, i) => {
         const y = 0.62 - i * 0.172;
+        if (weggelegt)
+          l.push(
+            wort(
+              'z:' + x.id,
+              T('Zurückholen'),
+              0.16,
+              y,
+              0.07,
+              async () => {
+                if (await sende({ do: 'archive', room: x.id, on: false })) {
+                  sag(T('„{0}“ ist wieder da.', x.title));
+                  if (!abgelegt()) weggelegt = false;
+                }
+              },
+              { breit: 0.62, blau: true },
+            ),
+          );
+        else
+          l.push(
+            wort(
+              'w:' + x.id,
+              '×',
+              0.06,
+              y,
+              0.1,
+              async () => {
+                if (await sende({ do: 'keep', room: x.id, how: 'bin' })) sag(T('„{0}“ liegt im Papierkorb.', x.title));
+              },
+              { zart: 0.6, breit: 0.62 },
+            ),
+          );
         if (!weggelegt)
           l.push(
             wort(
               'p:' + x.id,
               x.pinned ? '●' : '○',
-              -1.22,
+              -1.46,
               y,
               0.1,
               () => {
@@ -621,22 +791,18 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             ),
           );
         l.push(
-          wort(
-            'r:' + x.id,
-            kurz_(x.title, 30),
-            -0.62,
-            y + (x.needs ? 0.026 : 0),
-            0.1,
-            () => (x.archived ? wechsle('plan', x.id) : betritt(x.id)),
-            { dick: x.id === d.now ? 600 : 400 },
-          ),
+          wort('r:' + x.id, kurz_(x.title, 24), -0.58, y + 0.026, 0.096, () => (x.archived ? wechsle('plan', x.id) : betritt(x.id)), {
+            dick: x.id === d.now ? 600 : 400,
+            bild: x.pic ? { id: x.id, t: x.pic } : null,
+          }),
         );
-        if (x.needs)
+        if (!x.needs) l.push(wort('n:' + x.id, `${alter(x.opened)}, ${uhrzeit(x.opened)}`, -0.58, y - 0.052, 0.056, null, { zart: 0.3 }));
+        else
           l.push(
             wort(
               'n:' + x.id,
               kurz_(x.needs.kind === 'answer' ? T('Wartet auf dich: {0}', x.needs.text) : T('Fertig: {0}', x.needs.text), 46),
-              -0.62,
+              -0.58,
               y - 0.052,
               0.056,
               null,
@@ -660,14 +826,14 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           ),
         );
       if (!weggelegt) {
-        l.push(wort('kopf-v', T('Vorlagen'), 0.68, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
+        l.push(wort('kopf-v', T('Vorlagen'), 0.92, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
         (d.presets ?? []).slice(0, 6).forEach((v, i) => {
           const y = 0.62 - i * 0.245;
           l.push(
             wort(
               'v-' + v.id,
               T(v.title),
-              0.68,
+              0.92,
               y + 0.022,
               0.1,
               async () => {
@@ -676,7 +842,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
               },
               { breit: 2.3, max: 1.4 },
             ),
-            wort('vs-' + v.id, kurz_(T(v.purpose), 110), 0.68, y - 0.08, 0.054, null, { breit: 2.3, max: 1.15, zart: 0.4 }),
+            wort('vs-' + v.id, kurz_(T(v.purpose), 110), 0.92, y - 0.08, 0.054, null, { breit: 2.3, max: 1.15, zart: 0.4 }),
           );
         });
       }
@@ -695,7 +861,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         l.push(
           wort(
             'ablage',
-            weggelegt ? T('Zurück zu den Räumen') : T('Weggeräumt: {0}', abgelegt()),
+            weggelegt ? T('Zurück zum Verlauf') : T('Papierkorb: {0}', abgelegt()),
             0.42,
             -1.0,
             0.074,
@@ -709,13 +875,71 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       return l;
     }
     if (!r) return l;
+    // something is being built in there: how far it is, what the AI wants to know, and on with telling. Nobody has to go in for that
+    if (ansicht === 'bau' && !r.work) {
+      ansicht = 'plan';
+    }
+    if (ansicht === 'bau') {
+      const w = r.work,
+        da = w.parts.filter((p) => p.state !== 'planned').length,
+        k = w.parts.slice(0, 8),
+        h = Math.min(0.15, 0.84 / Math.max(1, k.length));
+      l.push(
+        wort('titel', r.title, 0, 0.92, 0.145, null, { breit: 2.3, dick: 500 }),
+        wort(
+          'stufe',
+          w.trouble
+            ? w.trouble
+            : w.stage === 'ready'
+              ? T('Fertig zum Ausprobieren')
+              : w.stage === 'base'
+                ? T('Die Grundstufe steht, jetzt wird es bedienbar')
+                : w.stage === 'outline'
+                  ? T('Der Umriss steht, das Bauen beginnt')
+                  : T('Im Bau: {0} von {1} Teilen stehen', da, w.parts.length),
+          0,
+          0.75,
+          0.078,
+          null,
+          { breit: 2.3, zart: w.trouble ? 0 : 0.3, ...(w.trouble ? { farbe: [0.5, 0.16, 0.0] } : {}) },
+        ),
+      );
+      k.forEach((p, i) =>
+        l.push(
+          wort('t:' + p.id, (p.state === 'ready' ? '✓  ' : '') + p.title, 0, 0.56 - i * h, Math.min(0.098, h * 0.72), null, {
+            breit: 2.3,
+            dick: p.state === 'ready' ? 500 : 400,
+            zart: p.state === 'planned' ? 0.55 : 0,
+          }),
+        ),
+      );
+      if (w.asks && !d.quiet) l.push(wort('fragt', w.asks, 0, -0.42, 0.1, null, { breit: 2.3, dick: 500 }));
+      if (api.sprich)
+        l.push(
+          wort(
+            'sprich',
+            hoertGerade ? T('Fertig gesprochen') : w.asks && !d.quiet ? T('Antworten') : T('Weiter erzählen'),
+            0,
+            -0.66,
+            0.118,
+            sprich,
+            { pille: true },
+          ),
+        );
+      l.push(
+        wort('zurueck', T('Zu den Türen'), -0.72, -0.9, 0.086, () => wechsle('tueren', null), { zart: 0.2 }),
+        wort('ruhe', d.quiet ? T('Ruhe beenden') : T('Ruhe'), 0, -0.9, 0.086, () => sende({ do: 'quiet', on: !d.quiet }), { zart: 0.2 }),
+        wort('los', T('Hineingehen'), 0.72, -0.9, 0.086, () => betritt(r.id), { dick: 500 }),
+      );
+      return l;
+    }
     if (ansicht === 'neu') {
       const v = r.links[0] && r.unnamed ? raumVon(r.links[0].room) : null;
       l.push(
         wort('frage', T('Was soll hier entstehen?'), 0, 0.3, 0.205, null, { breit: 2.3 }),
         wort(
           'dazu',
-          v ? T('Gebaut wie „{0}“, nur noch leer.', v.title) : T('Ein Satz genügt. Alles Weitere lässt sich später ändern.'),
+          v ? T('Gebaut wie „{0}“, nur noch leer.', v.title) : T('Ein Satz genügt, dann wächst es. Oder geh leer hinein.'),
           0,
           0.06,
           0.086,
@@ -1157,7 +1381,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       ),
       wort(
         'weg',
-        r.archived ? T('Zurückholen') : T('Wegräumen'),
+        r.archived ? T('Zurückholen') : T('In den Papierkorb'),
         1.32,
         -0.85,
         0.066,
@@ -1256,13 +1480,23 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         presets: Array.isArray(x?.presets) ? x.presets : [],
         now: x?.now ?? null,
         hoert: !!x?.hoert,
+        quiet: x?.quiet,
         companion: x?.companion ?? null,
+        scene: x?.scene ?? null,
+        surrounding: x?.surrounding === true,
         talk: x?.talk ?? null,
         /* what was last said in the open room (gespraech.js) */ rooms: Array.isArray(x?.rooms) ? x.rooms : [],
       };
-      for (const r of d.rooms) for (const k of ['title', 'purpose']) if (d.presets.some((p) => p[k] === r[k])) r[k] = T(r[k]);
+      for (const r of d.rooms) if (r.look?.world?.kind === 'stars') r.type = 'stars';
+      /* a server from before 9.3 does not know this kind yet and keeps such a room as music */ for (const r of d.rooms)
+        for (const k of ['title', 'purpose']) if (d.presets.some((p) => p[k] === r[k])) r[k] = T(r[k]);
       /* words he never changed since the preset follow his language */ if (offen && !raumVon(offen) && ansicht !== 'neu')
         wechsle('tueren', null);
+      if (bauFolgt && raumVon(bauFolgt)?.work) {
+        const b = bauFolgt;
+        bauFolgt = null;
+        if (offen === b) wechsle('bau', b);
+      }
       if (ansicht === 'neu' && raumVon(offen) && !raumVon(offen).unnamed) nachNamen(offen);
       /* he said it here, or an AI that listens has named it */ if (an && war !== d.now && da > 0.9 && !gehtZu && d.now && war) {
         /* an AI has opened a room for him */ api.aufBetreten?.(raumVon(d.now));
@@ -1275,6 +1509,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       if (x === an && !sofort) return;
       an = x;
       if (an) {
+        gefragt = null;
         wechsle('tueren', null);
         for (const t of tueren) {
           t.da = 0;
@@ -1298,6 +1533,9 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       melde();
     } /* the way back must work even when the room he stands in is broken: the white room stands first, everything else is tidied up behind it, and nothing is waited for */,
     // for the watch: which rooms wait for him, and what may be tapped there
+    get gewaehlt() {
+      return raumVon(offen);
+    },
     get wartende() {
       return d.rooms.filter((r) => r.needs && !r.archived).sort((a, b) => (b.needs.kind === 'answer') - (a.needs.kind === 'answer'));
     },
@@ -1350,7 +1588,22 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       const a = await sende({ do: 'say', room: id, text: String(text) });
       if (a) {
         sag(ansicht === 'plan' ? T('Liegt jetzt im Raum.') : '', ansicht === 'plan' ? 3 : 0);
-        if (ansicht === 'neu' && raumVon(id) && !raumVon(id).unnamed)
+        if (a.work && ansicht !== 'plan') {
+          if (ansicht === 'neu') {
+            if (raumVon(id)?.work) wechsle('bau', id);
+            else bauFolgt = id;
+          }
+          return a;
+        }
+        if (ansicht === 'neu' && a.grew?.length) {
+          betritt(id);
+          return a;
+        }
+        /* something is growing there already: he should see that, the questions about the style can wait */ if (
+          ansicht === 'neu' &&
+          raumVon(id) &&
+          !raumVon(id).unnamed
+        )
           nachNamen(id); /* otherwise as soon as the room has heard its name (nimm) */
       }
       return a;
@@ -1481,7 +1734,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             w.nahSoll = 1;
             if (z.start) {
               klang?.waehlt?.();
-              if (k === 'plan') wechsle('plan', t.id);
+              if (k === 'plan') wechsle(t.raum?.work ? 'bau' : 'plan', t.id);
               else if (t.raum.guest) sende({ do: 'mine', room: t.id });
               else neu(t.id);
             }
@@ -1505,7 +1758,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         if (huelle.visible) {
           huelle.visible = faden.visible = pille.visible = false;
           for (const p of portraits) p.m.visible = false;
-          for (const m of marken) m.visible = false;
+          for (const m of [...marken, ...kleine]) m.visible = false;
           for (const t of tueren) {
             t.m.visible = false;
             t.titel.setz(0);
@@ -1651,13 +1904,16 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         Object.assign(w, x, { x: zu(w.x, x.x, dt, 8), y: zu(w.y, x.y, dt, 8), soll: true });
         if (!('portrait' in x)) w.portrait = null;
         if (!('anTuer' in x)) w.anTuer = null;
+        if (!('bild' in x)) w.bild = null;
         w.pille = !!x.pille;
         w.blau = !!x.blau;
         w.farbe = x.farbe ?? null;
         w.zart = x.zart ?? 0;
       }
       let pi = 0,
+        bi = 0,
         p1 = null;
+      for (const m of kleine) m.visible = false;
       for (const [k, w] of worte) {
         w.sicht = klemm(w.sicht + (w.soll ? dt / 0.4 : -dt / 0.22));
         if (!w.soll && w.sicht <= 0) {
@@ -1687,6 +1943,19 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         w.s.m.scale.setScalar(1 + 0.04 * w.nah);
         if (w.pille) {
           p1 = w;
+        }
+        if (w.bild && bi < kleine.length) {
+          const x = bildVon(w.bild);
+          if (x) {
+            const m = kleine[bi++];
+            m.material.uniforms.t.value = x;
+            m.material.uniforms.da.value = v;
+            m.visible = v > 0.004;
+            vor(_a, -1.24, w.y - 0.026, weit() - 0.01);
+            m.position.copy(_a);
+            m.rotation.set(0, gier, 0);
+            m.scale.set(0.232 * (1 + 0.08 * w.nah), 0.145 * (1 + 0.08 * w.nah), 1);
+          }
         }
         if (w.portrait && pi < portraits.length) {
           const p = portraits[pi++],
@@ -1763,12 +2032,14 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     uebernimm(alt) {
       if (!alt?.daten) return;
       d = alt.daten;
+      for (const r of d.rooms) if (r.look?.world?.kind === 'stars') r.type = 'stars';
       an = alt.an;
       da = an ? 1 : 0;
       male();
     },
     raus() {
       tot = true;
+      for (const b of bildLager.values()) b.x?.dispose();
       quelle?.removeEventListener?.('raeume', hoert);
     },
   };

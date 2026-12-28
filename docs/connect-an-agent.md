@@ -13,7 +13,7 @@ December 2026, on Linux, Codex 0.180.0 and OpenCode 1.19.6. "Made-up model" mean
 | Works in this folder: rooms, map, questions | yes, this project was built that way | one command ran in its sandbox, the rest is not tried | not tried | not tried |
 | Is woken when you do something in the room | yes, `runde.mjs warte` in the background | not tried | not tried | not tried |
 | Answers inside the room, `agent.mjs` | with a stand-in for the program | made-up model | made-up model | needs an entry |
-| In a real headset | up to version 6.5, from its own app | no | no | no |
+| In a real headset | yes, from its own app | no | no | no |
 
 If you try one of the open ones, please [tell us how it went](../CONTRIBUTING.md), also when it failed.
 
@@ -44,13 +44,17 @@ An agent that cannot run commands reads new lines at the end of `eingang.jsonl` 
 node agent.mjs probe       which programs are found and signed in
 node agent.mjs             listens in the open room until you close the window
 ```
-When you say or type something in a room, this starts your AI program once, with the sign-in it already has, and puts the answer into the room. It counts towards your normal usage, at most 60 answers an hour. Without settings it takes the first program it finds: Claude Code, Codex, OpenCode. To choose, write `agent.json`:
+When you say or type something in a room, this starts your AI program once, with the sign-in it already has, and puts the answer into the room. It counts towards your normal usage, at most 60 requests an hour. Without settings it takes the first program it finds: Claude Code, Codex, OpenCode. To choose, write `agent.json`:
 ```json
 { "program": "opencode", "model": "provider/model", "perHour": 60 }
 ```
-Possible are also `effort` and `path`, if the program is not found. Leave out what you do not need. On Windows, an empty file `agent-an.txt` starts it together with the room.
+Possible are also `effort` and `path`, if the program is not found. Leave out what you do not need.
 
-**What the AI may do here is little on purpose**, because a file that somebody puts into a room can contain anything. It gets the files of this one room and what you asked your companion to remember, and returns a text, points for the map and small wishes that the room checks: point at this, look for studies on that. No commands, no writing, no internet.
+Two things ask the AI without a new sentence from you. Sources you put into a study room are arranged once. And an idea for an app, website or room is [built part by part](making.md), two parts at a time, also while you are in another room, until all of it is there. Building stops at 80 % of `perHour`, so that you can still talk. Closing the window of `agent.mjs` ends it at once.
+
+On Windows, an empty file `agent-an.txt` starts it together with the room.
+
+**What the AI may do here is little on purpose**, because a file that somebody puts into a room can contain anything. It gets the files of this one room and what you asked your companion to remember, and returns a text, points for the map and small wishes that the room checks: point at this, look for studies on that, put a tree there. A part of an app comes back as text too, and the room [seals it off](../SECURITY.md). No commands, no writing, no internet.
 
 | | How that is enforced | Files it can take |
 |---|---|---|
@@ -71,6 +75,9 @@ Your own settings of Codex are not used here, so a model has to be named in `age
 | read the sources of a study room, open a page, show what an answer rests on | | `node quellen.mjs` | [sources](sources.md) |
 | call the companion, let it point at something, put a team together | | `node begleiter.mjs` | [companions](companions.md) |
 | look for studies, only when the person asks | | `node papiere.mjs such "…"` | [sources](sources.md#looking-for-studies) |
+| put things into a room that is being created, refine them | `raeume/bau/<name>.json` | `node szene.mjs` | [creating with words](creating.md) |
+| give a room ground, light, hills, grass | | `node umgebung.mjs all --every 12` | [rooms](rooms.md#the-surrounding-of-a-room) |
+| build an app, a website or a room out of an idea | | `node agent.mjs` does it | [from an idea to the thing](making.md) |
 | show numbers as a landscape | `landschaft/<name>.json` | `node landschaft.mjs` | [landscapes](landscape.md) |
 | trigger an action of the room, for example the way back | `stand/zeig.json` with `{ "tu": "back" }` | | [controls](controls.md#for-agents) |
 | ask a question with 2 to 4 answers | `fragen/<id>.json`, the answer arrives in `antworten/<id>.json` | `node frage.mjs` | above, more in [rounds](rounds.md#questions-with-consequences) |

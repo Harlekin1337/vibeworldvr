@@ -89,6 +89,9 @@ test('an answer is understood with and without the form', () => {
   assert.equal(ausText('```json\n{"answer":"yes","points":[]}\n```').answer, 'yes');
   assert.deepEqual(ausText('Just a sentence.'), { answer: 'Just a sentence.', points: [] });
   assert.deepEqual(ausText('{"answer":"a","style":[{"rule":"darker"}]}').style, [{ rule: 'darker' }]);
+  // proof and search words arrive also from a program that cannot be given a form
+  const a = ausText('{"answer":"a","evidence":[{"file":"x.md","page":1,"quote":"y"}],"search":"sleep"}');
+  assert.deepEqual([a.evidence.length, a.search], [1, 'sleep']);
   assert.equal(ausText('{"answer":'), null);
   assert.equal(ausText(''), null);
 });
@@ -132,7 +135,11 @@ for (const programm of ['codex', 'opencode'])
         'the file did not travel along',
       );
       assert.ok(await bis(() => rufe(programm).some((x) => /SECRETWORD/.test(x.ein)), 20), 'the sentence did not arrive');
-      for (const x of rufe(programm)) {
+      // the question whether the program is signed in carries nothing of the room; everything else runs in the folder of the room
+      const nurAnmeldung = (x) => x.a.slice(-2).join(' ') === PROGRAMME[programm].da.join(' ');
+      for (const x of rufe(programm).filter(nurAnmeldung)) assert.equal(x.ein, '');
+      assert.ok(rufe(programm).some((x) => !nurAnmeldung(x)));
+      for (const x of rufe(programm).filter((x) => !nurAnmeldung(x))) {
         assert.match(x.cwd.replaceAll('\\', '/'), /raeume\/sea\/ein$/);
         assert.match(x.pwd.replaceAll('\\', '/'), /raeume\/sea\/ein$/);
         assert.doesNotMatch(JSON.stringify(x.a), /SECRETWORD|30 Sv/, 'what was said must not stand in the command line');

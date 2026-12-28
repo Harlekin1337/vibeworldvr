@@ -81,7 +81,8 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     wort = '',
     gehoert = false,
     entwurf = null,
-    mitHand = false;
+    mitHand = false,
+    stellFuer = null;
   const ort = new V(),
     _a = new V(),
     _b = new V(),
@@ -147,8 +148,18 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     if (soll.art === 'ich' && soll.alter < soll.dauer) return;
     if (s === 'thinks' || (s === 'waits' && uhr - meine.seit < 40)) zeig('denkt', T('{0} denkt nach', rolle(meine.to)));
     else if (s && uhr - meine.seit > 1.5) {
-      zeig('leer', s === 'nobody' ? T('Gerade hört hier niemand zu.') : T('Noch keine Antwort.'), 9, T('Dein Satz bleibt liegen.'));
-      meine = null;
+      const eigen = s === 'nobody' ? api.leerWort?.() : null;
+      if (s === 'nobody') api.aufNiemand?.();
+      if (eigen === '') meine = null;
+      else if (!eigen || uhr - meine.seit > 5.5 /* first what has grown, then the words */) {
+        zeig(
+          'leer',
+          eigen ?? (s === 'nobody' ? T('Gerade hört hier niemand zu.') : T('Noch keine Antwort.')),
+          9,
+          eigen ? T('Dein Satz bleibt liegen, bis Claude da ist.') : T('Dein Satz bleibt liegen.'),
+        );
+        meine = null;
+      }
     }
   };
   const api = {
@@ -201,12 +212,19 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       const r = halle.jetzt,
         t = String(text ?? '').trim();
       if (!t || !api.moeglich) return false;
-      zeig('ich', t, Math.min(5, lesezeit(t) * 0.7) + (stille.an ? 1.6 : 0));
+      if (!stille.an) stellFuer?.();
+      if (!stille.an && api.aufSatz?.(t, ort)) weg(); /* where things are created his words stand there as light */
+      else zeig('ich', t, Math.min(5, lesezeit(t) * 0.7) + (stille.an ? 1.6 : 0));
       const wo = api.wo?.() ?? null,
         a = await halle.sende({ do: 'ask', room: r.id, text: t, ...(wo ? { wo } : {}) });
       if (!a) {
         zeig('leer', T('Das hat gerade nicht geklappt.'), 6);
         return false;
+      }
+      if (a.did) {
+        weg();
+        api.aufGelenkt?.(a);
+        return true;
       }
       if (halle.jetzt?.id === r.id) meine = { nr: a.nr, to: a.to, seit: uhr };
       return true;
@@ -289,6 +307,9 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     },
     bild(dt, gast, blick, { wesen = null, frei = true, hand = false } = {}) {
       uhr += dt;
+      stellFuer = () => {
+        if (da <= 0.01) stelle(gast, blick, wesen);
+      };
       mitHand = hand;
       if (entwurf && !halle.an && (entwurf.t -= dt) < 0) schicke();
       zeigt -= dt;
@@ -327,7 +348,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
               { text: jetzt.text, h, dick: jetzt.art === 'ich' ? 400 : 500, zart: jetzt.art === 'ich' ? 0.8 : zart },
               ...(jetzt.dazu ? [{ text: jetzt.dazu, h: 0.062, luft: 0.035, zart: 0.7 }] : []),
             ],
-            api.platz?.(_a) ? 0.98 : BREIT,
+            ((p) => (p ? (Number.isFinite(p) ? p : 0.98) : BREIT))(api.platz?.(_a)),
           );
           if (!vorher || abgewandt > 0) stelle(gast, blick, wesen);
         }

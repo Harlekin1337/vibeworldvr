@@ -15,6 +15,49 @@ export const RUFNAMEN = {
   galaxie: ['galaxie', 'galaxy'],
   schwarm: ['schwarm', 'swarm'],
 };
+// The ways of a companion: how near it stays, whether it comes down, sits on a hand, what it plays. They belong to the single companion and stand in its file ("ways"); the program only reads them.
+// WEISEN = what a body does when its file says nothing, and at the same time the list of what this body is able to do: a field that is missing here means nothing for it (an orb has no feet). GRENZEN = how far a file may go
+export const WEISEN = {
+  rabe: { distance: 2.5, lands: true, hand: true, touch: true, fetches: true, lively: 0.5, plays: ['roll', 'dive'] },
+  orb: { distance: 1.45, fetches: true, lively: 0.5, plays: ['around', 'loop', 'peek', 'dart', 'things'] },
+  loewe: {},
+  galaxie: {},
+  schwarm: {},
+};
+export const GRENZEN = { rabe: { distance: [2, 5] }, orb: { distance: [0.8, 4] } };
+export function weise(roh, shape) {
+  const w = roh && typeof roh === 'object' && !Array.isArray(roh) ? roh : {},
+    aus = {};
+  for (const [k, v] of Object.entries(WEISEN[shape] ?? {})) {
+    const x = Object.hasOwn(w, k) ? w[k] : undefined,
+      [a, b] = GRENZEN[shape]?.[k] ?? [0, 1];
+    aus[k] =
+      typeof v === 'number'
+        ? typeof x === 'number' && Number.isFinite(x)
+          ? Math.max(a, Math.min(b, x))
+          : v
+        : typeof v === 'boolean'
+          ? typeof x === 'boolean'
+            ? x
+            : v
+          : Array.isArray(x)
+            ? v.filter((p) => x.includes(p))
+            : [...v];
+  }
+  return aus;
+}
+// the same in words, for the AI that speaks for it: so it promises nothing its body does not do
+export function weiseInWorten(w, shape) {
+  if (!w || w.distance === undefined) return '';
+  const m = String(Math.round(w.distance * 10) / 10).replace('.', ',');
+  return [
+    `hält etwa ${m} m Abstand`,
+    w.lands ? 'landet auf dem Boden und auf Wasser' : 'landet nie',
+    w.hand ? 'setzt sich auf eine ruhig hochgehaltene Hand' : 'setzt sich nicht auf die Hand',
+    w.touch ? 'lässt sich streicheln' : 'weicht Händen aus',
+    w.fetches ? 'fängt Geworfenes und bringt es zurück' : 'fängt nichts',
+  ].join(', ');
+}
 const VORLAGE = [
   ['standard', 'Rabe und Orb', ['rabe', 'orb']],
   ['bauen', 'Bauen', ['loewe', 'galaxie']],
@@ -44,7 +87,7 @@ export function mitglieder(l) {
   return aus;
 }
 // one companion as a file: { "format": "companion/1", "kind": "companion", "name": "Munin", "shape": "rabe", "role": "researcher", "manner": "Speaks little and dryly.", "by": "…", "license": "…" }.
-// It gives a body the program has a name, a role and a manner of speaking. More it cannot do
+// It gives a body the program has a name, a role, a manner of speaking and its ways (WEISEN). More it cannot do
 export function figur(roh, id) {
   if (
     !roh ||
@@ -65,6 +108,7 @@ export function figur(roh, id) {
         shape: roh.shape,
         role: Object.hasOwn(ROLES, roh.role ?? '') ? roh.role : VON[roh.shape],
         manner: klar(roh.manner, 240),
+        ways: weise(roh.ways, roh.shape),
         by: klar(roh.by, 40),
         license: klar(roh.license, 30),
       }

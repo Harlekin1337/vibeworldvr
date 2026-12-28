@@ -1,0 +1,15 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Sternenmeer",
+  "purpose": "Du verbindest Sterne, und das Bild am Himmel wacht auf.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "stars",
+  "look": { "place": "nebelsee", "mood": "sterne", "shape": "orb", "world": { "kind": "stars", "awake": 0 } },
+  "questions": ["Welches Bild soll als Nächstes am Himmel stehen?"],
+  "wants": { "in": ["speech"], "out": ["document"] },
+  "agents": [{ "id": "companion" }],
+  "skills": [],
+  "connections": []
+}

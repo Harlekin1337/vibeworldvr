@@ -145,7 +145,8 @@ export async function baueKi(szene, klang) {
       neuer.platz.set(x, boden(x, z), z);
       neuer.v.set(0, 0, 0);
       neuer.zustand = 'sitzt';
-      if (jetzt === 'loewe') {
+      if (neuer.traegt(ki, gast, x, z) === null) neuer.inDieLuft(gast);
+      else if (jetzt === 'loewe') {
         neuer.ort.y += 1.7;
         neuer.zustand = 'steigt';
         neuer.uhr = 1.3;
@@ -292,7 +293,7 @@ export async function baueKi(szene, klang) {
       haende.forEach((q, i) => {
         const u = F.u.hand.value[i];
         let stark = 0;
-        if (u && q.da && !naechste && q !== sitz.z) {
+        if (u && q.da && !naechste && q !== sitz.z && W0.eig?.touch !== false) {
           const d = W0.flaeche ? W0.flaeche(q.ort, ki) : q.ort.distanceTo(ki.mitte) - gr[jetzt] * 0.55;
           stark = 0.45 * klemm((0.34 - d) / 0.28, 0, 1) + 0.55 * klemm((0.12 - d) / 0.1, 0, 1);
           if (!q.haelt && d < 0.34 && (!best || d < best.d)) best = { q, d };
@@ -372,7 +373,7 @@ export async function baueKi(szene, klang) {
         }
         e.alt.copy(_p);
       } // a hand's own movement, without the flight that carries the visitor
-      if (jetzt !== 'rabe' || naechste || wunsch) {
+      if (!W[jetzt].eig?.hand || naechste || wunsch) {
         sitz.z = null;
         sitz.wink = 0;
         ki.sitz = kiB.sitz = null;
@@ -494,6 +495,10 @@ export async function baueKi(szene, klang) {
       }
       wunsch = name;
     },
+    // the ways of the single companion, from its file (begleiter-daten.mjs, WEISEN): { rabe: { distance, lands, … }, orb: { … } }
+    eigen(w) {
+      for (const s in w) if (W[s]?.eig) Object.assign(W[s].eig, w[s]);
+    },
     // beside the visitor at once: when the world around him changes, nobody has to walk there
     neben(gast) {
       stand.copy(gast);
@@ -525,7 +530,8 @@ export async function baueKi(szene, klang) {
       ki.fest = hoer.fest ?? null;
       ki.umfeld = kiB.umfeld = hoer.umfeld ?? null;
       ki.gezielt = kiB.gezielt = !!hoer.gezielt;
-      ki.lid = 0;
+      ki.leer = kiB.leer = !!hoer.leer;
+      /* no ground in this room */ ki.lid = 0;
       tastet(dt, gast, hoer);
       platzDa(dt, gast, hoer);
       F.u.rede.value = zu(F.u.rede.value, hoer.rede, dt, 16);
@@ -600,3 +606,5 @@ export async function baueKi(szene, klang) {
   };
   return api;
 }
+// 28.12.2026: the orb keeps its distance (leben.js)
+// how a companion behaves is not decided here: each one brings its ways along (eigen, begleiter-daten.mjs)

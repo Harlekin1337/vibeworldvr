@@ -52,7 +52,14 @@ export function baueHinweis(szene) {
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillStyle = '#fff';
-        g.fillText(text, 512, 66, 990);
+        if (g.measureText(text).width <= 990) g.fillText(text, 512, 66);
+        else {
+          const m = text.length / 2,
+            w = [...text.matchAll(/ /g)].map((x) => x.index).sort((a, b) => Math.abs(a - m) - Math.abs(b - m))[0] ?? text.length;
+          g.font = '500 48px "Segoe UI", system-ui, sans-serif';
+          g.fillText(text.slice(0, w), 512, 34, 990);
+          g.fillText(text.slice(w + 1), 512, 94, 990);
+        }
         bild.needsUpdate = true;
       }
       folge = ort;

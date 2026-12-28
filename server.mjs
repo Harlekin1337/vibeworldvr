@@ -55,7 +55,7 @@ const inLandschaft = landschaft(HIER);
 import { raeume } from './raeume.mjs';
 const inRaeume = raeume(HIER);
 import { quellen } from './quellen.mjs';
-const inQuellen = quellen(HIER);
+const inQuellen = quellen(HIER, { seite: amPortal.worte });
 import { threads } from './threads.mjs';
 const inThreads = threads(HIER);
 import { stimme } from './stimme.mjs';

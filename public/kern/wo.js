@@ -8,14 +8,13 @@ export function baueWo() {
     schaut = null,
     seit = 0,
     gesagt = '',
-    ruhe = 0;
+    gesagtUm = 0;
   return {
     get gesagt() {
       return gesagt;
     },
     // things = [[name, place, how near the middle (cosine)]], the nearest to hand first
     bild(dt, gast, blick, { ort, reist, stufe, offen, wartet, dinge }) {
-      ruhe += dt;
       if ((warte -= dt) > 0) return;
       const t = 0.25 - warte;
       warte = 0.25;
@@ -25,12 +24,13 @@ export function baueWo() {
         schaut = jetzt;
         seit = 0;
       }
-      const alt = gesagt ? JSON.parse(gesagt).sieht : null,
+      const ruhe = (performance.now() - gesagtUm) / 1000 /* by the clock, not by pictures: with the headset off there are hardly any */,
+        alt = gesagt ? JSON.parse(gesagt).sieht : null,
         d = { ort: ort ? { id: ort.id, name: ort.name } : null, reist, stufe, sieht: seit > 1 ? schaut : alt, offen, wartet },
         j = JSON.stringify(d);
       if (ruhe < 1 || (j === gesagt && ruhe < 60)) return;
       gesagt = j;
-      ruhe = 0;
+      gesagtUm = performance.now();
       fetch('./werkstatt/wo', { method: 'POST', body: j }).catch(() => {});
     },
   };

@@ -7,13 +7,15 @@
 import { THREE } from '../vendor/iwsdk.js';
 import { baueUniversum } from './welt/universum.js';
 import { baueMusikraum } from './welt/musikraum.js';
-const WELTEN = { universe: baueUniversum, music: baueMusikraum },
+import { baueSternenmeer } from './welt/sternenmeer.js';
+const WELTEN = { universe: baueUniversum, music: baueMusikraum, stars: baueSternenmeer },
   BLEIBT = new Set([
     'zeiger',
     'haende',
     'gehen',
     'menue',
     'uhr',
+    'raummenue',
     'portal',
     'zuruf',
     'hinweis',
@@ -23,7 +25,7 @@ const WELTEN = { universe: baueUniversum, music: baueMusikraum },
     'threads',
     'gespraech',
   ]),
-  WASSER = new Set(['music']) /* only there a lake lies under him */,
+  WASSER = new Set(['music', 'stars']) /* only there a lake lies under him */,
   spiegelt = (o) => o.renderOrder <= -9.7 && o.renderOrder >= -11; // an image in the water: drawn upside down below the ground, see ki.js, gestalt.js, portal.js
 const V = THREE.Vector3,
   weich = (x) => {

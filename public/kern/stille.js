@@ -14,7 +14,7 @@ const V = THREE.Vector3,
     return x * x * x * (x * (x * 6 - 15) + 10);
   };
 const SCHRIFT = '"Segoe UI", system-ui, sans-serif',
-  BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'portal', 'hinweis', 'stille', 'kern']); // these parts of the room stay visible
+  BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'raummenue', 'portal', 'hinweis', 'stille', 'kern']); // these parts of the room stay visible
 // linear light, no film curve: how bright the wall is decides whether the words can be read, so it must be exactly what stands here
 const AUS = `
 #include <colorspace_fragment>

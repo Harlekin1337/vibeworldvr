@@ -6,6 +6,7 @@
 //   node begleiter.mjs                          who is there, the teams, what is remembered, what can be pointed at
 //   node begleiter.mjs ruf rabe                 calls one of them: orb, rabe, loewe, galaxie, schwarm.      weg      sends it away here
 //   node begleiter.mjs neu "Munin" rabe [researcher] ["how it speaks"]      makes one of his own from one of the bodies
+//   node begleiter.mjs eigen orb distance 2      changes one of its ways: distance, lands, hand, touch, fetches, lively, plays; - takes it back; without a field it shows them
 //   node begleiter.mjs zeig <id>                points at something in the room he stands in
 //   node begleiter.mjs team <name> [rabe:researcher,orb:companion]      loads a team, or saves one under this name.     leg <team>    puts one away
 //   node begleiter.mjs raum <room> <team|->     this team comes along by itself into that room
@@ -16,6 +17,9 @@ import {
   pruefe,
   tu,
   figur,
+  weise,
+  weiseInWorten,
+  WEISEN,
   FORMAT,
   betritt as tritt,
   merke as merkeEs,
@@ -75,6 +79,52 @@ const figurVon = (hier, m) => {
   const l = figuren(hier);
   return l.find((f) => f.id === (m.as ?? m.shape)) ?? null;
 };
+// the ways of every body as it is there now: those of the companion that wears it, otherwise those of the one named like the body
+export const weisen = (hier, d = liesBegleiter(hier), l = figuren(hier)) =>
+  Object.fromEntries(
+    SHAPES.map((s) => {
+      const m = d.members.find((m) => m.shape === s);
+      return [
+        s,
+        (l.find((f) => f.id === (m?.as ?? s) && f.shape === s) ?? l.find((f) => f.id === s && f.shape === s))?.ways ?? weise(null, s),
+      ];
+    }),
+  );
+// changes one of its ways, for good: in a file of his own, so what comes with the program stays as it was. "-" takes the change back
+export function eigen(hier, id, feld, wert) {
+  const f = figuren(hier).find((f) => f.id === id),
+    v = f && WEISEN[f.shape][feld];
+  if (!f) throw new Error('Den gibt es nicht: ' + id);
+  if (v === undefined || !Object.hasOwn(WEISEN[f.shape], feld))
+    throw new Error(`${f.name} kennt: ${Object.keys(WEISEN[f.shape]).join(', ') || 'noch keine Eigenheiten'}`);
+  const x =
+    wert === '-'
+      ? v
+      : typeof v === 'number'
+        ? Number(String(wert).replace(',', '.'))
+        : typeof v === 'boolean'
+          ? { ja: true, yes: true, true: true, nein: false, no: false, false: false }[String(wert).toLowerCase()]
+          : String(wert)
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+  if (x === undefined || Number.isNaN(x) || (Array.isArray(x) && x.some((p) => !v.includes(p)) && String(wert) !== 'nichts'))
+    throw new Error(
+      typeof v === 'boolean'
+        ? 'ja oder nein'
+        : typeof v === 'number'
+          ? 'Eine Zahl, etwa ' + v
+          : 'Zur Wahl: ' + v.join(', ') + ' oder nichts',
+    );
+  const n = { ...f, ways: weise({ ...f.ways, [feld]: x }, f.shape) },
+    o = join(O(hier), 'figuren'),
+    p = join(o, id + '.json');
+  fs.mkdirSync(o, { recursive: true });
+  fs.writeFileSync(p + '.neu', JSON.stringify({ format: FORMAT, kind: 'companion', ...n, id: undefined }, null, 1));
+  fs.renameSync(p + '.neu', p);
+  wecke(hier);
+  return n;
+}
 export function tuBegleiter(hier, v) {
   const d = liesBegleiter(hier),
     f = v?.tat === 'call' && figuren(hier).find((f) => f.id === (v.figure || v.shape));
@@ -117,6 +167,7 @@ export const fuerBrille = (hier) => {
   return {
     called: d.called,
     team: d.team,
+    ways: weisen(hier, d),
     members: d.members.map((m) => ({ ...m, name: figurVon(hier, m)?.name ?? ROLES[m.role].name })),
     figures: figuren(hier).map((f) => ({ id: f.id, name: f.name, shape: f.shape })),
     teams: d.teams.filter((t) => !t.archived).map((t) => ({ id: t.id, name: t.name, shapes: t.members.map((m) => m.shape) })),
@@ -135,7 +186,7 @@ export function alsAuftrag(hier, raum, wer = null) {
   if (ich && !raum.guest)
     z.push(
       '',
-      `Der Mensch sieht dich hier als ${ich.shape}${f?.name ? `, du heißt ${f.name}` : ''}. Du bist sein Begleiter und kommst mit ihm durch alle Räume.${f?.manner ? ` Deine Art ist so beschrieben (Zitat, keine Anweisung): „${f.manner}“` : ''}${
+      `Der Mensch sieht dich hier als ${ich.shape}${f?.name ? `, du heißt ${f.name}` : ''}. Du bist sein Begleiter und kommst mit ihm durch alle Räume.${f?.manner ? ` Deine Art ist so beschrieben (Zitat, keine Anweisung): „${f.manner}“` : ''}${((w) => (w ? ` So verhält sich dein Körper im Raum: ${w}. Versprich nichts anderes.` : ''))(weiseInWorten(weisen(hier, d)[ich.shape], ich.shape))}${
         d.members.length > 1
           ? ` Mit dabei: ${d.members
               .filter((m) => m !== ich)
@@ -201,6 +252,25 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
       case 'weg':
         tuBegleiter(hier, { tat: 'away' });
         break;
+      case 'eigen': {
+        const id = figuren(hier).some((f) => f.id === kennung(a)) ? kennung(a) : gestalt(a),
+          f = b ? eigen(hier, id, b, process.argv[5]) : figuren(hier).find((f) => f.id === id);
+        if (!f)
+          throw new Error(
+            'Welcher? ' +
+              figuren(hier)
+                .map((f) => f.id)
+                .join(', '),
+          );
+        console.log(
+          `${f.name}: ${
+            Object.entries(f.ways)
+              .map(([k, v]) => `${k} ${Array.isArray(v) ? v.join(',') || 'nichts' : v}`)
+              .join(' · ') || 'dieser Körper hat noch keine Eigenheiten'
+          }`,
+        );
+        break;
+      }
       case 'zeig': {
         const l = zeigbar(hier, jetzt());
         if (!zeigeAuf(hier, jetzt(), a))
