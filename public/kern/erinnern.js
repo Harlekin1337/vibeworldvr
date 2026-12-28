@@ -1,6 +1,6 @@
 // What the being remembers between two visits: when the visitor was here last, and what it has already pointed out to him. Only on this machine, in the browser's own store.
 //   baueErinnern({ orte, flug, ki, fuehrung }, { melde, jetzt }) -> { neu(id), neues, bild(dt, um), uebernimm(alt), vergiss() }
-// What counts as new is not decided here a second time: finished later than his last visit to the place (fuehrung.besucht), and not yet held close at the bench (blood.gesehen, see werkbank.js).
+// What counts as new is not decided here a second time: finished later than his last visit to the place (fuehrung.besucht), and not yet held close at the bench (vibeworldvr.gesehen, see werkbank.js).
 // One quiet thing comes of it: when the visitor is back after a while and looks at the being, it points once at the place where something was finished meanwhile. No words, no light, no sound, and never a second time for the same thing. The walk round takes such places first.
 const NAME = 'erinnerung',
   PAUSE = 20 * 60,
