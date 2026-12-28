@@ -7,7 +7,21 @@
 import { THREE } from '../vendor/iwsdk.js';
 import { baueUniversum } from './welt/universum.js';
 const WELTEN = { universe: baueUniversum },
-  BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'portal', 'zuruf', 'hinweis', 'halle', 'kern', 'welten', 'threads']);
+  BLEIBT = new Set([
+    'zeiger',
+    'haende',
+    'gehen',
+    'menue',
+    'uhr',
+    'portal',
+    'zuruf',
+    'hinweis',
+    'halle',
+    'kern',
+    'welten',
+    'threads',
+    'gespraech',
+  ]);
 const V = THREE.Vector3,
   weich = (x) => {
     x = Math.max(0, Math.min(1, x));
@@ -223,10 +237,10 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
       for (const [o, v] of versteckt) o.visible = v;
       versteckt.clear();
     },
-    verbirgWelt(werk) {
+    verbirgWelt(werk, mit = null) {
       if (!da) return;
       for (const [n, t] of werk.teile)
-        if (!BLEIBT.has(n))
+        if (!BLEIBT.has(n) && !mit?.has(n))
           for (const o of t.dinge)
             if (o.visible) {
               versteckt.set(o, true);

@@ -12,8 +12,11 @@ The room is a small web server on your own PC, and an agent that writes files be
 - **Portals** run in a second Chrome with an empty profile and its normal sandbox. It opens no port and refuses downloads. Drawings of the agent are sealed off from the room.
 - **Texts from an agent** are shortened and drawn, never treated as HTML or code. A broken file is skipped.
 - **Answers inside a room** (`agent.mjs`): the AI program gets no commands, no writing and no internet, only the files of that one room. How this is enforced for each program: [connect an agent](docs/connect-an-agent.md#answer-inside-the-room).
+- **Speech** is recognised in Chrome on your PC and read aloud on your PC. If the words for your language are missing there, nothing is sent anywhere. The voice you can add (`stimme/`) is a program by others and runs with your rights.
 - **Room files from others** are data. Scripts, permissions and unknown fields are dropped.
 - **No dependencies to install.** What comes from others is in `public/vendor` and listed in [CREDITS.md](CREDITS.md).
+
+A style rule reported by the AI counts as your own word only if its reason stands in what you said in that room. Otherwise it is marked as a suggestion.
 
 `test/door.test.mjs` checks most of this on every change.
 

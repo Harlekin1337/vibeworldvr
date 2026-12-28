@@ -371,7 +371,14 @@ export async function baueMenue(szene, tun) {
     );
 
   // ---- what they hold; heights are counted from the upper edge of the tray
-  const HOEHE = { gestalt: 0.262, erschaffen: 0.258, musik: 0.486, regler: 0.3, umgebung: 0.322, werkstatt: tun.rundgang ? 0.262 : 0.15 },
+  const HOEHE = {
+      gestalt: tun.heben ? 0.346 : 0.262,
+      erschaffen: 0.258,
+      musik: 0.486,
+      regler: 0.3,
+      umgebung: 0.322,
+      werkstatt: tun.rundgang ? 0.262 : 0.15,
+    },
     O = FACH.y,
     in_ = (n, k) => knopf({ ...k, gruppe: n, y: O - k.y });
   [
@@ -398,6 +405,26 @@ export async function baueMenue(szene, tun) {
       aktiv: () => tun.ist(n),
     }),
   );
+  // all three are about being together: does it come along into this room, does lifting the wrist open the ear, does it read its answers aloud
+  if (tun.heben)
+    [
+      ['dabei', T('Hier dabei')],
+      ['heben', T('Handgelenk hört zu')],
+      ['vorlesen', T('Liest vor')],
+    ].forEach(([n, t], i) =>
+      in_('gestalt', {
+        art: 3,
+        x: reihe(3, i, 0.335),
+        y: 0.29,
+        w: 0.315,
+        h: 0.072,
+        r: 0.03,
+        titel: t,
+        schrift: 0.034,
+        tat: () => tun[n](!tun[n]()),
+        aktiv: () => tun[n](),
+      }),
+    );
   const DING = {
     kristall: T('Kristall'),
     laterne: T('Himmelslaterne'),

@@ -434,10 +434,10 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
       for (const [o, v] of versteckt) o.visible = v;
       versteckt.clear();
     },
-    verbirgWelt(werk) {
+    verbirgWelt(werk, mit = null) {
       if (da < 0.995) return;
       for (const [n, t] of werk.teile)
-        if (!BLEIBT.has(n))
+        if (!BLEIBT.has(n) && !mit?.has(n))
           for (const o of t.dinge)
             if (o.visible) {
               versteckt.set(o, true);

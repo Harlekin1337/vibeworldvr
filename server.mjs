@@ -55,6 +55,8 @@ import { raeume } from './raeume.mjs';
 const inRaeume = raeume(HIER);
 import { threads } from './threads.mjs';
 const inThreads = threads(HIER);
+import { stimme } from './stimme.mjs';
+const inStimme = stimme(HIER);
 const hoerer = new Set();
 fs.mkdirSync(DINGE, { recursive: true });
 fs.mkdirSync(MUSIK, { recursive: true });
@@ -141,6 +143,7 @@ http
     if (inStille(weg, q, r)) return;
     if (inRaeume(weg, q, r)) return;
     if (inLandschaft(weg, q, r)) return;
+    if (inStimme(weg, q, r)) return;
     if (q.method !== 'GET' && q.method !== 'HEAD') return nein(405);
     // one line carries the news of both, wire and workshop: a browser opens only six lines to one server, and every window of the room holds its lines for good
     if (amDraht(weg, q, r)) {

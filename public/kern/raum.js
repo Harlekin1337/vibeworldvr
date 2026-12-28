@@ -24,6 +24,8 @@ import { baueStille } from './stille.js';
 import { baueLandschaft } from './landschaft.js';
 import { baueHalle } from './halle.js';
 import { baueGespraech } from './gespraech.js';
+import { baueHeben } from './heben.js';
+import { baueVorlesen } from './vorlesen.js';
 import { baueWelten } from './welten.js';
 import { baueKern } from './kern.js';
 import { baueFlug } from './flug.js';
@@ -188,6 +190,9 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       return !!r;
     } /* what he chooses while a saved room is open belongs to that room */,
     tun = {
+      vorlesen: (x) => vorlesenTun(x),
+      heben: (x) => hebenTun(x),
+      dabei: (x) => dabeiTun(x),
       gestalt: (n) => {
         ki.wechsle(n);
         if (!inRaum({ shape: n })) merke('gestalt', n);
@@ -363,6 +368,52 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   };
   // the quick reach on the watch, touched with the right hand. Only what really does something belongs here; at most six, the rare things stay in the panel
   // one ear: in a room with an agent he talks to it (and "such nach …" still looks on the net), everywhere else it is the search as before
+  // the ear opens when he lifts the wrist and looks at the watch (heben.js), as long as he has not switched that off
+  let hebenAn = lies('heben', '1') === '1',
+    stillDabei = lies('dabei-still', '0') === '1',
+    oehrchen = '',
+    rechts = false;
+  const heben = baueHeben({ ohr: gespraech });
+  // reading aloud: on as soon as the voice is installed, unless he has switched it off. Lifting the wrist, the pause and leaving the room all silence it at once, so the ear never hears the room's own voice
+  const vorlesen = baueVorlesen(musik, { gestalt: () => ki.gestalt });
+  let liest = lies('vorlesen', '');
+  const liestVor = () => (liest === '' ? vorlesen.da === true : liest === '1');
+  gespraech.aufAntwort = (t) => {
+    if (liestVor() && !kern.offen) vorlesen.lies(t);
+  };
+  werk.kehr.push(() => vorlesen.raus());
+  const vorlesenTun = (x) => {
+    if (x !== undefined) {
+      liest = x ? '1' : '0';
+      merke('vorlesen', liest);
+      if (!x) vorlesen.halt();
+    }
+    return liestVor();
+  };
+  // the being comes along into every room he wants it in. Until he chooses, it is there everywhere except in the quiet room, which is meant to be empty
+  const dabei = () => halle.jetzt?.look?.company ?? (stille.an ? stillDabei : true),
+    GESTALT = new Set(['ki']);
+  const hebenTun = (x) => {
+    if (x !== undefined) {
+      hebenAn = x;
+      merke('heben', x ? '1' : '0');
+      if (!x) heben.aus();
+    }
+    return hebenAn;
+  };
+  const dabeiTun = (x) => {
+    if (x !== undefined) {
+      const r = halle.jetzt;
+      if (r) {
+        r.look.company = x;
+        inRaum({ company: x });
+      } else if (stille.an) {
+        stillDabei = x;
+        merke('dabei-still', x ? '1' : '0');
+      }
+    }
+    return dabei();
+  };
   const sprechen = {
     id: 'suchen',
     get name() {
@@ -569,8 +620,9 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     { id: 'halle', geht: () => halle.an && halle.ansicht !== 'tueren', tu: () => halle.zurueck() },
     {
       id: 'gespraech',
-      geht: () => gespraech.offen && !menue.offen && !portal.offen.length,
+      geht: () => (gespraech.offen || vorlesen.spricht) && !menue.offen && !portal.offen.length,
       tu: () => {
+        vorlesen.halt();
         if (gespraech.hoert) gespraech.sprich();
         else gespraech.weg();
       },
@@ -593,6 +645,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       halle.setze(true);
     },
     imWeiss: () => halle.an,
+    stumm: () => halle.an && halle.ansicht !== 'tueren',
     aktiv: () => api.kern === kern,
     uhr: () => uhr.offen,
     raeume: () => {
@@ -1162,6 +1215,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       portal,
       zuruf,
       gespraech,
+      vorlesen,
       werkstatt,
       flug,
       orte,
@@ -1291,7 +1345,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       zeiger.z.left,
       zeiger.puls,
       menue.offen || !!zeiger.z.left.haelt || !!zeiger.z.left.schafft,
-      halle.an ? uhrKopf() : threads.kopf(lage),
+      halle.an
+        ? uhrKopf()
+        : gespraech.hoert
+          ? { text: gespraech.wort || (gespraech.art === 'hoert' ? T('Ich höre zu') : T('Moment …')), nur: true }
+          : threads.kopf(lage),
       zeiger.z.right,
       halle.an
         ? vorTueren.filter((p) => !p.da || p.da())
@@ -1305,10 +1363,34 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
             ].slice(0, 6),
       kern.uhr,
     );
+    heben.bild(dt, {
+      offen: uhr.offen,
+      nah: uhr.nimmt,
+      darf:
+        hebenAn &&
+        zuruf.kann &&
+        gespraech.moeglich &&
+        !lage.stimme /* the call with Claude hears him already */ &&
+        !kern.offen &&
+        !menue.offen &&
+        !threads.offen &&
+        !portal.offen.length &&
+        !werkstatt.offen,
+    });
+    if (vorlesen.spricht && (gespraech.hoert || halle.an || kern.offen || uhr.offen)) vorlesen.halt();
+    vorlesen.bild(dt, ki.ki.mitte);
+    uhr.hoert = gespraech.hoert ? 0.2 + 0.8 * zuruf.laut : 0;
+    {
+      const o = gespraech.hoert && gespraech.art === 'hoert' ? 'ja' : '';
+      if (o !== oehrchen) {
+        oehrchen = o;
+        if (imVR && o) zeiger.puls(zeiger.z.left, 0.3, 40);
+      }
+    }
     threads.bild(dt, kamera, gast, blick, uhr, menue.offen);
     if (lage.fertig > 0.95) freude = 1;
-    hoer.rede = api.fremd?.rede ?? lage.rede;
-    hoer.hoert = api.fremd?.hoert ?? lage.hoert;
+    hoer.rede = api.fremd?.rede ?? Math.max(lage.rede, vorlesen.spricht ? vorlesen.laut : gespraech.redet);
+    hoer.hoert = api.fremd?.hoert ?? Math.max(lage.hoert, gespraech.hoert ? 0.9 : 0);
     hoer.eifer = Math.max(ohr.eifer, 0.3 + 0.4 * lage.rede);
     hoer.freude = freude;
     hoer.denkt = api.fremd?.denkt ?? (gespraech.denkt ? 1 : lage.denkt);
@@ -1356,7 +1438,19 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         spielen.laeuft ||
         werkstatt.stufen.stufe === 'konzept',
     });
-    hoer.blick = blick;
+    if (welten.drin !== rechts) {
+      rechts = welten.drin;
+      ki.ki.blickrichtung = Math.atan2(-blick.x, -blick.z);
+      ki.ki.nurRechts = rechts;
+      ki.sofort(ki.gestalt);
+      if (rechts) ki.neben(gast);
+    }
+    if (rechts && !hoer.fest && { orb: 1, galaxie: 1, schwarm: 1 }[ki.gestalt]) {
+      const w = ki.ki.blickrichtung - 0.66,
+        r = ki.gestalt === 'orb' ? 1.45 : 2.3;
+      hoer.fest = (hoer.platz ??= new V()).set(gast.x - Math.sin(w) * r, gast.y - 0.16, gast.z - Math.cos(w) * r);
+    }
+    /* in the universe the ladder of sizes stands on his left, so the being waits on the right */ hoer.blick = blick;
     hoer.reise = flug.reise;
     lebe(dt);
     holen.bild(dt, {
@@ -1397,7 +1491,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     hoer.anlass = werkstatt.anlass.phase === 'nichts' ? null : { phase: werkstatt.anlass.phase, grund: werkstatt.anlass.grund };
     karte.bild(dt, zeit, gast, blick, ki.ki.mitte, hoer.rede);
     musik.still = stille.an;
-    gespraech.bild(dt, gast, blick, { wesen: ki.ki.mitte, frei: !menue.offen && !portal.offen.length && !threads.offen });
+    gespraech.bild(dt, gast, blick, {
+      wesen: ki.ki.mitte,
+      frei: !menue.offen && !portal.offen.length && !threads.offen,
+      hand: !!zeiger.z.right.hand,
+    });
     stille.bild(dt, gast, blick, {
       rede: Math.max(hoer.rede, gespraech.denkt ? 0.14 + 0.1 * Math.sin(zeit * 1.5) : 0),
       hoert: hoer.hoert,
@@ -1435,9 +1533,12 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     orte.ziele(orteZiel);
     orte.bild(dt, gast, { zeiger, blick, vr: imVR, see: ort.see, klang, karteOrt: api.karteOrt });
     ort.folge(dt, gast, gehen.rig.position.y);
-    stille.verbirgWelt(api.werk);
-    halle.verbirgWelt(api.werk);
-    welten.verbirgWelt(api.werk);
+    {
+      const mit = dabei() ? GESTALT : null;
+      stille.verbirgWelt(api.werk, mit);
+      halle.verbirgWelt(api.werk);
+      welten.verbirgWelt(api.werk, mit);
+    }
     // the room never takes fineness away by itself: The visitor would rather have a few dropped pictures (27 Dec 2026)
   };
   // a live update: hand over what this room needs, and how it takes the place of the running one

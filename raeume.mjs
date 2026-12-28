@@ -13,6 +13,10 @@
 //   node raeume.mjs fertig <room> <kind> [<ref|address>] --titel "…" [--von <role>] [--aus <id;id>] [--stand draft|approved|published] [--ziel "…"]     something has come out
 //   node raeume.mjs agent <room> <role> [--name "…"] [--aufgabe "…"] [--gestalt orb] [--nimmt a,b] [--gibt a,b] [--weg]
 //   node raeume.mjs skill <room> "Name" [--quelle "folder or address"] [--weg]     node raeume.mjs anbindung <room> "Name" [--weg]
+//   node raeume.mjs stil <room>                                           how things look and are made there (raeume/<id>/design.md, stil.mjs)
+//   node raeume.mjs stil <room> regel "…" [--weil "his words"] [--teil light] [--statt <nr>] [--von person]      one rule more, or in place of another.   stil <room> weg <nr>
+//   node raeume.mjs stil <room> wert colors.primary=#… typography.h1.fontFamily=…      exact values.   stil <room> nimm <DESIGN.md>      take over one that exists
+//   node raeume.mjs stil <room> pruef <file.html|file.css>                compares a page with it, code 1 = something does not fit
 //   node raeume.mjs gibweiter <room> <file.json> [--als "your name"] [--lizenz CC-BY-4.0]      how this room works, as a file for somebody else (never what lies in it)
 //   node raeume.mjs nimmauf <file.json>                                  adds a room from such a file, as a guest
 //   node raeume.mjs verknuepfe <room> <other> --weil "…"                   node raeume.mjs suche "words"
@@ -50,6 +54,7 @@ import { tu as inStille, liesStille } from './stille.mjs';
 import { liesFragen, liesArbeiten } from './werkstatt.mjs';
 import { lese, nimm } from './tuer.mjs';
 import { saetze, offen, reiche, denkt, schreib, fuerRaum } from './gespraech.mjs';
+import * as stil from './stil.mjs';
 const land = await import('./landschaft.mjs').catch((e) => {
   if (e?.code !== 'ERR_MODULE_NOT_FOUND') console.error('Räume, Landschaft:', e.message);
   return null;
@@ -130,6 +135,57 @@ const mitRollen = (r, l) => {
   for (const id of l) if (!r.agents.some((a) => a.id === id)) r.agents.push({ id });
 };
 
+// the style of a room, read again only when its file has changed
+const gelesen = new Map();
+const stilVon = (hier, r) => {
+  const p = join(D(hier), r.id, 'design.md'),
+    t = zeit(p);
+  if (!t) return null;
+  const a = gelesen.get(p);
+  if (a?.t === t) return structuredClone(a.s);
+  const s = stil.liesStil(hier, r.id, r.title);
+  gelesen.set(p, { t, s });
+  return structuredClone(s);
+};
+const setzeStil = (hier, r, s) => {
+    s.name = r.title;
+    const n = stil.schreibeStil(hier, r.id, s);
+    gelesen.delete(join(D(hier), r.id, 'design.md'));
+    try {
+      fs.writeFileSync(join(D(hier), 'puls'), '');
+    } catch {}
+    return n;
+  },
+  stilWeiter = (hier, von, r) => {
+    const s = stilVon(hier, von);
+    if (s) setzeStil(hier, r, s);
+  };
+// one rule from an agent that cannot run commands itself (agent.mjs). It never throws: a rule that cannot be used is left out
+// an AI may have read a rule in a foreign file: only what is found in the person's own sentences counts as theirs, the rest is a suggestion and never replaces what they said
+const eben = (t) =>
+    String(t ?? '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim(),
+  selbstGesagt = (hier, id, grund) => {
+    const g = eben(grund);
+    return g.length > 3 && saetze(hier, id).some((x) => x.by === 'visitor' && ` ${eben(x.text)} `.includes(` ${g} `));
+  };
+export function merkeStil(hier, id, { rule, reason = '', part = null, instead = null } = {}) {
+  try {
+    const r = liesRaum(hier, id);
+    if (!r || r.guest) return null;
+    const s = stilVon(hier, r) ?? stil.leer(r.title),
+      by = selbstGesagt(hier, id, reason) ? 'person' : 'agent',
+      nr = s.rules.some((x) => x.nr === Number(instead) && (by === 'person' || x.by !== 'person')) ? Number(instead) : null,
+      x = stil.regel(s, { text: rule, why: reason, part: Object.hasOwn(stil.TEILE, part ?? '') ? part : null, instead: nr, by });
+    setzeStil(hier, r, s);
+    return x;
+  } catch {
+    return null;
+  }
+}
+
 // the map of a room, folded only when its file has changed
 const gefaltet = new Map();
 const karteVon = (hier, r) => {
@@ -184,6 +240,7 @@ export function neuerRaum(hier, { title = '', purpose = '', like = null, wants =
     mitRollen(r, besetze(r.wants.in, r.wants.out).agents);
   }
   r = sichere(hier, r);
+  if (like) stilWeiter(hier, brauche(hier, like), r);
   if (!r.unnamed) inKarte(hier, r.map, [{ app: r.title, ...(r.purpose ? { satz: r.purpose } : {}) }]);
   return r;
 }
@@ -196,12 +253,16 @@ const seltenste = (hier) => {
 export function nimmAuf(hier, datei) {
   const { room, left } = ausDatei(datei, frei(hier, datei?.title ?? datei?.name));
   room.look.mood ??= seltenste(hier);
-  return { r: sichere(hier, room), left };
+  const r = sichere(hier, room),
+    s = stil.ausFremder(datei.design, room.title);
+  if (s) setzeStil(hier, r, s);
+  return { r, left };
 }
 export function eigen(hier, id) {
   const r = brauche(hier, id);
   if (!r.guest) return r;
   const n = sichere(hier, eigenerAus(r, frei(hier, r.title + '-variante')));
+  stilWeiter(hier, r, n);
   inKarte(hier, n.map, [
     { app: n.title, ...(n.purpose ? { satz: n.purpose } : {}) },
     ...(n.start ?? []).map((t) => ({ punkt: t, zu: 'kern', art: 'idee' })),
@@ -594,6 +655,7 @@ export function uebersicht(hier) {
         ...(r.guest ? { guest: true } : {}),
         ...(r.origin ? { origin: r.origin } : {}),
         look: r.look,
+        style: stil.fuerRaum(stilVon(hier, r)),
         wants: r.wants,
         agents: r.agents.map((a) => ({
           id: a.id,
@@ -778,8 +840,42 @@ export function raeume(hier) {
       }
       if (v.type === null || Object.hasOwn(TYPES, v.type ?? '')) r.type = v.type ?? null;
       if (typeof v.light === 'number') r.look.light = v.light;
+      if (typeof v.company === 'boolean') r.look.company = v.company;
       if (v.world && typeof v.world === 'object') r.look.world = v.world;
       sichere(hier, r);
+      return { room: r.id };
+    },
+    // the style: an answer to one of the three questions (q), a direction that was touched (way), a rule more (text) or in place of another (instead), one away (drop), a suggestion he agrees to (accept)
+    style: (v) => {
+      let r = eigen(hier, v.room);
+      const s = stilVon(hier, r) ?? stil.leer(r.title),
+        nr = Number(v.drop ?? v.accept);
+      if (typeof v.way === 'string') {
+        const w = stil.richtung(s, v.way, v.en === true);
+        /* a room he has not been in yet takes on the light as well, so that the door already shows what he chose */ if (
+          !r.seen &&
+          !r.outputs.length
+        ) {
+          r.look.mood = w.mood;
+          r.look.light = w.light;
+          r = sichere(hier, r);
+        }
+      } else if (typeof v.skip === 'string') {
+        if (!stil.FRAGEN.some((f) => f.id === v.skip)) throw new Error('Diese Frage gibt es nicht');
+        s.omitted.push(v.skip);
+      } else if (v.drop !== undefined) s.rules = s.rules.filter((x) => x.nr !== nr);
+      else if (v.accept !== undefined) {
+        const x = s.rules.find((x) => x.nr === nr);
+        if (x) x.by = 'person';
+      } else {
+        const t = satzAus(v.text, 400);
+        if (typeof v.q === 'string') stil.antwortAuf(s, v.q, t, v.en === true);
+        else {
+          const x = stil.regel(s, { text: t, instead: v.instead ?? null });
+          if (x.part === 'colors') stil.nimmFarben(s, t);
+        }
+      }
+      setzeStil(hier, r, s);
       return { room: r.id };
     },
     // put away, never deleted: the file stays, `enter` brings it back. Only a room that was opened by mistake and never got a word disappears
@@ -787,6 +883,7 @@ export function raeume(hier) {
       const r = liesRaum(hier, v.room);
       if (r?.unnamed && !r.inputs.length && !r.outputs.length && !karteVon(hier, r)) {
         fs.rmSync(P(hier, r.id), { force: true });
+        fs.rmSync(join(D(hier), r.id, 'design.md'), { force: true });
         if (offener(hier) === null) fs.rmSync(join(D(hier), 'jetzt.json'), { force: true });
       }
       return {};
@@ -810,7 +907,7 @@ export function raeume(hier) {
         'cache-control': 'no-store',
         'content-disposition': `attachment; filename="${x.id}.room.json"`,
       });
-      r.end(JSON.stringify(alsDatei(x), null, 2));
+      r.end(JSON.stringify(alsDatei(x, '', '', stil.zumMitgeben(stilVon(hier, x))), null, 2));
       return true;
     }
     if (weg === '/raeume.json' && q.method === 'GET') {
@@ -961,8 +1058,29 @@ export function frage(hier, id, text, to = null) {
     mitRollen(r, ['companion']);
     r = sichere(hier, r);
   }
-  const rolle = anWen(r, to, t),
-    da = dockt(hier, id, rolle),
+  const rolle = anWen(r, to, t);
+  {
+    const g = stil.gemeint(t);
+    if (g) {
+      const e = schreib(hier, id, { by: 'visitor', to: rolle, text: t }),
+        s = stilVon(hier, r) ?? stil.leer(r.title);
+      /* the style is answered by the room itself, no AI is needed for that */ if (g.zeig)
+        antworte(hier, id, rolle, stil.inWorten(s, g.en), e.nr);
+      else {
+        const x = stil.regel(s, { text: g.regel });
+        if (x.part === 'colors') stil.nimmFarben(s, g.regel);
+        setzeStil(hier, r, s);
+        schreib(hier, id, {
+          by: rolle,
+          auf: e.nr,
+          text: g.en ? `Noted: “${x.text}” From now on this holds here.` : `Festgehalten: „${x.text}“ Das gilt hier ab jetzt.`,
+        });
+        fs.writeFileSync(join(D(hier), 'puls'), '');
+      }
+      return { listens: true, nr: e.nr, to: rolle };
+    }
+  }
+  const da = dockt(hier, id, rolle),
     e = schreib(hier, id, { by: 'visitor', to: rolle, text: t });
   /* whoever waits for this role gets the sentence. Only if nobody does, it also goes to the AI that listens to the whole room, so that nobody answers twice */ if (
     !da
@@ -1050,6 +1168,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
       gespraech: saetze(hier, id).slice(-12),
       karte: k ? karteAlsText(k) : '',
       ordner: `raeume/${id}/ein/`,
+      stil: stil.alsAuftrag(stilVon(hier, r), id),
       verwandte: r.links
         .map((v) => {
           const x = liesRaum(hier, v.room);
@@ -1059,7 +1178,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
     });
   };
   try {
-    if (['nenne', 'lies', 'warte', 'sag', 'denkt', 'gib', 'fertig', 'agent', 'skill', 'anbindung', 'verknuepfe'].includes(tat))
+    if (['nenne', 'lies', 'warte', 'sag', 'denkt', 'gib', 'fertig', 'agent', 'skill', 'anbindung', 'verknuepfe', 'stil'].includes(tat))
       nieBesuch(f[0]);
     switch (tat) {
       case undefined:
@@ -1193,6 +1312,79 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
             von,
           );
         console.log(`${x.id} steht im Raum${OUTPUTS[x.kind].shows ? '' : '. Der Raum nennt es, öffnen kann er diese Art noch nicht'}`);
+        if (x.kind === 'page' && !u && f[2]) {
+          const r = brauche(hier, f[0]),
+            pf = lies(join(hier, 'portale', f[2] + '.json'), 8192)?.seite,
+            seite = stil.liesSeite(hier, typeof pf === 'string' ? pf.replace(/^\//, '') : f[2]);
+          if (seite) {
+            const s = stilVon(hier, r) ?? stil.leer(r.title);
+            if (['approved', 'published'].includes(x.status) && stil.lerneAus(s, seite, x.title)) {
+              setzeStil(hier, r, s);
+              console.log('Der Raum hatte noch keine festen Farben oder Schriften. Er übernimmt sie von dieser Seite.');
+            }
+            const m = stil.abgleich(s, seite);
+            if (m.length) console.log(`Passt noch nicht zum Stil des Raums:\n${m.map((z) => '- ' + z).join('\n')}`);
+          }
+        }
+        break;
+      }
+      case 'stil': {
+        const r = brauche(hier, f[0]),
+          s = stilVon(hier, r) ?? stil.leer(r.title),
+          was = f[1];
+        if (!was) {
+          console.log(stil.alsAuftrag(stilVon(hier, r), r.id).join('\n'));
+          break;
+        }
+        if (was === 'regel') {
+          if (!f[2]) throw new Error('Welche Regel?');
+          const x = stil.regel(s, {
+            text: f[2],
+            part: typeof o.teil === 'string' ? o.teil : null,
+            why: typeof o.weil === 'string' ? o.weil : '',
+            by: o.von === 'person' ? 'person' : 'agent',
+            instead: o.statt ?? null,
+          });
+          setzeStil(hier, r, s);
+          console.log(`r${x.nr} steht unter ${stil.TEILE[x.part].name}`);
+        } else if (was === 'weg') {
+          const x = s.rules.find((x) => x.nr === Number(String(f[2]).replace(/^r/, '')));
+          if (!x) throw new Error(`Regel ${f[2]} gibt es nicht`);
+          if (x.by === 'person' && o.von !== 'person')
+            throw new Error('Diese Regel hat der Mensch selbst gesagt. Weg damit nur, wenn er es sagt (--von person)');
+          s.rules = s.rules.filter((y) => y !== x);
+          setzeStil(hier, r, s);
+        } else if (was === 'wert') {
+          const l = f.slice(2);
+          if (!l.length) throw new Error('Welcher Wert? colors.primary=#1B2027');
+          for (const z of l) {
+            const i = z.indexOf('=');
+            if (i < 1) throw new Error('So geht es: colors.primary=#1B2027');
+            stil.setzeWert(s, z.slice(0, i), z.slice(i + 1));
+          }
+          setzeStil(hier, r, s);
+          const c = s.values.colors ?? {};
+          if (c.primary && c.neutral && stil.kontrast(c.primary, c.neutral) < 4.5)
+            console.log(`Achtung: primary auf neutral ist schwer lesbar (${stil.kontrast(c.primary, c.neutral).toFixed(1)}:1)`);
+        } else if (was === 'nimm') {
+          const p = resolve(f[2] ?? '');
+          if (!/\.md$/i.test(p) || !fs.existsSync(p) || fs.statSync(p).size > 262144) throw new Error('Welche DESIGN.md?');
+          const x = stil.ausText(fs.readFileSync(p, 'utf8'), r.title, 'result');
+          for (const [k, v] of Object.entries(x.values)) s.values[k] ??= v;
+          s.description ||= x.description;
+          if (!s.rest) s.rest = x.rest;
+          for (const y of x.rules) stil.regel(s, { ...y, instead: null });
+          setzeStil(hier, r, s);
+          console.log(`${x.rules.length} Regeln übernommen`);
+        } else if (was === 'pruef') {
+          const seite = stil.liesSeite(hier, f[2]);
+          if (!seite) throw new Error('Prüfen lassen sich .html, .css und .svg im Ordner des Raums');
+          const m = stil.abgleich(s, seite);
+          console.log(m.length ? m.map((z) => '- ' + z).join('\n') : 'Farben, Schrift und Lesbarkeit passen zum Stil.');
+          const nie = s.rules.filter((x) => x.part === 'never' && x.by !== 'template');
+          if (nie.length) console.log(`Selbst ansehen:\n${nie.map((x) => `- ${x.text}`).join('\n')}`);
+          if (m.length) process.exit(1);
+        } else throw new Error('stil <raum> [regel|weg|wert|nimm|pruef]');
         break;
       }
       case 'agent': {
@@ -1236,13 +1428,18 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
         fs.writeFileSync(
           p,
           JSON.stringify(
-            alsDatei(brauche(hier, f[0]), typeof o.als === 'string' ? o.als : '', typeof o.lizenz === 'string' ? o.lizenz : ''),
+            alsDatei(
+              brauche(hier, f[0]),
+              typeof o.als === 'string' ? o.als : '',
+              typeof o.lizenz === 'string' ? o.lizenz : '',
+              stil.zumMitgeben(stilVon(hier, brauche(hier, f[0]))),
+            ),
             null,
             2,
           ) + '\n',
         );
         console.log(
-          `${p}\nDarin steht, wie der Raum arbeitet: Name, Zweck, Aussehen, Formate, Agenten. Nicht darin: Karte, Dateien, Ergebnisse.`,
+          `${p}\nDarin steht, wie der Raum arbeitet: Name, Zweck, Aussehen, Stil, Formate, Agenten. Nicht darin: Karte, Dateien, Ergebnisse, Gespräch.`,
         );
         break;
       }

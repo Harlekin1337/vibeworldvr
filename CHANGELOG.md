@@ -2,6 +2,12 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.8.2
+- Lift your left wrist, look at the watch and speak to your AI. Lower the arm and the sentence is sent. [Speaking and listening](docs/voice.md).
+- The room can read the answers aloud, on your PC and without a service on the net. The better voice is a separate download.
+- Every room has a [style](docs/rooms.md#style): a `design.md` that says how things in it look, sound and are made. A new room asks up to three questions about it, and it grows with what you say. A style rule that your AI reports counts as yours only if you really said it.
+- Orb or raven can come along into every room.
+
 ## 28 December 2026, 0.8.1
 - You start in a white room. Every door is a saved room, and a new one begins with a sentence. [Rooms](docs/rooms.md) can be handed on as a file.
 - One pause for all rooms: the face of the watch, a stick held in, a flat hand, or Esc. It shows the controls and leads back to the white room, even if a part of the room fails. [Controls](docs/controls.md).

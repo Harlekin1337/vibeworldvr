@@ -26,11 +26,23 @@ const LESEN = [
   '/kern/raum.js',
   '/landschaft.json',
   '/raeume.json',
+  '/stimme',
 ];
 const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille', '/landschaft', '/raeume'];
 const SCHREIBEN = [
   ...['/leistung', '/fehler', '/werkstatt/da', '/werkstatt/wo', '/werkstatt/stufe', '/werkstatt/antwort', '/runde/los', '/runde/entwurf'],
-  ...['/runde/zurueck', '/portale/tu', '/portale/zu', '/portale/auf', '/portale/sprache', '/konzept', '/stille', '/landschaft', '/raeume'],
+  ...[
+    '/runde/zurueck',
+    '/portale/tu',
+    '/portale/zu',
+    '/portale/auf',
+    '/portale/sprache',
+    '/konzept',
+    '/stille',
+    '/landschaft',
+    '/raeume',
+    '/stimme',
+  ],
 ];
 const status = async (...a) => (await frag(...a)).status;
 

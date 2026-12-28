@@ -32,6 +32,7 @@ A room remembers one undertaking: what it is about, what goes in, what should co
 | `agents[].id` | `companion researcher builder writer checker`, or your own with `task`, `takes`, `gives` |
 | `look.mood` | `nacht nebel polar sterne` |
 | `look.shape` | `orb rabe loewe galaxie schwarm` |
+| `look.company` | `true` or `false`: does the being come along. Left out: yes, except in a quiet room |
 | `uid` | drawn once by the program, travels with the file. Leave it out when you write one by hand |
 | `license` | chosen by you, for instance `CC-BY-4.0` |
 | `basedOn` | the rooms this one was made from, oldest first, each with `uid`, `title`, `by`, `license` |
@@ -40,6 +41,20 @@ A room remembers one undertaking: what it is about, what goes in, what should co
 | `actions` | a new `label` (24 characters) or `"off": true` for an action of the type, never a key |
 
 A file is at most 64 KB. Unknown fields are dropped, and the room says which.
+
+## Style
+
+`raeume/<id>/design.md` says how things in a room look, sound and are made, so that whatever is built there later fits. It is a [DESIGN.md](https://github.com/google-labs-code/design.md) with four more headings: Light, Materials, Sound and Approach. A new room asks up to three questions, each can be skipped, and no AI is needed for that. After that the file grows with what you say ("darker", "less") and with what you approve. You see it as sentences in the plan of the room and can change every one of them.
+
+```
+node raeume.mjs stil <room>                                   the style as text
+node raeume.mjs stil <room> regel "rule" --weil "their words" --teil light --von person
+node raeume.mjs stil <room> wert colors.primary=#1B2027 typography.h1.fontFamily=Inter
+node raeume.mjs stil <room> pruef <file.html>                 colours, fonts and contrast compared with it
+node raeume.mjs stil <room> nimm <DESIGN.md>                  take over one that exists
+```
+
+In a room file it travels as `design` with `values` and `rules`, without your reasons. A variant takes it along. The style of somebody else's room reaches an agent only as a quotation.
 
 ## What a file cannot do
 

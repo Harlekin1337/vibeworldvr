@@ -123,7 +123,11 @@ export async function baueKi(szene, klang) {
     let x = m.x,
       z = m.z;
     const min = { loewe: 2.7, rabe: 2.1 }[name];
-    if (min) {
+    if (min && ki.nurRechts) {
+      const w = ki.blickrichtung - 0.74;
+      x = gast.x - Math.sin(w) * 2.9;
+      z = gast.z - Math.cos(w) * 2.9;
+    } else if (min) {
       const d = Math.max(0.01, Math.hypot(x - gast.x, z - gast.z));
       if (d < min) {
         x = gast.x + ((x - gast.x) / d) * min;
@@ -489,6 +493,11 @@ export async function baueKi(szene, klang) {
         return;
       }
       wunsch = name;
+    },
+    // beside the visitor at once: when the world around him changes, nobody has to walk there
+    neben(gast) {
+      stand.copy(gast);
+      if (jetzt === 'rabe' || jetzt === 'loewe') hinstellen(jetzt, gast);
     },
     sofort(name) {
       F.beginne(G[name]);

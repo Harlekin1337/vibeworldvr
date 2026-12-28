@@ -35,6 +35,7 @@ export function baueUhr(welt, szene) {
     ruf: { value: 0 },
     uhr: { value: 0 },
     verbunden: { value: 0 },
+    laut: { value: 0 },
     farbe: { value: Array.from({ length: PLAETZE }, () => new THREE.Vector4()) },
   };
   const ring = new THREE.Points(
@@ -47,8 +48,8 @@ export function baueUhr(welt, szene) {
       blending: THREE.AdditiveBlending,
       uniforms: u,
       // a fine circle of sparks lying on the wrist, and on it one light for each piece of work
-      vertexShader: `attribute vec4 wer; uniform float pix,uhr,da,ruf,verbunden; uniform vec4 farbe[${PLAETZE}]; varying vec3 f; void main(){ vec3 P,c; float h,gr=1.,auf=max(da,ruf);
-      if(wer.x<.5){ float a=wer.y*6.28318+uhr*.10, r=.031*(.55+.45*auf)+(wer.z-.5)*(wer.w-.5)*.007; P=vec3((wer.w-.5)*.003,cos(a)*r,sin(a)*r); c=mix(mix(vec3(.55,.55,.70),vec3(1.,.66,.34),verbunden),vec3(1.,.50,.08),ruf); h=auf*(.30+.55*wer.z+.5*ruf*(.5+.5*sin(uhr*5.))); }
+      vertexShader: `attribute vec4 wer; uniform float pix,uhr,da,ruf,verbunden,laut; uniform vec4 farbe[${PLAETZE}]; varying vec3 f; void main(){ vec3 P,c; float h,gr=1.,auf=max(da,ruf);
+      if(wer.x<.5){ float a=wer.y*6.28318+uhr*.10, r=.031*(.55+.45*auf)*(1.+.22*laut)+(wer.z-.5)*(wer.w-.5)*.007; P=vec3((wer.w-.5)*.003,cos(a)*r,sin(a)*r); c=mix(mix(vec3(.55,.55,.70),vec3(1.,.66,.34),verbunden),vec3(1.,.50,.08),ruf); h=auf*(.30+.55*wer.z+.5*ruf*(.5+.5*sin(uhr*5.))+1.3*laut); }
       else { int i=int(wer.x-.5); vec4 k=farbe[i]; float a=.5236+float(i)*1.0472; bool kern=wer.y<.5; vec3 s=vec3(wer.z-.5,wer.w-.5,fract(wer.z*7.)-.5)*(kern?0.:.009); P=vec3(.002,cos(a)*.031,sin(a)*.031)+s; c=k.rgb; h=k.a*da*(kern?1.7:.6*(.6+.4*sin(uhr*4.+wer.y))); gr=kern?5.5:1.; }
       vec4 e=modelViewMatrix*vec4(P,1.); gl_Position=projectionMatrix*e; float px=.0011*gr*projectionMatrix[1][1]*pix/max(-e.z,.08); gl_PointSize=clamp(px,1.5,48.); f=c*h; if(h<.004) gl_Position=vec4(0.,0.,9.,1.); }`,
       fragmentShader: `varying vec3 f; void main(){ vec2 p=gl_PointCoord-.5; float d=dot(p,p); if(d>.25) discard; gl_FragColor=vec4(f*(exp(-d*22.)*.7+exp(-d*110.)),1.); ${AUSGABE} }`,
@@ -107,10 +108,31 @@ export function baueUhr(welt, szene) {
   // from the bottom up, so that the words begin right above the wrist whatever their number
   const schreibe = (lage, kopf) => {
     const alle = [...lage.arbeiten].sort((a, b) => (b.zustand === 'braucht') - (a.zustand === 'braucht') || (b.seit ?? 0) - (a.seit ?? 0)),
-      j = JSON.stringify([kopf, alle.map((a) => [a.id, a.zustand, a.titel, a.was]), lage.verbunden, lage.stimme]);
+      j = JSON.stringify([kopf, kopf?.nur ? 0 : alle.map((a) => [a.id, a.zustand, a.titel, a.was]), lage.verbunden, lage.stimme]);
     if (j === steht) return;
     steht = j;
-    const zeilen = kopf ? [{ f: KOPF, h: 74, c: kopf.wartet ? SCHRIFT.braucht : '#fff6e8', t: kopf.text }] : [],
+    if (kopf?.nur) {
+      s.font = TITEL;
+      const w = kopf.text.split(' '),
+        z2 = [''];
+      while (w.length) {
+        const n = w.pop(),
+          t = z2[0] ? n + ' ' + z2[0] : n;
+        if (s.measureText(t).width <= PLATZ) z2[0] = t;
+        else if (z2.length < 2) z2.unshift(n);
+        else {
+          z2[0] = '… ' + z2[0];
+          break;
+        }
+      }
+      alle.length = 0;
+      kopf = { ...kopf, zeilen: z2 };
+    } // while he speaks into it, the watch shows his words and nothing else, the newest at the end
+    const zeilen = kopf?.nur
+        ? kopf.zeilen.map((t) => ({ f: TITEL, h: 64, c: SCHRIFT.braucht, t }))
+        : kopf
+          ? [{ f: KOPF, h: 74, c: kopf.wartet ? SCHRIFT.braucht : '#fff6e8', t: kopf.text }]
+          : [],
       mehr = alle.length > 3 ? alle.length - 3 : 0;
     for (const a of alle.slice(0, 3)) {
       s.font = WAS;
@@ -131,18 +153,20 @@ export function baueUhr(welt, szene) {
       );
     }
     if (!alle.length && !kopf) zeilen.push({ f: TITEL, h: 66, c: '#fff6e8', t: T('Gerade läuft nichts') });
-    const stimme = lage.stimme
-      ? T('Stimme verbunden')
-      : lage.verbunden
-        ? T('Gespräch erkannt, Stimme noch nicht gehört')
-        : T('Stimme nicht verbunden');
-    zeilen.push({
-      f: WAS,
-      h: 52,
-      c: '#c4bfd2',
-      t: (mehr ? T('+ {0} weitere', mehr) + ' · ' : '') + stimme,
-      punkt: lage.stimme ? '#ffb877' : '#77738a',
-    });
+    if (!kopf?.nur) {
+      const stimme = lage.stimme
+        ? T('Stimme verbunden')
+        : lage.verbunden
+          ? T('Gespräch erkannt, Stimme noch nicht gehört')
+          : T('Stimme nicht verbunden');
+      zeilen.push({
+        f: WAS,
+        h: 52,
+        c: '#c4bfd2',
+        t: (mehr ? T('+ {0} weitere', mehr) + ' · ' : '') + stimme,
+        punkt: lage.stimme ? '#ffb877' : '#77738a',
+      });
+    }
     s.clearRect(0, 0, W, H);
     s.textBaseline = 'alphabetic';
     s.shadowColor = '#04030c';
@@ -329,7 +353,8 @@ export function baueUhr(welt, szene) {
     worte,
     tasten,
     mitte,
-    still: false,
+    hoert: 0,
+    /* how loud he is while the watch listens, 0 = it does not */ still: false,
     leise: false,
     hell: false,
     /* hell: he stands in the white room */ echt: { gelenk: null, finger: null }, // echt: the real joints of bare hands, once somebody knows them: gelenk { ort, aussen, arm } of the wearing hand, finger = tip of the other one
@@ -400,7 +425,8 @@ export function baueUhr(welt, szene) {
       if (ruht && !offen) blickt = 0;
       u.da.value = zu(u.da.value, offen ? 1 : 0, dt, offen ? 9 : 11);
       u.ruf.value = zu(u.ruf.value, ruf > 0 && !offen ? 1 : 0, dt, 4);
-      u.verbunden.value = zu(u.verbunden.value, lage.stimme ? 1 : 0, dt, 3);
+      u.verbunden.value = zu(u.verbunden.value, lage.stimme || this.hoert ? 1 : 0, dt, this.hoert ? 9 : 3);
+      u.laut.value = zu(u.laut.value, this.hoert, dt, 14);
       ring.visible = Math.max(u.da.value, u.ruf.value) > 0.01;
       ring.position.copy(mitte);
       ring.quaternion.copy(dreh);

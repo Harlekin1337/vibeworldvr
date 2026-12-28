@@ -41,7 +41,7 @@ To do it by hand, see [Getting started](#getting-started).
 
 VibeWorldVR is a translation layer. It displays what you and your AI are working on, and the AI changes the room by writing small files into this folder. You need your own agent and account, and its provider bills the usage. Without an AI you can look around, fly through the universe and create the built-in objects.
 
-You can talk to your AI in its own app, outside the room, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for each sentence you say in a room. There it only gets the files of that room and can neither run commands nor change anything.
+You can talk to your AI in its own app, outside the room, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for each sentence you say in a room. In the headset you lift your left wrist, look at the watch and speak, and the room can [read the answer aloud](docs/voice.md). The AI only gets the files of that room and can neither run commands nor change anything.
 
 | | Works in this folder | Answers inside the room |
 |---|---|---|
@@ -53,7 +53,7 @@ You can talk to your AI in its own app, outside the room, or let it answer insid
 
 ## What you can do
 
-**Rooms.** A room remembers one project: its purpose, its files, its map and the conversation. Say what you want to do and a new one appears. A room can be [handed on as a file](docs/rooms.md) without what lies in it.
+**Rooms.** A room remembers one project: its purpose, its files, its map and the conversation. Say what you want to do and a new one appears. It also remembers its [style](docs/rooms.md#style), so that new things fit to what is there. A room can be [handed on as a file](docs/rooms.md) without what lies in it.
 
 **Mind map and questions.** Your agent adds a point for each idea while you talk. If a new idea contradicts an older one, the older one turns orange and shows the reason. Questions appear as two to four glowing answers, and the map shows what each choice would change.
 
@@ -100,7 +100,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 ## What has been tested
 
 - **In a real Quest 3**, through Virtual Desktop: up to version 6.5. It felt smooth, but mostly ran at 65 frames per second instead of 72. I don't know why yet.
-- **Only in an emulated Quest 3:** everything newer. That includes the white room, the pause, the universe, landscapes, rounds, the quiet room and the English version.
+- **Only in an emulated Quest 3:** everything newer. That includes the white room, the pause, speaking by lifting the wrist, reading aloud, the universe, landscapes, rounds, the quiet room and the English version.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **The rules of the quiet room** were tried in eight conversations in which an AI played the person, never with a real one.
 - **Windows, Linux and macOS:** with every change, [automatic tests](https://github.com/Harlekin1337/vibeworldvr/actions/workflows/tests.yml) start the server, open the room in Chrome without a headset and show a portal.
@@ -112,7 +112,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 - On Windows, `draht.ps1` measures how loud the app using your microphone is, so that the companion can move while your AI speaks. It does not record or send audio. If you do not want that, delete the file.
 - Your rooms, with the files you put in and what was said there, are in `raeume/`. With `node agent.mjs` running, the provider of your AI receives what you say in a room and the files in it. OpenCode can use free models whose providers [may keep what you send](https://opencode.ai/docs/zen/), so choose the model yourself.
 - `du/about-me.md`, if your agent keeps it, stays in this folder too. But an agent that runs on a company's servers reads it there, like everything you tell it.
-- Portals open websites in a separate Chrome profile without your logins. "Search" recognises speech on your PC and sends the resulting text to DuckDuckGo.
+- Portals open websites in a separate Chrome profile without your logins. Speech is recognised on your PC. "Search" sends the resulting text to DuckDuckGo.
 
 ## Contributing
 

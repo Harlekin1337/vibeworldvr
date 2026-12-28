@@ -135,6 +135,13 @@
         opacity: 0.3;
         transition: opacity 0.4s;
       }
+      body.weiss #hallo.oben {
+        left: 24px;
+        top: 20px;
+        bottom: auto;
+        transform: none;
+        width: auto;
+      }
       #hallo.still:hover,
       #hallo.still:focus-within {
         opacity: 1;
@@ -353,7 +360,8 @@
       // Without the little server (GitHub Pages, any web host) the room runs by itself. What needs the server stays silent instead of asking in vain.
       if (!stand) {
         const alt = window.fetch,
-          nurMitServer = /\/(leistung|fehler|threads|portale|werkstatt|konzept|(?:stille|raeume|landschaft)(?:\.json)?)(\/[\w/-]*)?$/;
+          nurMitServer =
+            /\/(leistung|fehler|threads|portale|werkstatt|konzept|stimme|(?:stille|raeume|landschaft)(?:\.json)?)(\/[\w/-]*)?$/;
         window.fetch = (u, o) =>
           typeof u === 'string' && nurMitServer.test(new URL(u, location.href).pathname)
             ? Promise.resolve(new Response('null', { status: 404 }))
@@ -454,13 +462,22 @@
           const redet = !h.an && raum.gespraech.moeglich;
           $('hallo').classList.toggle('da', !raum.welt.session && (h.an ? drin || a !== 'tueren' : drin && redet));
           $('hallo').classList.toggle('still', raum.stille.an && !h.an);
-          const s = redet || a === 'neu' || a === 'plan';
+          $('hallo').classList.toggle('oben', a === 'tueren');
+          const s = redet || a === 'neu' || a === 'plan' || a === 'stil';
           $('satz').hidden = $('ab').hidden = !s;
           $('gib').hidden = a !== 'plan';
-          $('datei').hidden = a === 'neu';
+          $('datei').hidden = a === 'neu' || a === 'stil';
           $('datei').textContent = T(redet || a === 'plan' ? 'Datei hineingeben' : 'Raum aus Datei hinzufügen');
           $('satz').placeholder = T(
-            redet ? 'Sag deinem Agenten etwas' : a === 'neu' ? 'Was soll hier entstehen?' : 'Etwas hineingeben: Gedanke oder Link',
+            redet
+              ? 'Sag deinem Agenten etwas'
+              : a === 'neu'
+                ? 'Was soll hier entstehen?'
+                : a === 'stil'
+                  ? h.fragt
+                    ? 'Deine Antwort'
+                    : 'Wie soll es hier sein?'
+                  : 'Etwas hineingeben: Gedanke oder Link',
           );
         };
         setInterval(inHalle, 200);

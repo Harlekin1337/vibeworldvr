@@ -303,6 +303,7 @@ const beiGast = (o, ki, r, aus) => {
     min = ki.zeigt ? 0.62 : 0.2;
   let d = klemm(winkel(Math.atan2(ki.stand.x - o.x, ki.stand.z - o.z) - w), -0.55, 0.55);
   if (Math.abs(d) < min) d = d < 0 ? -min : min;
+  if (ki.nurRechts) d = -0.74;
   return aus.set(ki.stand.x - Math.sin(w + d) * r, 0, ki.stand.z - Math.cos(w + d) * r);
 };
 // how far beside the visitor's line of sight something is (0 = straight ahead)
@@ -520,7 +521,7 @@ export class Loewe {
       }
     } else if (this.uhr < 0 || (this.wahl < 0 && (weit > 7.5 || weit < 1.7))) {
       const r = 2.9 + Math.random() * 1.9,
-        w = ki.blickrichtung + (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.9);
+        w = ki.blickrichtung + (ki.nurRechts || Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.9);
       this.ziel.set(ki.stand.x - Math.sin(w) * r, 0, ki.stand.z - Math.cos(w) * r);
       this.uhr = weit > 7.5 ? 3 : 26 + Math.random() * 30;
       this.wahl = weit > 7.5 ? 1.2 : 4;
@@ -1054,7 +1055,9 @@ export class Rabe {
       f[0] = f[1] = 0;
   }
   sitzplatz(gast, ki) {
-    const w = ki.blickrichtung + (Math.random() < 0.5 ? -1 : 1) * (0.15 + 0.8 * Math.random()),
+    const w =
+        ki.blickrichtung +
+        (ki.nurRechts || Math.random() < 0.5 ? -1 : 1) * ((ki.nurRechts ? 0.68 : 0.15) + (ki.nurRechts ? 0.25 : 0.8) * Math.random()),
       r = 2.2 + 1.1 * Math.random();
     this.platz.set(ki.stand.x - Math.sin(w) * r, 0, ki.stand.z - Math.cos(w) * r);
     this.platz.y = boden(this.platz.x, this.platz.z);

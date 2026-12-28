@@ -154,12 +154,25 @@ export function baueZuruf(
         }
       }, ms);
     };
+  let schliesst = null,
+    kann = true; // schliesst: ends the sentence now, with what was heard; kann: false once it is known that this browser cannot listen at all
   const api = {
     gelernt,
     get lauscht() {
       return !!r;
     },
+    get kann() {
+      return kann;
+    },
+    get laut() {
+      return eigen?.laut() ?? 0;
+    },
     zeiten: null,
+    // he is done speaking (the arm went down): the words already on their way are still waited for, nothing new is listened to
+    fertig() {
+      if (schliesst) schliesst();
+      else api.ende();
+    },
     // one sentence for another part of the room: { zeig(words, reallyHeard), bereit(), fertig(sentence), leer(why) }. Nothing is searched, no command is carried out
     satz(f) {
       if (r) api.ende();
@@ -172,6 +185,7 @@ export function baueZuruf(
       f?.leer?.();
       gang++;
       clearTimeout(ruhe);
+      schliesst = null;
       schluss?.();
       schluss = null;
       const x = r;
@@ -191,6 +205,7 @@ export function baueZuruf(
         noch = () => z === gang && !tot;
       zeig(T('Moment …'), ' ');
       if (!Erkenner?.available) {
+        kann = false;
         halt(z, T('Der Raum kann hier nicht selbst zuhören. Sag es mir einfach im Gespräch.'));
         return false;
       }
@@ -200,6 +215,7 @@ export function baueZuruf(
       );
       if (!noch()) return false;
       if (erlaubt === 'denied' || (erlaubt === 'prompt' && document.hidden)) {
+        kann = false;
         halt(z, T('Das Mikrofon ist für den Raum noch nicht erlaubt.'));
         return false;
       }
@@ -209,9 +225,11 @@ export function baueZuruf(
       } catch {}
       if (!noch()) return false;
       if (da === 'unavailable') {
+        kann = false;
         halt(z, T('Deutsch versteht der Raum hier noch nicht. Sag es mir einfach im Gespräch.'));
         return false;
       }
+      kann = true;
       if (da !== 'available') {
         zeig(T('Ich lade einmalig die deutsche Spracherkennung auf diesen PC …'), ' ');
         const ok = await Promise.race([Erkenner.install(WAHL).catch(() => false), new Promise((f) => setTimeout(f, 180000, false))]);
@@ -282,6 +300,7 @@ export function baueZuruf(
           localStorage.setItem('zuruf-weg', spuren.at(-1).weg);
         } catch {}
         melde('verstanden');
+        schliesst = null;
         if (fuer) {
           const f = fuer;
           fuer = null;
@@ -333,17 +352,32 @@ export function baueZuruf(
         e.continuous = false;
         e.maxAlternatives = 1;
         const gilt = () => r === e && noch() && !fertig;
+        let zuEnde = false;
         const geduld = (x) => {
+          if (zuEnde) return;
           clearTimeout(ruhe);
           ruhe = setTimeout(() => {
             if (gilt()) {
               if (satz) fuehre(e);
+              else if (fuer?.leise && !v.speechstart && !(v.pegel > 0.1)) api.ende(); /* he only looked at the watch and said nothing */
               else {
                 v.taub = true;
                 weiter(n, e);
               }
             }
           }, x);
+        };
+        schliesst = () => {
+          if (!gilt() || zuEnde) return;
+          if (!satz && v.speechstart === undefined) return api.ende();
+          zuEnde = true;
+          clearTimeout(ruhe);
+          ruhe = setTimeout(() => {
+            if (gilt()) satz ? fuehre(e) : api.ende();
+          }, 1500);
+          try {
+            e.stop();
+          } catch {}
         };
         for (const x of ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'audioend', 'end'])
           e.addEventListener(x, () => {
@@ -352,7 +386,7 @@ export function baueZuruf(
               fuer?.bereit?.();
               zeig(n ? T('Ich höre jetzt anders zu. Sag es bitte noch einmal.') : T('Was möchtest du nachsehen?'));
               klang?.auf?.();
-              geduld(n ? 9000 : 7000);
+              geduld(n && !fuer?.leise ? 9000 : 7000);
             }
             if (x === 'speechstart' && gilt() && !satz) geduld(6000);
           });
@@ -374,13 +408,16 @@ export function baueZuruf(
             r = null;
             clearTimeout(ruhe);
             melde('nicht erlaubt');
+            kann = false;
             halt(z, T('Das Mikrofon ist für den Raum noch nicht erlaubt.'));
           } else if (satz) fuehre(e);
+          else if (zuEnde) api.ende();
           else weiter(n, e);
         };
         e.onend = () => {
           if (!gilt()) return;
           if (satz) fuehre(e);
+          else if (zuEnde) api.ende();
           else weiter(n, e);
         };
         r = e;

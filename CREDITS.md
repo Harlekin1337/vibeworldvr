@@ -13,6 +13,8 @@ The code of this room is MIT licensed (see `LICENSE`). These parts come from oth
 | DNA: structure 1BNA, Protein Data Bank (Drew et al. 1981) | `public/welten/universum/dna.bin` | CC0 |
 | Earth and its lights at night: NASA Blue Marble and Black Marble, by way of three-globe | `public/welten/universum` | public domain (NASA), package MIT |
 | Floor of the Atlantic: ETOPO1 (NOAA) and GMTED2010 (USGS), by way of the Terrain Tiles on AWS | `beispiele/landschaft` | public domain |
+| Voice for reading aloud: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 and the model Supertonic 3 by Supertone Inc. | **not included**, you load it yourself: `docs/voice.md` | Apache-2.0, model OpenRAIL-M, which forbids some uses |
+| Style file of a room | written by `stil.mjs` in the open format [DESIGN.md](https://github.com/google-labs-code/design.md) | nothing of it is contained here |
 | Radio stations | `public/sender.json` | only links to the public streams of the stations; nothing of them is contained here |
 
 `blood/funken.blood` is translated to WebAssembly (`public/kern/funken-wasm.js`) with [Blood](https://github.com/anomalyco/blood) 0.0.23 (MIT).

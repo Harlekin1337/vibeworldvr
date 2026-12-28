@@ -1,13 +1,13 @@
 // The white room. It is where everything begins: around the visitor stand the rooms he has made, each as a door through which one already sees into it, and one door that is still empty.
 // Through the empty one nothing changes at first: the doors go, the white stays, and one question stands in it. The answer makes a new room.
-// Three views, never two at once:  tueren (the doors) · neu (one question) · plan (what goes in, who works on it, what comes out, joined by threads).
+// Four views, never two at once:  tueren (the doors) · neu (one question) · stil (three more, then the style in sentences) · plan (what goes in, who works on it, what comes out, joined by threads).
 // White, but none that blinds: about four fifths of what the display can do, darker behind and below. Ink instead of light, because light cannot be seen on white.
 // What is shown comes from the server (raeume.mjs) through nimm(); what the visitor does goes back through `sende`. The rules of what fits to what are the server's own (raum-daten.mjs).
 import { THREE } from '../vendor/iwsdk.js';
 import { geteilt, mobil, RAUSCH, AUSGABE, AUGE } from './luft.js';
 import { baueSchrift } from './stille.js';
 import { STIMMUNGEN } from './umgebung/nebelsee.js';
-import { T } from './sprache.js';
+import { T, sprache } from './sprache.js';
 const V = THREE.Vector3,
   klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
   zu = (a, b, dt, t) => a + (b - a) * (1 - Math.exp(-dt * t)),
@@ -292,7 +292,10 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     gemalt = '',
     spalte = null,
     faedenDa = 0,
-    sichtbar = 0;
+    sichtbar = 0,
+    fragt = false,
+    regelNr = null,
+    anders = false;
   const fuss = new V(),
     _a = new V(),
     _b = new V(),
@@ -424,6 +427,9 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     offen = id;
     uhr = 0;
     spalte = null;
+    regelNr = null;
+    anders = false;
+    if (n !== 'stil') fragt = false;
     verankert = false;
     api.aufAnsicht?.(n, raumVon(id));
   };
@@ -460,6 +466,14 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         return true;
       });
     };
+  // it has a name now. A room that is quite new is asked for its style; one that was made like another has it already
+  const nachNamen = (id) => {
+    const r = raumVon(id);
+    if (r?.style?.open.length && !r.links.length && !r.guest) {
+      wechsle('stil', id);
+      fragt = true;
+    } else wechsle('plan', id);
+  };
   const neu = (like) => {
     if (ansicht !== 'neu' && offen === null && like == null) weggelegt = false;
     if (wartetAuf) return;
@@ -531,7 +545,15 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           'meldung',
           meldung,
           0,
-          ansicht === 'tueren' ? 0.86 : ansicht === 'neu' ? -0.36 : ansicht === 'liste' ? 0.97 : -1.03,
+          ansicht === 'tueren'
+            ? 0.86
+            : ansicht === 'neu'
+              ? -0.36
+              : ansicht === 'liste'
+                ? 0.97
+                : ansicht === 'stil' && fragt
+                  ? -0.56
+                  : -1.03,
           0.092,
           null,
           { breit: 2.3, zart: 0.15 },
@@ -698,6 +720,150 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       );
       return l;
     }
+    // the style: first the questions nobody has answered yet, one at a time; then the rules as sentences, each can be taken away or said differently
+    if (ansicht === 'stil') {
+      const s = r.style ?? { open: [], colors: [], fonts: [], rules: [], more: 0 },
+        tu = (x) => sende({ do: 'style', room: r.id, ...x }),
+        q = fragt ? s.open[0] : null;
+      if (q) {
+        const [frage, dazu] =
+          q === 'overview'
+            ? [T('Wie soll es sich hier anfühlen?'), T('Zum Beispiel: ruhig wie eine Bibliothek am Abend.')]
+            : q === 'colors'
+              ? [T('Welche Farben oder welches Vorbild magst du dafür?'), T('Zum Beispiel: Nachtblau und Gold, oder ein altes Notizbuch.')]
+              : [T('Was soll hier nie vorkommen?'), T('Zum Beispiel: keine grellen Farben, keine Werbung.')];
+        l.push(
+          wort(
+            'schritt',
+            T('Noch {0}, alles lässt sich später ändern', s.open.length === 1 ? T('eine Frage') : T('{0} Fragen', s.open.length)),
+            0,
+            0.66,
+            0.066,
+            null,
+            { breit: 2.3, zart: 0.5 },
+          ),
+          wort('frage', frage, 0, 0.42, q === 'colors' ? 0.135 : 0.18, null, { breit: 2.3 }),
+          wort('dazu', dazu, 0, 0.23, 0.08, null, { breit: 2.3, zart: 0.35 }),
+        );
+        if (q === 'overview')
+          [
+            ['dunkel', T('Ruhig und dunkel')],
+            ['hell', T('Hell und klar')],
+            ['warm', T('Warm und weich')],
+            ['kraeftig', T('Kräftig und verspielt')],
+          ].forEach(([k, t], i) =>
+            l.push(
+              wort('w-' + k, t, i % 2 ? 0.46 : -0.46, 0.03 - Math.floor(i / 2) * 0.15, 0.098, () => tu({ way: k, en: sprache === 'en' }), {
+                dick: 500,
+              }),
+            ),
+          );
+        if (api.sprich)
+          l.push(
+            wort('sprich', hoertGerade ? T('Fertig gesprochen') : T('Sprechen'), 0, q === 'overview' ? -0.36 : -0.14, 0.118, sprich, {
+              pille: true,
+            }),
+          );
+        l.push(
+          wort('weiter', T('Überspringen'), 0.46, -0.74, 0.082, () => tu({ skip: q }), { zart: 0.3 }),
+          wort('zurueck', T('Zum Bauplan'), -0.52, -0.74, 0.082, () => wechsle('plan'), { zart: 0.3 }),
+        );
+        return l;
+      }
+      const PART = {
+          overview: T('Gefühl'),
+          colors: T('Farben'),
+          typography: T('Schrift'),
+          layout: T('Abstände'),
+          shapes: T('Formen'),
+          motion: T('Bewegung'),
+          voice: T('Texte'),
+          light: T('Licht'),
+          material: T('Material'),
+          sound: T('Klang'),
+          approach: T('Vorgehen'),
+          never: T('Grenzen'),
+        },
+        kurz_ = (t, n) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + ' …' : t),
+        gew = s.rules.find((x) => x.nr === regelNr);
+      l.push(wort('titel', T('So ist es in „{0}“', r.title), 0, 0.9, 0.105, null, { breit: 2.3, dick: 500 }));
+      s.colors.forEach(([k, c], i) => {
+        const x = (i - (s.colors.length - 1) / 2) * 0.17,
+          lin = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        l.push(
+          wort('f-' + k, '●', x, 0.71, 0.15, null, { farbe: lin, breit: 0.62 }),
+          wort('fr-' + k, '○', x, 0.71, 0.15, null, { zart: 0.4, breit: 0.62 }),
+        );
+      });
+      if (!s.rules.length)
+        l.push(wort('leer', T('Noch nichts festgelegt. Sag, wie es hier sein soll.'), 0, 0.3, 0.092, null, { breit: 2.3, zart: 0.3 }));
+      s.rules.slice(0, 8).forEach((x, i) =>
+        l.push(
+          wort(
+            's:' + x.nr,
+            `${PART[x.part] ?? ''}: ${kurz_(x.text, 58)}`,
+            0,
+            0.52 - i * 0.135,
+            0.08,
+            () => {
+              regelNr = regelNr === x.nr ? null : x.nr;
+              anders = false;
+            },
+            { breit: 2.3, dick: x.nr === regelNr ? 600 : 400, zart: x.by === 'person' ? 0 : 0.35 },
+          ),
+        ),
+      );
+      if (gew) {
+        const w = [
+          [
+            T('Weg damit'),
+            () => {
+              regelNr = null;
+              tu({ drop: gew.nr });
+            },
+          ],
+          [
+            T('Anders sagen'),
+            () => {
+              anders = true;
+              sprich();
+            },
+          ],
+          ...(gew.by === 'person'
+            ? []
+            : [
+                [
+                  T('Ja, das gilt'),
+                  () => {
+                    regelNr = null;
+                    tu({ accept: gew.nr });
+                  },
+                ],
+              ]),
+        ];
+        w.forEach(([t, f], i) => l.push(wort('t-' + i, t, (i - (w.length - 1) / 2) * 0.56, -0.62, 0.08, f, { blau: true, breit: 0.62 })));
+      } else if (s.open.length)
+        l.push(
+          wort(
+            'fragen',
+            T('Lass mich fragen'),
+            0,
+            -0.62,
+            0.076,
+            () => {
+              fragt = true;
+            },
+            { zart: 0.3 },
+          ),
+        );
+      if (api.sprich)
+        l.push(wort('sprich', hoertGerade ? T('Fertig gesprochen') : T('Sprechen'), 0, -0.85, 0.118, sprich, { pille: true }));
+      l.push(
+        wort('zurueck', T('Zum Bauplan'), -0.72, -0.85, 0.08, () => wechsle('plan'), { zart: 0.3 }),
+        wort('los', r.guest ? T('Umsehen') : T('Betreten'), 0.72, -0.85, 0.08, () => betritt(r.id), { zart: 0.1 }),
+      );
+      return l;
+    }
     // the plan
     l.push(
       wort(
@@ -751,12 +917,14 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           ),
         ),
       );
-    else
+    else {
+      const s = r.style,
+        erst = s?.rules.find((x) => x.part === 'overview')?.text ?? s?.rules[0]?.text;
       l.push(
         wort(
           'art',
           T('Raumart: {0}', r.type ? T(RAUMART[r.type]) : T('Von selbst')),
-          0,
+          -0.46,
           0.615,
           0.07,
           () => {
@@ -764,7 +932,26 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           },
           { zart: 0.4 },
         ),
+        wort(
+          'stil',
+          T(
+            'Stil: {0}',
+            erst
+              ? erst.length > 24
+                ? erst.slice(0, 23).replace(/\s+\S*$/, '') + ' …'
+                : erst.replace(/[.]$/, '')
+              : s?.colors.length
+                ? T('Farben stehen fest')
+                : T('noch offen'),
+          ),
+          0.46,
+          0.615,
+          0.07,
+          () => wechsle('stil'),
+          { zart: 0.25 },
+        ),
       );
+    }
     for (const [s, x, kopf] of [
       ['in', -1.02, T('Hinein')],
       ['out', 1.02, T('Heraus')],
@@ -1064,7 +1251,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       for (const r of d.rooms) for (const k of ['title', 'purpose']) if (d.presets.some((p) => p[k] === r[k])) r[k] = T(r[k]);
       /* words he never changed since the preset follow his language */ if (offen && !raumVon(offen) && ansicht !== 'neu')
         wechsle('tueren', null);
-      if (ansicht === 'neu' && raumVon(offen) && !raumVon(offen).unnamed) wechsle('plan', offen);
+      if (ansicht === 'neu' && raumVon(offen) && !raumVon(offen).unnamed) nachNamen(offen);
       /* he said it here, or an AI that listens has named it */ if (an && war !== d.now && da > 0.9 && !gehtZu && d.now && war) {
         /* an AI has opened a room for him */ api.aufBetreten?.(raumVon(d.now));
         melde();
@@ -1113,6 +1300,15 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         if (!an) api.setze(true);
         wechsle('plan', id);
       }
+    },
+    stil(id) {
+      if (raumVon(id)) {
+        if (!an) api.setze(true);
+        wechsle('stil', id);
+      }
+    },
+    get fragt() {
+      return fragt && !!raumVon(offen)?.style?.open.length;
     }, // the plan of a room, from inside it
     // one sentence, spoken or written: in an empty room it says what the room is for, later it is something that goes in
     async sagt(text) {
@@ -1122,10 +1318,24 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         tauft = false;
         return sende({ do: 'title', room: id, text: String(text) });
       }
+      if (ansicht === 'stil') {
+        const s = raumVon(id)?.style,
+          q = fragt ? s?.open[0] : null,
+          x = {
+            do: 'style',
+            room: id,
+            text: String(text),
+            ...(q ? { q, en: sprache === 'en' } : anders && regelNr !== null ? { instead: regelNr } : {}),
+          };
+        anders = false;
+        regelNr = null;
+        return sende(x);
+      }
       const a = await sende({ do: 'say', room: id, text: String(text) });
       if (a) {
         sag(ansicht === 'plan' ? T('Liegt jetzt im Raum.') : '', ansicht === 'plan' ? 3 : 0);
-        if (ansicht === 'neu') wechsle('plan', id);
+        if (ansicht === 'neu' && raumVon(id) && !raumVon(id).unnamed)
+          nachNamen(id); /* otherwise as soon as the room has heard its name (nimm) */
       }
       return a;
     },

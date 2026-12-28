@@ -223,6 +223,7 @@ export function pruefe(roh, id = roh?.id) {
       mood: MOODS.includes(roh.look?.mood) ? roh.look.mood : null,
       shape: SHAPES.includes(roh.look?.shape) ? roh.look.shape : null,
       light: typeof roh.look?.light === 'number' && roh.look.light >= 0 && roh.look.light <= 1 ? roh.look.light : null,
+      ...(typeof roh.look?.company === 'boolean' ? { company: roh.look.company } : {}),
       ...welt(roh.look?.world),
     },
     wants: { in: nurAus(roh.wants?.in, INPUTS), out: nurAus(roh.wants?.out, OUTPUTS) },
@@ -432,7 +433,8 @@ export function wie(vorbild, id, jetzt = new Date().toISOString()) {
 }
 
 // ---- handing a room on. The file holds how a room works: name, purpose, look, formats, agents, names of skills and connections. It does not hold what lies in it: no map, no files, no results, no paths, no links to other rooms, no dates.
-export function alsDatei(r, by = '', license = '') {
+// design = the style of the room (stil.mjs), already without the reasons and dates
+export function alsDatei(r, by = '', license = '', design = null) {
   const satz = (t) => ohneOrt(t),
     o = r.origin,
     frueher = [...(o?.basedOn ?? []), ...(o && !r.guest ? [{ uid: o.uid, title: o.title, by: o.by, license: o.license }] : [])];
@@ -455,6 +457,15 @@ export function alsDatei(r, by = '', license = '') {
     ...(r.start?.length ? { start: r.start.map(satz) } : {}),
     skills: r.skills.map((s) => ({ name: s.name })),
     connections: r.connections.map((s) => ({ name: s.name })),
+    ...(design
+      ? {
+          design: {
+            ...design,
+            ...(design.description ? { description: satz(design.description) } : {}),
+            rules: design.rules.map((x) => ({ ...x, text: satz(x.text) })),
+          },
+        }
+      : {}),
   };
 }
 const ohneOrt = (t) =>
@@ -495,6 +506,7 @@ const KENNT = new Set([
     'start',
     'music',
     'places',
+    'design',
   ]),
   SONST = { pdf: 'document', table: 'data', website: 'page' };
 export function ausDatei(d, id, jetzt = new Date().toISOString()) {
@@ -572,7 +584,10 @@ export function eigenerAus(gast, id, jetzt = new Date().toISOString()) {
 }
 
 // ---- everything an AI has to know to go on in this room, as text. verwandte = the rooms it is linked to, karte = its map as text
-export function alsAuftrag(r, { rolle = null, verwandte = [], karte = '', neu = null, satz = null, gespraech = [], ordner = '' } = {}) {
+export function alsAuftrag(
+  r,
+  { rolle = null, verwandte = [], karte = '', neu = null, satz = null, gespraech = [], ordner = '', stil = [] } = {},
+) {
   const fremd = r.origin,
     wer = (x) =>
       fremd ? { ...x, name: ROLES[x.id]?.name ?? x.id, task: ROLES[x.id]?.task ?? 'Was diese Rolle tun soll, mit dem Nutzer klären.' } : x;
@@ -624,6 +639,7 @@ export function alsAuftrag(r, { rolle = null, verwandte = [], karte = '', neu = 
         .map(q),
     );
   } else if (r.questions?.length) z.push('', 'Startfragen: ' + r.questions.join(' '));
+  if (stil.length) z.push('', ...stil);
   if (gespraech.length) z.push('', '## Zuletzt gesagt', ...gespraech.map(wort));
   if (karte) z.push('', '## Die Karte', karte.trim());
   for (const v of verwandte)

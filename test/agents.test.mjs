@@ -88,6 +88,7 @@ test('the text of the files travels along, later only what is new', () => {
 test('an answer is understood with and without the form', () => {
   assert.equal(ausText('```json\n{"answer":"yes","points":[]}\n```').answer, 'yes');
   assert.deepEqual(ausText('Just a sentence.'), { answer: 'Just a sentence.', points: [] });
+  assert.deepEqual(ausText('{"answer":"a","style":[{"rule":"darker"}]}').style, [{ rule: 'darker' }]);
   assert.equal(ausText('{"answer":'), null);
   assert.equal(ausText(''), null);
 });

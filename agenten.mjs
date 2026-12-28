@@ -63,7 +63,8 @@ export function ausText(t) {
   for (const x of [s, s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)])
     try {
       const j = JSON.parse(x);
-      if (typeof j?.answer === 'string') return { answer: j.answer, points: Array.isArray(j.points) ? j.points : [] };
+      if (typeof j?.answer === 'string')
+        return { answer: j.answer, points: Array.isArray(j.points) ? j.points : [], style: Array.isArray(j.style) ? j.style : [] };
     } catch {}
   return s && !/^[[{`]/.test(s) ? { answer: s, points: [] } : null;
 }

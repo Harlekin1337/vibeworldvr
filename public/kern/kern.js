@@ -448,7 +448,10 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
       fuellt: blickt / MASS.blick,
       tafel: offen && seite === 'steuerung' ? { ...zeilen(d), worte: [T('In diesem Raum'), T('Bewegen'), T('Immer gleich')] } : null,
       kurz:
-        !offen && zeigt > 0 && drin()
+        !offen &&
+        zeigt > 0 &&
+        drin() &&
+        !haken.stumm?.() /* the words at the hands belong to the doors, not to what stands in their place */
           ? { zeilen: kurzZeilen(d), vr, L, R, haelt: uhrOffen() ? 0 : klemm(zeigt), hell: raum.type === 'hall' }
           : null,
       boden: boden ? { auf: bodenBlick / MASS.blick, text: T('Hierhin schauen: Pause'), hell: raum.type === 'hall' } : null,

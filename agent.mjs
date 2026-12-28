@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { liesRaum, offener } from './raeume.mjs';
+import { liesRaum, offener, merkeStil } from './raeume.mjs';
 import { trage, ARTEN } from './konzept.mjs';
 import { tu as inStille, liesStille } from './stille.mjs';
 import { kurz } from './raum-daten.mjs';
@@ -55,6 +55,37 @@ export const FORM = {
         },
       },
     },
+    style: {
+      type: 'array',
+      maxItems: 3,
+      description: 'Only when the person said how things in this room should look, sound, move or be made',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['rule', 'reason', 'part'],
+        properties: {
+          rule: { type: 'string', description: 'At most 180 characters, still makes sense in a month' },
+          reason: { type: 'string', description: 'Their own words' },
+          part: {
+            enum: [
+              'overview',
+              'colors',
+              'typography',
+              'layout',
+              'shapes',
+              'motion',
+              'voice',
+              'light',
+              'material',
+              'sound',
+              'approach',
+              'never',
+            ],
+          },
+          instead: { type: 'integer', description: 'Number of the rule this one replaces, or 0' },
+        },
+      },
+    },
   },
 };
 
@@ -76,7 +107,12 @@ Files
 Points for the map
 - Only finished thoughts, usually none or one. When files are new, the three to six statements that matter most for the purpose of the room.
 - Use the title of a point that exists already when the thought is the same. Never put into the mouth of the person what they did not say: your own ideas are "idea".
-- Nothing private about other people, no passwords.`;
+- Nothing private about other people, no passwords.
+
+The style of this room
+- The task says how things in this room look, sound and are made. Follow it. If a wish does not fit it, fulfil the wish and ask in one sentence whether it holds from now on.
+- When the person says how something should look, sound, move or be made ("darker", "less"), put it into "style" as a rule that still makes sense in a month, with their words as the reason. Nothing for a one-off exception.
+- If the task names open style questions and it fits, ask one of them, never several.`;
 
 // what is said to the person before an AI can speak for itself. sprache.txt decides, else the language of this computer
 const deutsch = () => {
@@ -245,6 +281,7 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
   const wort = kurz(String(a.answer ?? '').replace(/[*_#`]/g, ''), 420);
   if (!wort) throw new Error('leere Antwort');
   const n = trageEin(hier, liesRaum(hier, id), a.points, `agent-${Date.now().toString(36)}`);
+  for (const s of (Array.isArray(a.style) ? a.style : []).slice(0, 3)) merkeStil(hier, id, s);
   await sag(wort);
   if (a.session)
     fs.writeFileSync(merk, JSON.stringify({ session: a.session, art, at, n: a.session === m.session || alt ? (m.n ?? 0) + 1 : 1 }));

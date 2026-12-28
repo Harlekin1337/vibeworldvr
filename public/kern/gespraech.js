@@ -77,7 +77,11 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     uhr = 0,
     abgewandt = 0,
     zeigt = 0,
-    nah = 0;
+    nah = 0,
+    wort = '',
+    gehoert = false,
+    entwurf = null,
+    mitHand = false;
   const ort = new V(),
     _a = new V(),
     _b = new V(),
@@ -89,6 +93,17 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     weg = () => {
       soll = NICHTS;
       blatt = [];
+      entwurf = null;
+    };
+  // what he said stands there for a moment before it goes: long enough to read it, and one gesture takes it back
+  const lege = (text) => {
+      entwurf = { text, t: klemm(1.4 + 0.022 * text.length, 1.8, 4) };
+      zeig('ich', text, 1e9, mitHand ? T('Geht gleich ab. Die flache Hand verwirft.') : T('Geht gleich ab. B verwirft.'));
+    },
+    schicke = () => {
+      const e = entwurf;
+      entwurf = null;
+      if (e) api.sag(e.text);
     };
   const rolle = (id) => T(halle.jetzt?.agents.find((a) => a.id === id)?.name ?? id ?? ''),
     blaettere = () => {
@@ -116,6 +131,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     if (neu.length && !hoert && !halle.an) {
       gesehen = neu.at(-1).nr;
       meine = null;
+      api.aufAntwort?.(neu.map((x) => x.text).join(' '));
       klang?.tipp?.();
       if (stille.an) {
         weg();
@@ -136,7 +152,8 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
   };
   const api = {
     ort,
-    get moeglich() {
+    aufAntwort: null,
+    /* somebody who reads it aloud */ get moeglich() {
       const r = halle.jetzt;
       return !!r && !r.guest && !halle.an && halle.erreichbar;
     },
@@ -146,8 +163,28 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     get denkt() {
       return soll.art === 'denkt';
     },
+    /* the being moves as if it were saying the answer, about as long as reading it aloud would take */ get redet() {
+      if (jetzt.art !== 'antwort' || soll !== jetzt || jetzt.alter > klemm(jetzt.text.length * 0.055, 1, 9)) return 0;
+      const t = jetzt.alter;
+      return klemm(0.34 + 0.3 * Math.sin(t * 13.1) * Math.sin(t * 3.7) + 0.16 * Math.sin(t * 7.9));
+    },
     get hoert() {
       return hoert;
+    },
+    get entwurf() {
+      return entwurf?.text ?? null;
+    },
+    /* the words so far, and whether there were any */ get wort() {
+      return wort;
+    },
+    get gehoert() {
+      return gehoert;
+    },
+    fertig() {
+      if (hoert) zuruf.fertig();
+    },
+    still() {
+      if (hoert) zuruf.ende();
     },
     get text() {
       return soll.text ?? '';
@@ -171,24 +208,38 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       return true;
     },
     // one ear for everything: what is a command of the room is carried out, "such nach …" looks on the net, the rest is meant for the agent
-    sprich() {
+    sprich({ leise = false } = {}) {
       if (hoert) {
         zuruf.ende();
         return;
       }
-      hoert = true;
+      if (entwurf) schicke();
+      /* a new sentence never swallows the one before */ hoert = true;
       blatt = [];
-      zeig('hoert', T('Moment …'));
+      wort = '';
+      gehoert = false;
+      if (!leise) zeig('hoert', T('Moment …'));
       const aus = () => {
         hoert = false;
       };
       zuruf.satz({
-        zeig: (w, echt) => zeig('hoert', echt ? `„${w}“` : w),
-        bereit: () => zeig('hoert', T('Ich höre zu'), 1e9, T('„Such nach …“ sieht im Netz nach.')),
+        leise,
+        zeig: (w, echt) => {
+          if (echt) {
+            wort = w;
+            gehoert = true;
+          }
+          if (echt || !leise) zeig('hoert', echt ? `„${w}“` : w);
+        },
+        bereit: () => {
+          klang?.tipp?.();
+          zeig('hoert', T('Ich höre zu'), 1e9, T('„Such nach …“ sieht im Netz nach.'));
+        },
         leer: (w) => {
+          const kam = gehoert;
           aus();
-          if (w) zeig('leer', w, 6);
-          else weg();
+          if (w && (!leise || kam || !zuruf.kann)) zeig('leer', w, 6);
+          else if (soll.art === 'hoert') weg();
         },
         fertig: (satz) => {
           aus();
@@ -206,7 +257,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
             weg();
             return portal.oeffne(d.art === 'seite' ? { seite: d.seite } : { suche: d.suche });
           }
-          api.sag(satz);
+          lege(satz);
         },
       });
     },
@@ -232,8 +283,10 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       }
       return { weit: t, neu };
     },
-    bild(dt, gast, blick, { wesen = null, frei = true } = {}) {
+    bild(dt, gast, blick, { wesen = null, frei = true, hand = false } = {}) {
       uhr += dt;
+      mitHand = hand;
+      if (entwurf && !halle.an && (entwurf.t -= dt) < 0) schicke();
       zeigt -= dt;
       nimm();
       if (halle.an && soll.art) {
@@ -253,7 +306,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       const wechselt = jetzt !== soll,
         an = !wechselt && jetzt.art !== '' && frei && !stille.an;
       da = klemm(da + (an ? dt / 0.5 : -dt / 0.3));
-      if (wechselt && (da <= 0 || (jetzt.art === 'hoert' && soll.art === 'hoert'))) {
+      if (wechselt && (da <= 0 || (jetzt.art === soll.art && (soll.art === 'hoert' || soll.art === 'ich')))) {
         const vorher = jetzt.art;
         jetzt = soll;
         if (jetzt.art && !stille.an) {
@@ -309,7 +362,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     if (wesen) {
       const g = Math.atan2(wesen.x - gast.x, wesen.z - gast.z),
         d = Math.atan2(Math.sin(g - w), Math.cos(g - w));
-      if (Math.abs(d) < 1.1) w += klemm(d - Math.sign(d || 1) * 0.42, -0.45, 0.45);
+      if (Math.abs(d) < 1.1) w += klemm(d - Math.sign(d || 1) * 0.58, -0.45, 0.45);
     }
     ort.set(gast.x + Math.sin(w) * WEIT, gast.y - 0.4, gast.z + Math.cos(w) * WEIT);
     abgewandt = 0;
