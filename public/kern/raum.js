@@ -1,4 +1,4 @@
-// The VibeWorldVR room: puts place, AI, things, movement, music and menu together and runs them in one loop.
+// The room: puts place, AI, things, movement, music and menu together and runs them in one loop.
 import { World, SessionMode, createSystem, THREE } from '../vendor/iwsdk.js';
 import { geteilt, mobil, backeRausch } from './luft.js';
 import { baueOrt } from './umgebung/places.js'; // the place; every environment offers the same function
@@ -27,6 +27,7 @@ import { baueGespraech } from './gespraech.js';
 import { baueHeben } from './heben.js';
 import { baueVorlesen } from './vorlesen.js';
 import { baueWelten } from './welten.js';
+import { baueQuellen } from './quellen.js';
 import { baueKern } from './kern.js';
 import { baueFlug } from './flug.js';
 import { baueOrte } from './orte.js';
@@ -129,8 +130,9 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     gespraech = await werk.teil('gespraech', baueGespraech, [halle, stille, zuruf, portal], (s) =>
       baueGespraech(s, klang, { halle, stille, zuruf, portal }),
     ),
-    welten = await werk.teil('welten', baueWelten, [halle], (s) => baueWelten(maler, s, { klang, halle })),
+    welten = await werk.teil('welten', baueWelten, [halle], (s) => baueWelten(maler, s, { klang, halle, musik })),
     landschaft = await werk.teil('landschaft', baueLandschaft, [draht], (s) => baueLandschaft(s, klang, draht)),
+    quellen = await werk.teil('quellen', baueQuellen, [draht, halle], (s) => baueQuellen(maler, s, klang, draht, { halle })),
     kern = await werk.teil('kern', baueKern, [haende], (s) => baueKern(welt, s, { zeiger, haende, klang })),
     fuehrung = await werk.teil('fuehrung', baueFuehrung, [orte, flug, ki, hinweis], () =>
       baueFuehrung(
@@ -434,6 +436,16 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   const schnell = [
     sprechen,
     {
+      id: 'stille',
+      name: T('Stille'),
+      da: () => halle.jetzt?.type === 'quiet' && !stille.an,
+      tu: () => {
+        if (menue.offen) menue.schliesse();
+        threads.schliesse();
+        stille.setze(true);
+      },
+    }, // he looks at the map of a quiet room: the way back into the quiet
+    {
       id: 'threads',
       name: 'Threads',
       an: () => threads.offen,
@@ -510,6 +522,17 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       },
     }),
   ); // what may be said after touching "Suchen"
+  // in a saved quiet room its agent hears what he points at, as if he had said it, and the first question tells how one speaks here
+  stille.wort = (was) =>
+    gespraech.moeglich ? (gespraech.sag(was === 'weiter' ? T('Nächste Frage, bitte.') : T('Das genügt mir.')), true) : false;
+  stille.anleitung = () =>
+    !gespraech.moeglich
+      ? ''
+      : !welt.renderer.xr.isPresenting
+        ? T('Schreib unten, was dir durch den Kopf geht.')
+        : hebenAn && zuruf.kann
+          ? T('Heb die Uhr vor die Augen und sprich.')
+          : T('Tippe an der Uhr auf „Sprechen“.');
   // going into the quiet room: whatever is open or under way comes to an end first; music and lake grow quiet, the settings of the visitor stay as they are
   stille.aufWechsel = (an) => {
     if (an) {
@@ -522,6 +545,14 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     }
   };
   // a landscape grows in front of the visitor: whatever else stood there closes first. In the concept stage the map steps back, and comes again when the landscape is gone
+  // the study room: a question takes along what he reads, the answer stands beside it
+  gespraech.wo = () => quellen.wo;
+  gespraech.platz = (o) => quellen.platz(o);
+  quellen.fragen = () => gespraech.sprich();
+  zuruf.gelernt.unshift((t) => quellen.satz(t));
+  // flown to the view over the map only where the map is what he sees: not at the doors, not in a world of its own, not in the quiet, not among his sources
+  karte.frei = () =>
+    !halle.an && !welten.drin && !stille.an && !landschaft.offen && !['universe', 'music', 'study'].includes(halle.jetzt?.type);
   let karteWar = false;
   landschaft.aufWechsel = (an) => {
     if (an) {
@@ -632,6 +663,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     { id: 'werkstatt', geht: () => werkstatt.zuZu, tu: () => werkstatt.schliesse() },
     { id: 'menue', geht: () => menue.offen, tu: () => menue.schliesse() },
     { id: 'threads', geht: () => threads.offen, tu: () => threads.schliesse() },
+    { id: 'quellen', geht: () => quellen.offen && !halle.an && !stille.an, tu: () => quellen.zurueck() },
     { id: 'landschaft', geht: () => landschaft.offen && !stille.an, tu: () => landschaft.zu() },
     { id: 'orte', geht: () => orte.offen && !haende.karte, tu: () => orte.schliesse() },
     { id: 'karte', nurHand: true, geht: () => karte.offen && karte.weitWeg, tu: () => karte.zeig(null) },
@@ -672,6 +704,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         werkstatt,
         karte,
         landschaft,
+        quellen,
         stille,
         portal,
         dinge,
@@ -850,7 +883,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     }
     if (welten.drin && !portal.offen.length && !threads.offen) {
       if (menue.offen && z.start) menue.schliesse();
-      const q = menue.offen || (z.hand && haende.redet) ? null : welten.bediene(z);
+      const q = menue.offen || (z.hand && haende.redet) ? null : welten.bediene(z, haende);
       if (q?.gewaehlt) zeiger.puls(z, 0.5, 30);
       zeiger.zeige(z, q?.weit ?? 0, dt);
       if (!q) z.linie.visible = false;
@@ -896,6 +929,18 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         return null;
       }
     } // an open portal hides the map and the places behind it
+    if (quellen.da && !menue.offen && !sorte) {
+      const q = quellen.bediene(z.hand && haende.redet ? { ...z, start: false } : z);
+      if (q) {
+        if (q.neu) {
+          zeiger.puls(z, 0.15, 10);
+          klang.tipp();
+        }
+        if (q.gewaehlt) zeiger.puls(z, 0.5, 30);
+        zeiger.zeige(z, q.weit, dt);
+        return null;
+      }
+    } // the sources and the open page
     if (
       landschaft.offen &&
       !menue.offen &&
@@ -1042,7 +1087,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     },
     /* in the white room the watch speaks of the rooms, not of the threads */ raus = [
       sprechen,
-      { id: 'modus', name: T('Verlassen'), tu: () => stille.setze(false) },
+      { id: 'modus', name: T('Karte'), da: () => !!halle.jetzt && stille.daten.gehalten.length > 0, tu: () => tun.stufe('konzept') },
+      { id: 'raeume', name: T('Verlassen'), tu: () => (halle.jetzt ? kern.haken.weiss() : stille.setze(false)) },
       {
         id: 'menue',
         name: T('Menü'),
@@ -1208,6 +1254,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       karte,
       stille,
       landschaft,
+      quellen,
       menue,
       hinweis,
       halle,
@@ -1355,7 +1402,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       halle.an
         ? vorTueren.filter((p) => !p.da || p.da())
         : stille.an
-          ? raus
+          ? raus.filter((p) => !p.da || p.da())
           : [
               ...kern.funken,
               ...(welten.drin ? schnell.filter((p) => ['suchen', 'threads', 'menue'].includes(p.id)) : schnell).filter(
@@ -1446,11 +1493,12 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       rechts = welten.drin;
       ki.ki.blickrichtung = Math.atan2(-blick.x, -blick.z);
       ki.ki.nurRechts = rechts;
+      ki.ki.platz = welten.welt[welten.art]?.platz;
       ki.sofort(ki.gestalt);
       if (rechts) ki.neben(gast);
     }
     if (rechts && !hoer.fest && { orb: 1, galaxie: 1, schwarm: 1 }[ki.gestalt]) {
-      const w = ki.ki.blickrichtung - 0.66,
+      const w = ki.ki.blickrichtung - (welten.welt[welten.art]?.platz ?? 0.66),
         r = ki.gestalt === 'orb' ? 1.45 : 2.3;
       hoer.fest = (hoer.platz ??= new V()).set(gast.x - Math.sin(w) * r, gast.y - 0.16, gast.z - Math.cos(w) * r);
     }
@@ -1506,8 +1554,25 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       boden: gehen.rig.position.y,
       frei: !menue.offen,
     });
+    if (halle.an) {
+      karte.vergiss();
+      const y = gehen.rig.position.y;
+      if (halle.voll && y) {
+        gehen.rig.position.y = 0;
+        gast.y -= y;
+        halle.senke(y);
+      }
+    } // whoever comes from high above stands on the ground again, so that every room begins where it should
     halle.bild(dt, gast, blick, { vr: imVR, boden: gehen.rig.position.y, frei: !menue.offen });
-    welten.bild(kern.offen ? 0 : dt, { gast, blick, boden: gehen.rig.position.y, zoom: haende.zoom, tun: kern.tun });
+    welten.bild(kern.offen ? 0 : dt, { gast, blick, boden: gehen.rig.position.y, zoom: haende.zoom, tun: kern.tun, rede: hoer.rede });
+    if (quellen.da && kern.tun) for (const was of ['next-page', 'previous-page']) if (kern.tun.start(was)) quellen.tu(was);
+    quellen.bild(dt, gast, blick, {
+      da: halle.jetzt?.type === 'study' && !halle.an && !stille.an && !welten.drin,
+      darf: !menue.offen && !werkstatt.offen && !threads.offen && !portal.offen.length && werkstatt.stufen.stufe !== 'konzept',
+      land: landschaft.offen,
+      boden: gehen.rig.position.y,
+      redet: gespraech.offen,
+    });
     landschaft.bild(dt, gast, blick, {
       boden: gehen.rig.position.y,
       vr: imVR,
@@ -1582,6 +1647,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         if (r.gespraech && r.gespraech !== gespraech) gespraech.uebernimm(r.gespraech);
         if (r.welten && r.welten !== welten) welten.uebernimm(r.welten);
         if (r.landschaft && r.landschaft !== landschaft) landschaft.uebernimm(r.landschaft);
+        if (r.quellen && r.quellen !== quellen) quellen.uebernimm(r.quellen);
         fuehrung.uebernimm(r.fuehrung);
         erinnern.uebernimm(r.erinnern);
         holen.uebernimm(r.holen);

@@ -361,7 +361,7 @@
       if (!stand) {
         const alt = window.fetch,
           nurMitServer =
-            /\/(leistung|fehler|threads|portale|werkstatt|konzept|stimme|(?:stille|raeume|landschaft)(?:\.json)?)(\/[\w/-]*)?$/;
+            /\/(leistung|fehler|threads|portale|werkstatt|konzept|stimme|(?:stille|raeume|landschaft|quellen)(?:\.json)?)(\/[\w/-]*)?$/;
         window.fetch = (u, o) =>
           typeof u === 'string' && nurMitServer.test(new URL(u, location.href).pathname)
             ? Promise.resolve(new Response('null', { status: 404 }))

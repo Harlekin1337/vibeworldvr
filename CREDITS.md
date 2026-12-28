@@ -13,6 +13,9 @@ The code of this room is MIT licensed (see `LICENSE`). These parts come from oth
 | DNA: structure 1BNA, Protein Data Bank (Drew et al. 1981) | `public/welten/universum/dna.bin` | CC0 |
 | Earth and its lights at night: NASA Blue Marble and Black Marble, by way of three-globe | `public/welten/universum` | public domain (NASA), package MIT |
 | Floor of the Atlantic: ETOPO1 (NOAA) and GMTED2010 (USGS), by way of the Terrain Tiles on AWS | `beispiele/landschaft` | public domain |
+| Reading PDFs: [PDF.js](https://github.com/mozilla/pdf.js) 6.5.438 (Mozilla), with OpenJPEG, JBIG2 from PDFium, qcms, and the fonts Foxit and Liberation | `public/vendor/pdfjs`, unchanged, licence texts beside it | Apache-2.0; OpenJPEG BSD-2-Clause, PDFium and Foxit BSD-3-Clause, qcms MIT, Liberation OFL 1.1 |
+| Violins and cello of the music room: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), Versilian Studios | `public/welten/musik` | CC0, shortened, mixed to mono, levels matched. Piano and harp: `public/klang/QUELLEN.md`. The mountains are calculated by this project |
+| Example sources on the Atlantic: own texts and pictures, heights from ETOPO1 (NOAA) and GMTED2010 (USGS) | `beispiele/quellen` | CC0, heights public domain |
 | Voice for reading aloud: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 and the model Supertonic 3 by Supertone Inc. | **not included**, you load it yourself: `docs/voice.md` | Apache-2.0, model OpenRAIL-M, which forbids some uses |
 | Style file of a room | written by `stil.mjs` in the open format [DESIGN.md](https://github.com/google-labs-code/design.md) | nothing of it is contained here |
 | Radio stations | `public/sender.json` | only links to the public streams of the stations; nothing of them is contained here |

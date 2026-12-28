@@ -2,6 +2,15 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.8.9
+- Five doors from the start: the lake, the universe, and three new rooms. If you update, they appear once beside your own rooms, at most five doors in all. The rest is in the list, and you can put any of them away.
+- **Study room:** your PDFs, texts, tables and pictures as readable pages. You ask about a paragraph, and a quotation lights up only if the words really stand in the source. [Sources](docs/sources.md).
+- **Music room:** strings of light, and a landscape that grows out of what you play.
+- **Quiet room** as a door of its own. It keeps its question and your thoughts when you leave, and the AI that answers inside the room now follows [the rules for asking](docs/ask-me.md).
+- Fixed: the companion froze when you left a room while it was still changing its shape.
+- Fixed: the door of the universe closes behind you.
+- The download has grown by about 9 MB: PDF.js, and the sounds of the music room.
+
 ## 28 December 2026, README
 - Says which part of the project is written in the programming language Blood. The last traces of an old working title are gone from the code.
 

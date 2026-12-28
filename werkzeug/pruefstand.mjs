@@ -45,10 +45,10 @@ export async function pruefstand() {
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   server.stderr.on('data', (d) => (klage += d));
-  // node:http instead of fetch, because the tests also have to send a foreign Host and Origin
+  // node:http instead of fetch, because the tests also have to send a foreign Host and Origin. The limit is generous: beside a Chrome that draws without a graphics card a small test machine may let a program wait for many seconds
   const frag = (weg, { method = 'GET', headers = {}, body, strom = false } = {}) =>
     new Promise((ja, nein) => {
-      const q = http.request({ host: '127.0.0.1', port, path: weg, method, headers, timeout: 8000 }, (r) => {
+      const q = http.request({ host: '127.0.0.1', port, path: weg, method, headers, timeout: 30000 }, (r) => {
         let text = '';
         const fertig = () => ja({ status: r.statusCode, kopf: r.headers, text });
         r.setEncoding('utf8');

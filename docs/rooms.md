@@ -26,7 +26,7 @@ A room remembers one undertaking: what it is about, what goes in, what should co
 
 | Field | Allowed |
 |---|---|
-| `type` | `map`, `workshop`, `quiet`, `landscape`. Without it the room chooses by what lies in it |
+| `type` | `map`, `workshop`, `quiet`, `landscape`, `study`. Without it the room chooses by what lies in it |
 | `wants.in` | `speech text document data image link folder` |
 | `wants.out` | `map landscape page image places document code` |
 | `agents[].id` | `companion researcher builder writer checker`, or your own with `task`, `takes`, `gives` |

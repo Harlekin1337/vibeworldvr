@@ -6,7 +6,8 @@
 // A world is { tuer, offen, bild, drin, lade, raum, stelle, bediene, tu, raus }, see welt/universum.js. A new one is one more line in WELTEN.
 import { THREE } from '../vendor/iwsdk.js';
 import { baueUniversum } from './welt/universum.js';
-const WELTEN = { universe: baueUniversum },
+import { baueMusikraum } from './welt/musikraum.js';
+const WELTEN = { universe: baueUniversum, music: baueMusikraum },
   BLEIBT = new Set([
     'zeiger',
     'haende',
@@ -29,7 +30,7 @@ const V = THREE.Vector3,
   },
   TASTEN = { PageUp: 'next-scale', PageDown: 'previous-scale', Home: 'home-scale' };
 
-export async function baueWelten(maler, szene, { klang = null, halle }) {
+export async function baueWelten(maler, szene, { klang = null, halle, musik = null }) {
   const welt = {},
     versteckt = new Map(),
     von = new THREE.Matrix4(),
@@ -49,11 +50,12 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
     fuss = 0 /* height of the sill before he set out */,
     naht = false,
     hatTuer = false,
+    tuerArt = null /* the kind that is seen through a door */,
     gezeigt = null,
     tot = false,
     tuerMass = { breite: 1.3, hoehe: 2.36, rund: 0.65 };
   for (const [art, baue] of Object.entries(WELTEN)) {
-    const u = (welt[art] = await baue(maler, szene, { klang }));
+    const u = (welt[art] = await baue(maler, szene, { klang, musik }));
     u.offen = 0;
     u.hinten = 1.6;
     let holt = 0,
@@ -65,7 +67,7 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
     /* the card gets back what is not needed any more */ u.spaeter = () => {
       clearTimeout(uhr);
       uhr = setTimeout(() => {
-        if (!da && !hatTuer) u.gib(false);
+        if (da !== art && tuerArt !== art) u.gib(false);
       }, 15000);
     };
     u.hole = (alles) => {
@@ -78,7 +80,8 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
       }
     };
   }
-  const stelle = (u, r) => u.stelle(Number.isFinite(r?.look?.world?.s) ? r.look.world : { s: 21, turn: 0 }),
+  const stelle = (u, r) =>
+      u.stelle(u.eigen ? (r?.look?.world ?? {}) : Number.isFinite(r?.look?.world?.s) ? r.look.world : { s: 21, turn: 0 }),
     eigen = (art) => {
       const t = halle.tueren.filter((t) => t.raum?.type === art);
       return (t.find((t) => t.w.fremd.value > 0.5) ?? t[0])?.raum ?? null;
@@ -102,7 +105,11 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
           if (!t) {
             u.tuer(null);
             u.offen = 0;
-            hatTuer = false;
+            if (da !== art) u.aus();
+            if (tuerArt === art) {
+              hatTuer = false;
+              tuerArt = null;
+            }
             u.spaeter();
             return;
           }
@@ -116,6 +123,7 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
           /* the door grows on the way in, the world behind it does not */ if (!naht)
             tuerMass = { breite: t.breite, hoehe: t.hoehe, rund: t.rund };
           hatTuer = true;
+          tuerArt = art;
           u.tuer({ lage: von, breite: t.breite * _a.x, hoehe: t.hoehe * _a.y, rund: t.rund * _a.x, hebe: naht ? fuss - _p.y : 0 });
           if (!naht) fuss = _p.y;
           else von.elements[13] = fuss;
@@ -146,6 +154,11 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
     nach.compose(_p.set(gast.x, boden, gast.z), qNach, _s);
     weg = hatTuer ? 0 : 1;
     naht = hatTuer;
+    for (const [k, x] of Object.entries(welt))
+      if (k !== da) {
+        x.aus();
+        x.spaeter();
+      }
     u.dunkel = true;
     u.drin = !naht;
     u.offen = 1;
@@ -156,9 +169,11 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
     u.drin = u.dunkel = naht = false;
     u.offen = 0;
     u.tuer(null);
-    da = raum = null;
+    da = raum = tuerArt = null;
     hatTuer = false;
+    u.aus();
     u.gib(true);
+    u.spaeter();
   };
   let rad = 0,
     zuletzt = 9;
@@ -181,7 +196,7 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
     get art() {
       return da;
     },
-    bild(dt, { gast, blick, boden = 0, zoom = null, tun = null }) {
+    bild(dt, { gast, blick, boden = 0, zoom = null, tun = null, rede = 0 }) {
       if (!da && !hatTuer) for (const u of Object.values(welt)) u.aus();
       /* no door and nobody inside: nothing of it may stay in the picture */ zuletzt = zoom ? 0 : zuletzt + dt;
       const r = halle.jetzt,
@@ -213,18 +228,22 @@ export async function baueWelten(maler, szene, { klang = null, halle }) {
       u.tuer({ lage: jetzt, ...tuerMass });
       if (rad && !tun) u.tu('zoom', rad);
       rad = 0;
-      u.bild(dt, { gast, blick, zoom: tun ? null : zoom, tun });
-      if (soll && weg >= 1) {
+      u.bild(dt, { gast, blick, zoom: tun ? null : zoom, tun, rede });
+      if (u.sichern) {
+        u.sichern = false;
+        if (soll) merke();
+      } // a world may say that something new is worth keeping
+      if (soll && weg >= 1 && !u.zu) {
         _a.copy(gast).applyMatrix4(kehr.copy(nach).invert());
         if (_a.z > u.hinten && _a.z < u.hinten + 0.8 && Math.abs(_a.x) < tuerMass.breite / 2) halle.setze(true);
-      } // walked back through the white opening
+      } // walked back through the white opening before it closed
     },
-    bediene(z) {
+    bediene(z, haende = null) {
       if (!da || halle.an) return null;
       const start =
           !!z.ende && zuletzt > 0.3 && (z.kurz ?? true) /* chosen on letting go, and never at the end of a pull with both hands */,
-        q = welt[da].bediene?.({ da: z.da, ort: z.ort, richt: z.richt, start });
-      return q ? { ...q, gewaehlt: start } : null;
+        q = welt[da].bediene?.({ da: z.da, ort: z.ort, richt: z.richt, start, z, finger: haende?.[z.seite]?.finger ?? null });
+      return q ? { ...q, gewaehlt: q.gewaehlt ?? start } : null;
     },
     uebernimm(alt) {
       for (const [k, u] of Object.entries(welt)) if (alt.welt[k]) u.stelle(alt.welt[k].raum());

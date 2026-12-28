@@ -53,7 +53,9 @@ export const TYPES = {
   workshop: { name: 'Werkstatt', stage: 'entwickeln' },
   quiet: { name: 'Stille', stage: 'stille' },
   universe: { name: 'Universum', stage: 'entwickeln' }, // a place of its own, see public/kern/welten.js
+  music: { name: 'Musik', stage: 'entwickeln' }, // strings of light, and a landscape that grows out of what is played: public/kern/welt/musikraum.js
   landscape: { name: 'Landschaft', stage: 'konzept', opens: 'landscape' },
+  study: { name: 'Studium', stage: 'entwickeln', opens: 'landscape' }, // the sources stand around as pages, see quellen.mjs and public/kern/quellen.js
 };
 
 // ---- the roles. A role is no program: any AI can take it on. It says what wakes it and what it makes of it, and that is all the linking needs.
@@ -584,6 +586,9 @@ export function eigenerAus(gast, id, jetzt = new Date().toISOString()) {
 }
 
 // ---- everything an AI has to know to go on in this room, as text. verwandte = the rooms it is linked to, karte = its map as text
+// the place in a source he pointed at while he said it
+const ortDazu = (w) =>
+  `\n  Er zeigt dabei auf „${kurz(w.title, 60)}“ (${w.file}), Seite ${w.page}${w.text ? `, diese Stelle:\n  > ${kurz(w.text, 1200)}` : ''}${w.before ? `\n  Davor steht: ${w.before}` : ''}${w.after ? `\n  Danach steht: ${w.after}` : ''}${w.whole ? `\n  Auf der Seite steht: ${w.whole}` : ''}\n  Mit „das“ oder „hier“ meint er diese Stelle.`;
 export function alsAuftrag(
   r,
   { rolle = null, verwandte = [], karte = '', neu = null, satz = null, gespraech = [], ordner = '', stil = [] } = {},
@@ -600,7 +605,8 @@ export function alsAuftrag(
     ];
   const zeile = (d) =>
     `- [${d.nr}] ${d.title} (${d.kind}${d.status ? ', ' + d.status : ''}, von ${d.by})${d.ref ? ' ' + ordner + d.ref : ''}${d.url ? ' ' + d.url : ''}${d.text ? ': ' + kurz(d.text, 400) : ''}`;
-  const wort = (x) => `- [${x.nr}] ${x.by === 'visitor' ? 'Der Mensch' + (x.to ? ' an ' + x.to : '') : x.by}: ${kurz(x.text, 600)}`,
+  const wort = (x) =>
+      `- [${x.nr}] ${x.by === 'visitor' ? 'Der Mensch' + (x.to ? ' an ' + x.to : '') : x.by}: ${kurz(x.text, 600)}${x.wo ? ortDazu(x.wo) : ''}`,
     still = r.type === 'quiet';
   if (satz?.length)
     z.push(
@@ -610,7 +616,7 @@ export function alsAuftrag(
       '',
       `Antworte ihm im Raum: node raeume.mjs sag ${r.id} "…" --von ${rolle} --auf ${satz.at(-1).nr}`,
       still
-        ? 'Der Raum ist still: genau eine Frage oder ein kurzer Satz, höchstens 20 Wörter. Seinen Gedanken hältst du mit `node stille.mjs zug --halte "Titel" --satz "in seinen Worten"` fest.'
+        ? 'Der Raum ist still: genau eine Frage oder ein kurzer Satz, höchstens 20 Wörter. Seinen Gedanken hältst du mit `node stille.mjs zug --halte "Titel" --satz "in seinen Worten"` fest. Wie man hier fragt und wann es genug ist, steht in anleitung/stille.md. Am Ende: `node stille.mjs fertig --satz "der Kern in seinen Worten"`.'
         : 'Er liest die Antwort in der Luft: höchstens drei kurze Sätze, ohne Formatierung, in seiner Sprache. Längeres kommt als Ergebnis oder auf die Karte, und die Antwort sagt, wo es liegt.',
       `Dauert es länger als fünf Minuten, sag zwischendurch: node raeume.mjs denkt ${r.id} --von ${rolle}`,
     );

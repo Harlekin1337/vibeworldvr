@@ -4,7 +4,7 @@
 //   const u = await baueUniversum(maler, szene, { klang, ordner })      small and quick; the points come with
 //   await u.lade()                    first what the present size needs, then the rest; may be called without waiting
 //   u.tuer({ lage, breite, hoehe, rund })   the opening: matrixWorld with its origin in the middle of the sill, +z into the white room; tuer(null) takes it away
-//   u.offen = 0..1                    how far the door is open          u.drin = true   the visitor stands inside; the way back stays behind him as a white opening
+//   u.offen = 0..1                    how far the door is open          u.drin = true   he stands inside; the white opening behind him swings shut and is gone (u.zu). The way back belongs to the core: pause, watch, Esc
 //   u.bild(dt, { gast, blick, zoom }) once for every picture            u.bediene(z) -> { weit } | null   pointing at the ladder of sizes and choosing a stop
 //   u.handlungen, u.tu(id, wert)      what can be done here, by name. Nothing in this file knows a button: whoever owns the input binds it and shows it.
 //   u.raum() / u.stelle(d)            size and turn as plain numbers for the file of the room             u.raus()   everything goes
@@ -930,7 +930,9 @@ export async function baueUniversum(
     helligkeit = 0,
     tuerDa = false,
     laedt = null,
-    hebe = 0;
+    hebe = 0,
+    steht = 0,
+    zu = 0;
   const ort = (off, D, ziel, aus) => {
     const x = ((off[0] - ziel[0]) / D) * ABSTAND,
       y = ((off[1] - ziel[1]) / D) * ABSTAND,
@@ -1064,6 +1066,9 @@ export async function baueUniversum(
     },
     get fliegt() {
       return !!flug;
+    },
+    get zu() {
+      return zu >= 1;
     },
     get lagen() {
       return LAGEN;
@@ -1384,11 +1389,21 @@ export async function baueUniversum(
           l.u.skala.value = R;
         });
       }
-      heimweg.visible = api.drin && tuerDa;
+      if (!api.drin) steht = zu = 0;
+      else if (api.tafeln >= 1) {
+        steht += dt;
+        if (steht > 0.5) zu = Math.min(1, zu + dt / 1.1);
+      } // once he has arrived, the door closes behind him, around the hinge at its edge
+      heimweg.visible = api.drin && tuerDa && zu < 1;
       if (heimweg.visible) {
-        heimweg.matrix.copy(lage).multiply(M.makeTranslation(0, masse.hoehe / 2, api.hinten));
+        const b = masse.breite / 2;
+        heimweg.matrix
+          .copy(lage)
+          .multiply(M.makeTranslation(-b, masse.hoehe / 2, api.hinten))
+          .multiply(M.makeScale(Math.max(0.001, 1 - weich(zu)), 1, 1))
+          .multiply(M.makeTranslation(b, 0, 0));
         heimweg.matrixWorldNeedsUpdate = true;
-        heimweg.material.uniforms.da.value = helligkeit * api.tafeln;
+        heimweg.material.uniforms.da.value = helligkeit * api.tafeln * weich((1 - zu) / 0.35);
       }
       const n = naechste(s);
       api.stufe = Math.abs(n.s - s) < 0.62 && (!flug || flug.b === n.s) ? n : null;

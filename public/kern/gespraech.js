@@ -111,8 +111,8 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         zeig(
           'antwort',
           blatt[0],
-          blatt.length > 1 ? lesezeit(blatt[0]) + 1.5 : lesezeit(blatt[0]) + 14,
-          blatt.length > 1 ? T('Weiter') : '',
+          blatt.length > 1 ? lesezeit(blatt[0]) + 1.5 : lesezeit(blatt[0]) + (stille.an ? 1.5 : 14),
+          blatt.length > 1 && !stille.an ? T('Weiter') : '',
         );
       else weg();
     };
@@ -133,7 +133,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       meine = null;
       api.aufAntwort?.(neu.map((x) => x.text).join(' '));
       klang?.tipp?.();
-      if (stille.an) {
+      if (stille.an && !neu.at(-1).note) {
         weg();
         return;
       }
@@ -152,7 +152,9 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
   };
   const api = {
     ort,
-    aufAntwort: null,
+    wo: null,
+    /* what he points at while he asks */ platz: null,
+    /* a place of its own for the words, beside the page that is being read */ aufAntwort: null,
     /* somebody who reads it aloud */ get moeglich() {
       const r = halle.jetzt;
       return !!r && !r.guest && !halle.an && halle.erreichbar;
@@ -199,7 +201,8 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         t = String(text ?? '').trim();
       if (!t || !api.moeglich) return false;
       zeig('ich', t, Math.min(5, lesezeit(t) * 0.7) + (stille.an ? 1.6 : 0));
-      const a = await halle.sende({ do: 'ask', room: r.id, text: t });
+      const wo = api.wo?.() ?? null,
+        a = await halle.sende({ do: 'ask', room: r.id, text: t, ...(wo ? { wo } : {}) });
       if (!a) {
         zeig('leer', T('Das hat gerade nicht geklappt.'), 6);
         return false;
@@ -294,8 +297,12 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         weg();
       }
       if (stille.an) {
-        stille.statt =
-          soll.art && soll.art !== 'antwort' ? { text: soll.art === 'denkt' ? '' : soll.text, dazu: soll.dazu ? [soll.dazu] : [] } : null;
+        stille.statt = soll.art
+          ? {
+              text: soll.art === 'denkt' ? '' : soll.text.length > 170 ? '… ' + soll.text.slice(-150).replace(/^\S*\s+/, '') : soll.text,
+              dazu: soll.dazu ? [soll.dazu] : [],
+            }
+          : null;
       } else stille.statt = null;
       if (soll.art && (frei || stille.an || hoert) && (soll.alter += dt) > soll.dauer) {
         if (soll.art === 'antwort' && blatt.length > 1) {
@@ -318,10 +325,14 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
               { text: jetzt.text, h, dick: jetzt.art === 'ich' ? 400 : 500, zart: jetzt.art === 'ich' ? 0.8 : zart },
               ...(jetzt.dazu ? [{ text: jetzt.dazu, h: 0.062, luft: 0.035, zart: 0.7 }] : []),
             ],
-            BREIT,
+            api.platz?.(_a) ? 0.98 : BREIT,
           );
           if (!vorher || abgewandt > 0) stelle(gast, blick, wesen);
         }
+      }
+      if (api.platz?.(_a)) {
+        ort.copy(_a);
+        abgewandt = 0;
       }
       const sichtbar = da > 0.01 && !!jetzt.art;
       schrift.setz(sichtbar ? weich(da) : 0, 1);
@@ -358,6 +369,10 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
   };
   // in front of him, a little below the eyes, and towards the being if it is anywhere near where he looks
   const stelle = (gast, blick, wesen) => {
+    if (api.platz?.(ort)) {
+      abgewandt = 0;
+      return;
+    }
     let w = Math.atan2(blick.x, blick.z);
     if (wesen) {
       const g = Math.atan2(wesen.x - gast.x, wesen.z - gast.z),

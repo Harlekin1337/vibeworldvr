@@ -95,6 +95,24 @@ export const KINDS = {
       { id: 'zoom', name: 'Größer, kleiner', kind: 'float', controller: ['triggers'], hand: ['two-hands'], desk: ['wheel'], own: true },
     ],
   },
+  study: {
+    movement: ['move', 'turn'],
+    actions: [
+      { id: 'read', name: 'Quelle öffnen', kind: 'boolean', controller: ['point'], hand: ['point'], desk: ['point'], own: true },
+      { id: 'next-page', name: 'Nächste Seite', kind: 'boolean', controller: ['a'], hand: ['watch'], desk: ['PageDown'] },
+      { id: 'previous-page', name: 'Vorige Seite', kind: 'boolean', controller: ['x'], hand: ['watch'], desk: ['PageUp'] },
+      {
+        id: 'raise',
+        name: 'Hügel ziehen, drehen',
+        kind: 'boolean',
+        controller: ['trigger-hold'],
+        hand: ['pinch-hold'],
+        desk: ['click-hold'],
+        own: true,
+      },
+      { id: 'zoom', name: 'Größer, kleiner', kind: 'float', controller: ['triggers'], hand: ['two-hands'], desk: ['wheel'], own: true },
+    ],
+  },
   universe: {
     movement: ['move', 'turn'],
     actions: [
@@ -111,6 +129,16 @@ export const KINDS = {
       { id: 'turn-world', name: 'Welt drehen', kind: 'float', controller: ['triggers'], hand: ['two-hands-turn'], desk: ['keys-qe'] },
       { id: 'next-scale', name: 'Nächste Größe', kind: 'boolean', desk: ['PageUp'], extra: true },
       { id: 'previous-scale', name: 'Vorige Größe', kind: 'boolean', desk: ['PageDown'], extra: true },
+    ],
+  },
+  music: {
+    movement: ['move', 'turn'],
+    actions: [
+      { id: 'play', name: 'Saite spielen', kind: 'boolean', controller: ['point'], hand: ['point'], desk: ['point'] },
+      { id: 'instrument', name: 'Instrument wechseln', kind: 'boolean', controller: ['a'], hand: ['point'], desk: ['KeyI'] },
+      { id: 'listen', name: 'Anhören', kind: 'boolean', controller: ['x'], hand: ['watch'], desk: ['KeyL'] },
+      { id: 'undo', name: 'Letzten Ton zurück', kind: 'boolean', controller: ['stick-press-right'], hand: ['watch'], desk: ['KeyU'] },
+      { id: 'fresh', name: 'Neu beginnen', kind: 'boolean', controller: ['point'], hand: ['point'], desk: ['point'] },
     ],
   },
   hall: {

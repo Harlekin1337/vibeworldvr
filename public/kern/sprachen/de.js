@@ -30,6 +30,14 @@ export const saetze = {
     /^(?:landschaft|daten)?\s*(?:schließen?|zumachen|zu|weg|fertig)(?:\s+(?:die\s+)?landschaft)?$|^(?:mach|schließe?|lass)\s+(?:die\s+)?landschaft(?:\s+(?:zu|weg|los))?$/i,
   landschaftFrage:
     /^(?:warum|wieso|weshalb|woher|was|wie|welche[rsn]?|wer|wann|ist|sind|kann|erklär(?:e)?)(?=\s)(?!.*\b(?:auf|bei|wäre)\s+-?\d)/i,
+  // the study room: pages, the open source, a source by its name (group 1)
+  quelleVor: /^(?:die )?(?:nächste seite|umblättern|blätter(?:e)?(?: um| weiter)?|seite weiter)$/i,
+  quelleZurueck: /^(?:die )?(?:vorige|vorherige|letzte) seite$|^(?:blätter(?:e)? zurück|seite zurück|zurückblättern)$/i,
+  quelleSeite: /^(?:(?:geh(?:e)?|spring(?:e)?|zeig(?:e)?(?: mir)?)\s+)?(?:(?:auf|zu|zur)\s+)?seite\s+(\d{1,4})$/i,
+  quelleZu:
+    /^(?:(?:die )?(?:quelle|seite) (?:schließen|zu|weg|zurücklegen)|leg(?:e)? (?:sie|es|das|die (?:quelle|seite)) (?:zurück|weg))$/i,
+  quelleOeffnen:
+    /^(?:öffne|zeig(?:e)?(?: mir)?|lies|nimm)\s+(?:mal\s+)?(?:(?:die|das|den)\s+)?(?:quelle|datei|text|pdf|dokument|tabelle)\s+(.+)$/i,
   stille: /^(?:(?:geh(?:e)?|bring mich|wechsle?)\s+)?(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die)\s+)?(?:stille[nr]?(?:\s+raum)?|ruhe|frag mich)$/i,
   // back to all the rooms · begin a new one · into a room by its name (group 1)
   raeume:

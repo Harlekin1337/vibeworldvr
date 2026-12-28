@@ -27,8 +27,9 @@ const LESEN = [
   '/landschaft.json',
   '/raeume.json',
   '/stimme',
+  '/quellen.json',
 ];
-const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille', '/landschaft', '/raeume'];
+const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille', '/landschaft', '/raeume', '/quellen'];
 const SCHREIBEN = [
   ...['/leistung', '/fehler', '/werkstatt/da', '/werkstatt/wo', '/werkstatt/stufe', '/werkstatt/antwort', '/runde/los', '/runde/entwurf'],
   ...[
@@ -42,6 +43,8 @@ const SCHREIBEN = [
     '/landschaft',
     '/raeume',
     '/stimme',
+    '/quellen',
+    '/quellen/text',
   ],
 ];
 const status = async (...a) => (await frag(...a)).status;
@@ -105,6 +108,25 @@ test('the files of a portal are only for the browser that shows them', async () 
     assert.doesNotMatch(a.text, /searched/);
   }
 });
+test('a file in a study room is handed out, never run as a page', async () => {
+  const raeume = join(ordner, 'raeume'),
+    ein = join(raeume, 'desk', 'ein');
+  fs.mkdirSync(ein, { recursive: true });
+  fs.writeFileSync(join(raeume, 'secret.txt'), 'not in this room');
+  fs.writeFileSync(join(ein, 'a.md'), '<script>alert(1)</script>');
+  const inputs = [
+    { id: 'e1', kind: 'text', ref: 'a.md', title: 'a.md' },
+    { id: 'e2', kind: 'text', ref: '../../secret.txt', title: 'b.txt' },
+  ];
+  fs.writeFileSync(join(raeume, 'desk.json'), JSON.stringify({ format: 'room/1', id: 'desk', title: 'Desk', type: 'study', inputs }));
+  const hol = (id, headers) => frag(`/quellen/datei?room=desk&id=${id}`, { headers }),
+    { status: s, kopf } = await hol('e1');
+  assert.deepEqual([s, kopf['content-disposition'], kopf['x-content-type-options']], [200, 'attachment', 'nosniff']);
+  assert.match(kopf['content-security-policy'], /default-src 'none'; sandbox/);
+  assert.doesNotMatch((await hol('e2')).text, /not in this room/);
+  for (const odd of ['e9', '..%2F..%2Fsecret.txt', '']) assert.equal((await hol(odd)).status, 404, odd);
+  assert.equal((await hol('e1', { origin: 'https://example.com' })).status, 403);
+});
 test('every answer says what it is and who may use it', async () => {
   for (const weg of ['/', '/kern/raum.js', '/klang/wind.ogg', '/threads']) {
     const { kopf } = await frag(weg);
@@ -142,7 +164,11 @@ test('too much, unreadable or odd input gets an answer and the server goes on', 
   for (const weg of SCHREIBEN) {
     for (const body of ['', 'x', '5', 'null', '[]', '"x"'])
       assert.equal(await status(weg, { method: 'POST', body }), 400, `${weg} ${body}`);
-    assert.equal(await status(weg, { method: 'POST', body: JSON.stringify({ x: 'x'.repeat(70000) }) }), 413, weg);
+    assert.equal(
+      await status(weg, { method: 'POST', body: JSON.stringify({ x: 'x'.repeat(weg === '/quellen/text' ? 13e6 : 70000) }) }),
+      413,
+      weg,
+    );
     for (const f of felder) assert.ok((await status(weg, { method: 'POST', body: JSON.stringify({ [f]: krumm }) })) < 500, `${weg} ${f}`);
   }
   assert.ok(raum.lebt(), raum.klage());

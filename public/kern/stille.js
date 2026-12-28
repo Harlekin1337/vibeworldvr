@@ -245,7 +245,18 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
   faden.raycast = () => {};
   szene.add(faden);
 
-  const LEER = { an: false, karte: null, nr: 0, frage: null, gehalten: [], schluss: null, licht: null, hoert: false };
+  const LEER = {
+    an: false,
+    karte: null,
+    nr: 0,
+    frage: null,
+    gehalten: [],
+    schluss: null,
+    licht: null,
+    beginn: 0,
+    neu: false,
+    hoert: false,
+  };
   let d = LEER,
     an = false,
     erst = true,
@@ -319,7 +330,8 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
     api.aufWechsel?.(an);
   };
   const nimm = (neu) => {
-    const alt = d;
+    const alt = d,
+      war = an;
     d = { ...LEER, ...neu };
     if (gemeldet && performance.now() > gemeldet.bis) gemeldet = null;
     if (gemeldet) {
@@ -337,7 +349,7 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
       g = {
         ...x,
         i,
-        phase: erst || !an ? 'ruht' : 'wartet',
+        phase: erst || !war || alt.karte !== d.karte ? 'ruht' : 'wartet',
         t: 0,
         da: 0,
         ort: new V(),
@@ -364,7 +376,8 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
     m.position.copy(p);
     m.lookAt(gast.x, p.y + (gast.y - p.y) * 0.35, gast.z);
   };
-  const eigen = () => !d.frage && !d.schluss && !d.nr && !d.gehalten.length;
+  const groesse = (t) => (t.length < 48 ? 0.235 : t.length < 100 ? 0.2 : 0.165) * (breite ? 0.86 : 1);
+  const eigen = () => !d.frage && !d.schluss && (!d.nr || d.neu) && !d.gehalten.length;
   const soll = () => {
     if (api.statt) return { art: 'sagt', text: api.statt.text, dazu: api.statt.dazu, bezug: [] };
     if (d.schluss)
@@ -383,14 +396,16 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
       return {
         art: 'frage',
         text: T('Woran denkst du gerade?'),
-        dazu: d.hoert ? [] : [T('Sprich mit deiner KI. Ihre Fragen erscheinen hier.')],
+        dazu: api.anleitung?.() ? [api.anleitung()] : d.hoert ? [] : [T('Sprich mit deiner KI. Ihre Fragen erscheinen hier.')],
         bezug: [],
       };
     return { art: '', text: '', dazu: [], bezug: [] };
   };
 
   const api = {
-    statt: null,
+    wort: null,
+    /* in a saved room "next" and "enough" are said to its agent (raum.js) */ anleitung: null,
+    /* how one speaks here, as long as nothing has been said */ statt: null,
     /* what stands here for a moment instead of the question: his own words on their way to the agent (gespraech.js) */ u,
     gedanken,
     frage,
@@ -472,6 +487,7 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
         if (z.start && k.s.u.da.value > 0.4 && !eigen()) {
           klang?.waehlt?.();
           const wer = k.was;
+          if (api.wort?.(wer)) return { weit: t };
           tut = 'still';
           sende({ was: wer }).then((a) => {
             if (tut === 'still') tut = a?.hoert ? 'still' : wer === 'weiter' ? T('Sag deiner KI: Weiter.') : T('Sag deiner KI: Genug.');
@@ -534,6 +550,15 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
         wartet = gedanken.some((g) => g.phase === 'wartet' || g.phase === 'spricht'),
         s = soll(),
         key = JSON.stringify([s, !!breite]);
+      if (hier.key !== key && hier.art === 'sagt' && s.art === 'sagt' && hier.text && s.text && !wartet && !neuVorn && hier.da > 0) {
+        hier.key = key;
+        hier.text = s.text;
+        frage.schreibe([{ text: s.text, h: groesse(s.text), dick: 400 }], breite ?? MASS.breit);
+        dazu.schreibe(
+          s.dazu.map((text, i) => ({ text, h: 0.122 * (breite ? 0.9 : 1), dick: 400, luft: i ? 0.035 : 0 })),
+          Math.min(2.3, breite ?? 9),
+        );
+      }
       if (hier.key === key && !wartet && !neuVorn && sicht > 0.2) {
         hier.alter += dt;
         hier.da = klemm(hier.da + dt / 1.1);
@@ -591,7 +616,9 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
         tinte(k.s.u.tinte.value, 0.3 * (1 - k.nah));
       });
       // ---- morning: one step per thought; with the closing sentence it is there. The film or a test may set it by hand
-      const hellSoll = d.licht ?? (d.schluss ? 1 : 1 - Math.pow(0.8, gedanken.filter((g) => !g.geht && g.phase === 'ruht').length));
+      const hellSoll =
+        d.licht ??
+        (d.schluss ? 1 : 1 - (1 - (d.beginn ?? 0)) * Math.pow(0.8, gedanken.filter((g) => !g.geht && g.phase === 'ruht').length));
       u.licht.value = zu(u.licht.value, hellSoll, dt, 0.28);
       // ---- the light
       {

@@ -4,13 +4,13 @@
 
 A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it asks you about your project, writes your answers into a mind map around you, and shows you results you can mark and send back. Early tech demo.
 
-![A white room with four doors: a lake under a nebula, a galaxy, a sunset, and an empty door for a new room](docs/white-room.jpg)
+![A white room with six doors: a lake under a nebula, a galaxy, the study room, the music room, the quiet room, and an empty one for a new room](docs/white-room.jpg)
 
-You start in a white room. Every door is one of your projects, and the empty one is for something new. Pause brings you back here from everywhere.
+You start in a white room. Five doors are there from the start, and the empty one is for your own project. Pause brings you back here from everywhere.
 
 [![You talk and your AI agent maps the idea as points of light. It asks a question and shows what each answer would change. You mark a spot on the first result and say what should be different. The next round hangs beside the last one.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
-**[Watch the trailer](docs/trailer.mp4)** (100 seconds, with sound), or [in 4K on YouTube](https://youtu.be/bcrTLWctf5w). It shows the lake behind the first door and is older than the white room. It was recorded frame by frame with a simulated Quest 3, so it says nothing about the speed on real hardware. The project in it is invented, and no AI is working live: map entries, question, results and replies were prepared.
+**[Watch the trailer](docs/trailer.mp4)** (100 seconds, with sound), or [in 4K on YouTube](https://youtu.be/bcrTLWctf5w). It is older than the white room and shows only the lake behind the first door. It was recorded frame by frame with a simulated Quest 3 and says nothing about the speed on real hardware. The project is invented and the answers are prepared, no AI is working live.
 
 I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. Please expect a tech demo. I'm publishing it because I hope it gives other people ideas. It´s kinda Fun to use it.
 
@@ -59,11 +59,15 @@ You can talk to your AI in its own app, outside the room, or let it answer insid
 
 ![The mind map with an example project](docs/mindmap.jpg)
 
-**The quiet room.** Everything disappears except one question. Your answers become small lights on the horizon and go into the mind map. The AI is told to use your words, suggest nothing unasked and stop when you have had enough. Go there directly with <http://localhost:4880/?stille>. [These rules](docs/ask-me.md) are plain text that you can paste into any AI, without a headset and without this project. More: [the quiet room](docs/quiet-room.md).
+**The quiet room.** Everything disappears except one question. Your answers become small lights on the horizon and go into the mind map. The AI is told to use your words, suggest nothing unasked and stop when you have had enough. [These rules](docs/ask-me.md) are plain text that works in any AI, even without a headset. More: [the quiet room](docs/quiet-room.md).
 
-**Universe.** Behind one door you travel from an atomic nucleus to the largest structures we know, without a cut. Many of the points come from real data.
+**The study room.** Drop PDFs, texts, tables and pictures onto the window and they stand around you as [readable pages](docs/sources.md). Touch a paragraph and ask about it. A quotation lights up only if it really stands in the source. Your agent can also turn a table into [a landscape](docs/landscape.md), like the floor of the Atlantic in the example.
 
-**Landscapes.** Your agent turns a table into hills you can walk around and ask about. The example is the floor of the Atlantic. [How it works](docs/landscape.md).
+**The music room.** You play strings of light, and a landscape grows out of the notes: the piano raises mountains, the harp plants trees.
+
+![The music room: glowing trees, northern lights and mountains above still water, in front a row of strings made of light](docs/music-room.jpg)
+
+**Universe.** You travel from an atomic nucleus to the largest structures we know, many of them drawn from real data.
 
 **Rounds and portals.** You hand a task to your agent, mark what should change in the result, and the next version hangs beside the old one. Pictures and live websites open as floating windows.
 
@@ -100,7 +104,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 ## What has been tested
 
 - **In a real Quest 3**, through Virtual Desktop: up to version 6.5. It felt smooth, but mostly ran at 65 frames per second instead of 72. I don't know why yet.
-- **Only in an emulated Quest 3:** everything newer. That includes the white room, the pause, speaking by lifting the wrist, reading aloud, the universe, landscapes, rounds, the quiet room and the English version.
+- **Only in an emulated Quest 3:** everything newer. That includes the white room, the pause, speaking by lifting the wrist, reading aloud, the universe, the study room, the music room, landscapes, rounds, the quiet room and the English version.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **The rules of the quiet room** were tried in eight conversations in which an AI played the person, never with a real one.
 - **Windows, Linux and macOS:** with every change, [automatic tests](https://github.com/Harlekin1337/vibeworldvr/actions/workflows/tests.yml) start the server, open the room in Chrome without a headset and show a portal.

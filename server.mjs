@@ -1,4 +1,4 @@
-// The small server of the VibeWorldVR room. It answers only this computer (127.0.0.1) and only hands out files from `public` and `musik`.
+// The small server of VibeWorldVR. It answers only this computer (127.0.0.1) and only hands out files from `public` and `musik`.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream';
@@ -16,6 +16,7 @@ const HIER = import.meta.dirname,
 const ART = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.wasm': 'application/wasm',
     '.glb': 'model/gltf-binary',
@@ -53,6 +54,8 @@ import { landschaft } from './landschaft.mjs';
 const inLandschaft = landschaft(HIER);
 import { raeume } from './raeume.mjs';
 const inRaeume = raeume(HIER);
+import { quellen } from './quellen.mjs';
+const inQuellen = quellen(HIER);
 import { threads } from './threads.mjs';
 const inThreads = threads(HIER);
 import { stimme } from './stimme.mjs';
@@ -143,6 +146,7 @@ http
     if (inStille(weg, q, r)) return;
     if (inRaeume(weg, q, r)) return;
     if (inLandschaft(weg, q, r)) return;
+    if (inQuellen(weg, q, r)) return;
     if (inStimme(weg, q, r)) return;
     if (q.method !== 'GET' && q.method !== 'HEAD') return nein(405);
     // one line carries the news of both, wire and workshop: a browser opens only six lines to one server, and every window of the room holds its lines for good
@@ -153,6 +157,7 @@ http
       inStille('/stille', q, { writeHead() {}, write: (t) => r.write(t) });
       inRaeume('/raeume', q, { writeHead() {}, write: (t) => r.write(t) });
       inLandschaft('/landschaft', q, { writeHead() {}, write: (t) => r.write(t) });
+      inQuellen('/quellen', q, { writeHead() {}, write: (t) => r.write(t) });
       return;
     }
     if (tausch(q, r)) return;

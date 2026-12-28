@@ -124,7 +124,7 @@ export async function baueKi(szene, klang) {
       z = m.z;
     const min = { loewe: 2.7, rabe: 2.1 }[name];
     if (min && ki.nurRechts) {
-      const w = ki.blickrichtung - 0.74;
+      const w = ki.blickrichtung - (ki.platz ?? 0.74);
       x = gast.x - Math.sin(w) * 2.9;
       z = gast.z - Math.cos(w) * 2.9;
     } else if (min) {
@@ -504,6 +504,8 @@ export async function baueKi(szene, klang) {
       F.fertig();
       jetzt = name;
       naechste = null;
+      vorspiel = 0;
+      if (wunsch === name) wunsch = null;
     },
     bild(dt, t, gast, blickrichtung, hoer) {
       ki.rede = kiB.rede = hoer.rede;

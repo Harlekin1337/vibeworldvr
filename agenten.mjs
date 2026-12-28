@@ -64,7 +64,13 @@ export function ausText(t) {
     try {
       const j = JSON.parse(x);
       if (typeof j?.answer === 'string')
-        return { answer: j.answer, points: Array.isArray(j.points) ? j.points : [], style: Array.isArray(j.style) ? j.style : [] };
+        return {
+          answer: j.answer,
+          points: Array.isArray(j.points) ? j.points : [],
+          style: Array.isArray(j.style) ? j.style : [],
+          ...(Array.isArray(j.beside) ? { beside: j.beside } : {}),
+          ...(j.closing && typeof j.closing === 'object' ? { closing: j.closing } : {}),
+        };
     } catch {}
   return s && !/^[[{`]/.test(s) ? { answer: s, points: [] } : null;
 }

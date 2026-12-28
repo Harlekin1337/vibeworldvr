@@ -641,7 +641,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
       const k = p.titelSchild?.k ?? 0;
       p.titelSchild?.weg();
       const gross = p.art === 'kern' || p.art === 'thema';
-      p.titelSchild = schild([{ t: p.titel || '…', dick: 600, farbe: f, zeilen: 2 }], {
+      p.titelSchild = schild([{ t: (p.art === 'kern' ? T(p.titel) : p.titel) || '…', dick: 600, farbe: f, zeilen: 2 }], {
         breit: gross ? 560 : 430,
         em: p.art === 'kern' ? 2.1 : p.art === 'thema' ? 1.75 : 1.3,
         dunst: 0.42,
@@ -1117,6 +1117,8 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     const m = globalThis.raum?.menue;
     if (m?.offen) m.schliesse();
   }; // an open panel would stay behind, and under it the map is silent
+  let hinAb =
+    -1; /* the flight to the view over the map waits until he stands in the open: -1 = nothing waits, else the seconds it has been free */
   const api = {
     nimm,
     hat,
@@ -1126,6 +1128,7 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     u,
     teile,
     flug,
+    frei: null /* () => may he be flown now? (raum.js) */,
     get offen() {
       return offen;
     },
@@ -1226,6 +1229,11 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     // the stage has changed to the map: he is carried to where all of it can be seen. heim() brings him back to where he was, unless he has gone somewhere else himself meanwhile.
     hin() {
       if (!offen) return false;
+      if (api.frei && !api.frei()) {
+        hinAb = 0;
+        return false;
+      }
+      hinAb = -1;
       const f = api.flug?.fliegt;
       heimAb = 0;
       if (f && rueck && f === rueck.ziel) vorher = rueck.v;
@@ -1257,6 +1265,13 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
     },
     get heimAb() {
       return heimAb;
+    },
+    // he has gone to the doors: no flight goes on behind his back, and the way back from the map is over. Whoever then opens a room with its map is flown to it
+    vergiss() {
+      if (api.flug?.fliegt) api.flug.halt();
+      vorher = rueck = null;
+      heimAb = 0;
+      hinAb = offen ? 0 : -1;
     },
     // flies to a point; null or the core = back to where the whole map can be seen
     zeig(id) {
@@ -1490,6 +1505,11 @@ export function baueKarte(szene, klang = null, { adresse = './konzept', quelle =
       blickR.copy(blick);
       if (kiOrt) ki.copy(kiOrt);
       uhr += dt;
+      if (hinAb >= 0) {
+        if (!offen) hinAb = -1;
+        else if (!api.frei?.()) hinAb = 0;
+        else if ((hinAb += dt) > 0.7) api.hin();
+      }
       if (heimAb && uhr >= heimAb) {
         heimAb = 0;
         const v = vorher,

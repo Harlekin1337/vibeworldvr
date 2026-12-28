@@ -38,6 +38,7 @@ export function saetze(hier, id) {
               by: x.by,
               to: NAME.test(x.to ?? '') ? x.to : null,
               auf: Number.isInteger(x.auf) ? x.auf : null,
+              ...(x.note === true ? { note: true } : {}),
               text: x.text.slice(0, 1200),
             }
           : null;
@@ -83,7 +84,7 @@ export function denkt(hier, id, rolle) {
   g[x.nr] = { n: g[x.nr]?.n ?? 1, at: new Date().toISOString() };
   merke(hier, id, g);
 }
-export function schreib(hier, id, { by, to = null, auf = null, text }) {
+export function schreib(hier, id, { by, to = null, auf = null, note = false, text }) {
   const l = saetze(hier, id);
   fs.mkdirSync(ort(hier, id, ''), { recursive: true });
   if (by !== 'visitor' && auf === null) {
@@ -91,7 +92,7 @@ export function schreib(hier, id, { by, to = null, auf = null, text }) {
     auf =
       (l.findLast((x) => x.by === 'visitor' && x.to === by && g[x.nr]) ?? l.findLast((x) => x.by === 'visitor' && x.to === by))?.nr ?? null;
   }
-  const e = { nr: (l.at(-1)?.nr ?? 0) + 1, at: new Date().toISOString(), by, to, auf, text };
+  const e = { nr: (l.at(-1)?.nr ?? 0) + 1, at: new Date().toISOString(), by, to, auf, ...(note ? { note: true } : {}), text };
   fs.appendFileSync(ort(hier, id, 'gespraech.jsonl'), JSON.stringify(e) + '\n');
   return e;
 }

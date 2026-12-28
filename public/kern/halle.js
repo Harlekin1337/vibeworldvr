@@ -27,7 +27,15 @@ const NAMEN = {
   in: { speech: 'Sprache', text: 'Text', document: 'Dokument', data: 'Daten', image: 'Bild', link: 'Link', folder: 'Ordner' },
   out: { map: 'Karte', landscape: 'Landschaft', page: 'Website', image: 'Bild', places: 'Bauplan', document: 'Dokument', code: 'Programm' },
 };
-const RAUMART = { map: 'Karte', workshop: 'Werkstatt', quiet: 'Stille', landscape: 'Landschaft', universe: 'Universum' },
+const RAUMART = {
+    map: 'Karte',
+    workshop: 'Werkstatt',
+    quiet: 'Stille',
+    landscape: 'Landschaft',
+    study: 'Studium',
+    universe: 'Universum',
+    music: 'Musik',
+  },
   ROLLEN = { companion: 'Begleiter', researcher: 'Forscher', builder: 'Baumeister', writer: 'Schreiber', checker: 'Prüfer' },
   GESTALT = ['orb', 'rabe', 'loewe', 'galaxie', 'schwarm'],
   OEFFNET = new Set(['map', 'landscape', 'page', 'image', 'places', 'link', 'data']);
@@ -1289,6 +1297,10 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     get wartende() {
       return d.rooms.filter((r) => r.needs && !r.archived).sort((a, b) => (b.needs.kind === 'answer') - (a.needs.kind === 'answer'));
     },
+    senke(dy) {
+      auge -= dy;
+      fuss.y -= dy;
+    }, // he is set down on the ground while everything is white
     liste() {
       if (!an) api.setze(true);
       seite = 0;

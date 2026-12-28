@@ -1,0 +1,26 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Studienraum",
+  "purpose": "Eigene Quellen hineinlegen, lesen und an jeder Stelle nachfragen. Als Beispiel liegt der Boden des Atlantiks da.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "study",
+  "sample": "ocean",
+  "look": { "place": "nebelsee", "mood": "polar", "shape": "rabe" },
+  "questions": ["Welche Frage willst du mit diesen Quellen beantworten können?"],
+  "wants": { "in": ["speech", "document", "text", "data", "image", "link"], "out": ["map", "landscape"] },
+  "agents": [
+    {
+      "id": "researcher",
+      "name": "Forscher",
+      "task": "Beantwortet Fragen zu den hineingelegten Quellen, sagt, wo es steht, und sagt auch, was dort nicht steht.",
+      "shape": "rabe",
+      "takes": ["speech", "text", "document", "data", "link", "image"],
+      "gives": ["map", "landscape"]
+    },
+    { "id": "companion" }
+  ],
+  "skills": [],
+  "connections": []
+}

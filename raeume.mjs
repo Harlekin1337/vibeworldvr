@@ -56,6 +56,7 @@ import { liesFragen, liesArbeiten } from './werkstatt.mjs';
 import { lese, nimm } from './tuer.mjs';
 import { saetze, offen, reiche, denkt, schreib, fuerRaum } from './gespraech.mjs';
 import * as stil from './stil.mjs';
+import * as stellen from './stellen.mjs';
 const land = await import('./landschaft.mjs').catch((e) => {
   if (e?.code !== 'ERR_MODULE_NOT_FOUND') console.error('Räume, Landschaft:', e.message);
   return null;
@@ -391,14 +392,9 @@ export function betritt(hier, id) {
   schreibe(join(D(hier), 'jetzt.json'), { room: id, since: n.opened, before: vorher });
   const still = n.type === 'quiet';
   if (still) {
-    const s0 = liesStille(hier);
-    inStille(hier, {
-      tat: 'an',
-      karte: n.map,
-      titel: n.title,
-      ...(s0.karte !== n.map && n.questions?.length ? { frage: n.questions[0] } : {}),
-    });
-    if (n.look.light !== null && s0.karte !== n.map) inStille(hier, { tat: 'zug', licht: n.look.light });
+    const { d } = inStille(hier, { tat: 'an', karte: n.map, titel: n.title, beginn: n.look.light ?? 0 });
+    if (n.questions?.length && !d.frage && !d.schluss && !d.gehalten.length)
+      inStille(hier, { tat: 'zug', frage: n.questions[0] }); /* whoever comes back finds his own question and his thoughts again */
   } else if (liesStille(hier).an) inStille(hier, { tat: 'aus' });
   stufe(hier, {
     raum: id,
@@ -425,7 +421,13 @@ export function betritt(hier, id) {
     letztes = zeigt && n.outputs.findLast((o) => o.kind === zeigt);
   try {
     if (letztes) oeffne(hier, id, letztes.id);
-    else if (zeigt === 'landscape' && land && n.sample && fs.existsSync(join(hier, 'beispiele', 'landschaft', n.sample + '.json')))
+    else if (
+      zeigt === 'landscape' &&
+      land &&
+      n.sample &&
+      (n.type !== 'study' || !n.inputs.some((x) => x.by === 'visitor')) &&
+      fs.existsSync(join(hier, 'beispiele', 'landschaft', n.sample + '.json'))
+    )
       land.oeffne(hier, n.sample);
   } catch (e) {
     console.error('Räume', e.message);
@@ -679,6 +681,40 @@ export function uebersicht(hier) {
   };
 }
 
+// the rooms that come with the program, by the name of their file in beispiele/raeume. Each of them gets a door of its own once
+const STANDARD = ['studienraum', 'musik', 'stille'];
+const unbenutzt = (hier, r) =>
+  !r.inputs.length && !r.outputs.length && !saetze(hier, r.id).length && (karteVon(hier, r)?.punkte.length ?? 1) <= 1;
+function stelleAuf(hier) {
+  const p = join(D(hier), 'standard.txt'),
+    da = new Set(),
+    voll = () => alleRaeume(hier).filter((x) => x.pinned && !x.archived).length >= 5;
+  try {
+    for (const z of fs.readFileSync(p, 'utf8').split('\n')) if (z.trim()) da.add(z.split(' ')[0]);
+  } catch {}
+  for (const [i, n] of STANDARD.entries())
+    if (!da.has(n))
+      try {
+        const d = lies(join(hier, 'beispiele', 'raeume', n + '.json'), 65536);
+        if (!d) continue; /* its file comes with a later version */
+        // the quiet room takes the place of the earlier quiet example, unless he has used that one. It stays in the list
+        if (n === 'stille') {
+          const alt = liesRaum(hier, 'lernraum');
+          if (alt?.pinned && !alt.guest && unbenutzt(hier, alt)) sichere(hier, { ...alt, pinned: false });
+        }
+        const { room } = ausDatei(d, frei(hier, n)),
+          r = eigenerAus(room, room.id, new Date(Date.now() + 5 + i).toISOString());
+        r.title = room.title;
+        r.pinned = !voll();
+        delete r.origin;
+        delete r.like;
+        sichere(hier, r);
+        inKarte(hier, r.map, [{ app: r.title, ...(r.purpose ? { satz: r.purpose } : {}) }]);
+        fs.appendFileSync(p, `${n} ${r.id}\n`);
+      } catch (e) {
+        console.error('Räume, Standard', n, e.message);
+      }
+}
 export function raeume(hier) {
   fs.mkdirSync(D(hier), { recursive: true });
   const hoerer = new Set(),
@@ -709,7 +745,7 @@ export function raeume(hier) {
   } catch {}
   setInterval(schau, 3000).unref();
   schau();
-  // the very first start: besides what is there already, two rooms stand in the white that show what a room can be. They belong to him from the beginning and can be put away like any other; afterwards this never happens again
+  // the very first start: besides what is there already, the universe stands in the white and shows what a room can be. They belong to him from the beginning and can be put away like any other; afterwards this never happens again
   {
     const p = join(D(hier), 'begonnen.txt');
     if (!fs.existsSync(p))
@@ -720,7 +756,7 @@ export function raeume(hier) {
         fs.writeFileSync(p, new Date().toISOString() + '\n');
         if (war[0] && war.length < 4 && !war.some((r) => r.pinned)) sichere(hier, { ...war[0], pinned: true });
         if (war.length < 4)
-          for (const [i, n] of ['universum', 'lernraum'].entries()) {
+          for (const [i, n] of ['universum'].entries()) {
             const d = lies(join(hier, 'beispiele', 'raeume', n + '.json'), 65536);
             if (!d) continue;
             const { room } = ausDatei(d, frei(hier, n)),
@@ -736,6 +772,7 @@ export function raeume(hier) {
         console.error('Räume, Anfang:', e.message);
       }
   }
+  stelleAuf(hier);
   const sende = (r, c, x) => {
     r.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     r.end(typeof x === 'string' ? x : JSON.stringify(x));
@@ -786,7 +823,22 @@ export function raeume(hier) {
       const r = neuerRaum(hier, { like: v.like || null });
       return { room: r.id };
     },
-    ask: (v) => frage(hier, v.room, v.text, v.to),
+    ask: (v) => frage(hier, v.room, v.text, v.to, v.wo && typeof v.wo === 'object' ? v.wo : null),
+    // a source is taken out of the room: its file moves to ein/weg/, nothing is deleted
+    away: (v) => {
+      const r = brauche(hier, v.room),
+        x = r.inputs.find((i) => i.id === v.item);
+      if (!x || r.guest) throw new Error('Das liegt nicht in diesem Raum');
+      if (x.ref) {
+        const o = join(D(hier), r.id, 'ein'),
+          n = basename(x.ref);
+        fs.mkdirSync(join(o, 'weg'), { recursive: true });
+        for (const f of [n, n + stellen.TEXT]) if (fs.existsSync(join(o, f))) fs.renameSync(join(o, f), join(o, 'weg', f));
+      }
+      r.inputs = r.inputs.filter((i) => i !== x);
+      sichere(hier, r);
+      return { room: r.id };
+    },
     say: (v) => {
       const r = sage(hier, eigen(hier, v.room).id, v.text);
       return { room: r.id, title: r.title };
@@ -1050,7 +1102,7 @@ const satzAus = (t, n) => {
   if (GEHEIM.test(s)) throw new Error('Das sieht nach einem Passwort oder Schlüssel aus. So etwas gehört nicht in einen Raum.');
   return s.slice(0, n);
 };
-export function frage(hier, id, text, to = null) {
+export function frage(hier, id, text, to = null, wo = null) {
   let r = brauche(hier, id);
   if (r.guest) throw new Error('Dieser Raum ist zu Besuch. Mach ihn erst zu deinem, dann hört dir hier jemand zu.');
   const t = satzAus(text, 1000);
@@ -1065,15 +1117,17 @@ export function frage(hier, id, text, to = null) {
     if (g) {
       const e = schreib(hier, id, { by: 'visitor', to: rolle, text: t }),
         s = stilVon(hier, r) ?? stil.leer(r.title);
-      /* the style is answered by the room itself, no AI is needed for that */ if (g.zeig)
-        antworte(hier, id, rolle, stil.inWorten(s, g.en), e.nr);
-      else {
+      /* the style is answered by the room itself, no AI is needed for that */ if (g.zeig) {
+        schreib(hier, id, { by: rolle, auf: e.nr, note: true, text: satzAus(stil.inWorten(s, g.en), 1200) });
+        fs.writeFileSync(join(D(hier), 'puls'), '');
+      } else {
         const x = stil.regel(s, { text: g.regel });
         if (x.part === 'colors') stil.nimmFarben(s, g.regel);
         setzeStil(hier, r, s);
         schreib(hier, id, {
           by: rolle,
           auf: e.nr,
+          note: true,
           text: g.en ? `Noted: “${x.text}” From now on this holds here.` : `Festgehalten: „${x.text}“ Das gilt hier ab jetzt.`,
         });
         fs.writeFileSync(join(D(hier), 'puls'), '');
@@ -1083,6 +1137,8 @@ export function frage(hier, id, text, to = null) {
   }
   const da = dockt(hier, id, rolle),
     e = schreib(hier, id, { by: 'visitor', to: rolle, text: t });
+  const s0 = wo && stellen.merke(hier, r, wo, { ask: { nr: e.nr, text: t } }),
+    stelle = s0 && stellen.zuSatz(hier, r, e.nr);
   /* whoever waits for this role gets the sentence. Only if nobody does, it also goes to the AI that listens to the whole room, so that nobody answers twice */ if (
     !da
   )
@@ -1094,6 +1150,7 @@ export function frage(hier, id, text, to = null) {
       an: rolle,
       nr: e.nr,
       text: t,
+      ...(stelle ? { stelle } : {}),
       antwort: `node raeume.mjs sag ${id} "…" --von ${rolle} --auf ${e.nr}`,
     });
   return { listens: da || hoertZu(hier), nr: e.nr, to: rolle };
@@ -1165,7 +1222,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
     return alsAuftrag(r, {
       rolle,
       neu,
-      satz,
+      satz: satz?.map((x) => ({ ...x, wo: stellen.zuSatz(hier, r, x.nr) })) ?? satz,
       gespraech: saetze(hier, id).slice(-12),
       karte: k ? karteAlsText(k) : '',
       ordner: `raeume/${id}/ein/`,

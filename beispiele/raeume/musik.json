@@ -1,0 +1,32 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Musikraum",
+  "purpose": "Du spielst Töne, und daraus wächst eine Landschaft aus Licht.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "music",
+  "look": {
+    "place": "nebelsee",
+    "mood": "nebel",
+    "shape": "orb",
+    "world": {
+      "kind": "music",
+      "voice": 0,
+      "n0": "FGHmJmI2GmM9OlQlP1NlO0QUSUVUPUWUm9olqlp1",
+      "n1": "nlb8d0f0C8BsKs"
+    }
+  },
+  "questions": ["Welche Stimmung soll dein Stück haben?"],
+  "wants": {
+    "in": ["speech"],
+    "out": ["document"]
+  },
+  "agents": [
+    {
+      "id": "companion"
+    }
+  ],
+  "skills": [],
+  "connections": []
+}

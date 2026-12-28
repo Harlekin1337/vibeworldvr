@@ -840,7 +840,7 @@ export async function baueMenue(szene, tun) {
     else if (!eigene.liste.length) {
       text(T('Hier ist noch nichts.'), lc.width / 2, H * 2, lc.width, '600 60px', '#fff6ea', true);
       text(
-        T('Leg Musikdateien in den Ordner „musik“ von VibeWorldVR, dann stehen sie hier.'),
+        T('Leg Musikdateien in den Ordner „musik“ neben der Startdatei, dann stehen sie hier.'),
         lc.width / 2,
         H * 3.1,
         lc.width - 40,

@@ -24,6 +24,7 @@ The page opens in a white room, every door is a saved room (`raeume/<id>.json`).
 - `agent.mjs` lets Claude Code, Codex or OpenCode answer inside the open room, `agenten.mjs` holds what each may do. While it runs, do not also answer with `raeume.mjs warte` there. Never widen its rights.
 - What a kind of room can do is registered in `public/kern/steuerung-daten.js`. Read `kern.tun`, never buttons. The pause belongs to the core. `docs/controls.md`.
 - Speaking: `kern/heben.js` (wrist opens the ear), reading aloud: `kern/vorlesen.js`, `stimme.mjs` and the private folder `stimme/`. `docs/voice.md`.
+- Sources in a study room: `node quellen.mjs` (what lies there, what they read), `lies`, `zeig`, `beleg`. Quote only what stands there word for word. `docs/sources.md`.
 - Numbers as a landscape: `node landschaft.mjs`, `docs/landscape.md`.
 
 ## In a voice call

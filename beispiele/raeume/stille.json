@@ -1,0 +1,23 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Stiller Raum",
+  "purpose": "Ein Vorhaben klären, ohne Ablenkung. Eine Frage nach der anderen, bis es klar ist.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "quiet",
+  "look": { "place": "nebelsee", "mood": "nacht", "shape": "orb" },
+  "wants": { "in": ["speech"], "out": ["map"] },
+  "agents": [
+    {
+      "id": "companion",
+      "name": "Begleiter",
+      "task": "Hilft, ein Vorhaben selbst zu Ende zu denken: eine Frage nach der anderen, in den Worten des Menschen, ohne eigene Vorschläge. Hört auf, sobald es klar ist oder es genügt.",
+      "shape": "orb",
+      "takes": ["speech", "text"],
+      "gives": ["map"]
+    }
+  ],
+  "skills": [],
+  "connections": []
+}

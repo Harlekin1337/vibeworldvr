@@ -14,8 +14,12 @@ let raum, browser, profil;
 before(async () => {
   if (!skip) raum = await pruefstand();
 });
+const schliesse = async () => {
+  if (browser && browser.exitCode === null && browser.signalCode === null)
+    await new Promise((r) => (browser.once('exit', r), browser.kill()));
+};
 after(async () => {
-  if (browser && browser.exitCode === null) await new Promise((r) => (browser.once('exit', r), browser.kill()));
+  await schliesse();
   await raum?.zu();
   if (profil) await weg(profil);
 });
@@ -76,6 +80,7 @@ test('a portal that was there before the room opened is not closed by the openin
   assert.ok((await hole('/portale')).some((x) => x.id === 'early'));
 });
 test('Windows: the level meter starts and reports', { skip: process.platform !== 'win32' && 'Windows only', timeout: 60000 }, async () => {
+  await schliesse(); // nobody has to look, and its drawing takes the whole machine
   let text = '';
   const r = await fetch(`http://127.0.0.1:${raum.port}/draht`, { signal: AbortSignal.timeout(50000) });
   for await (const d of r.body) {

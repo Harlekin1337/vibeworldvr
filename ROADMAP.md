@@ -8,7 +8,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 
 | | Used in a Quest 3 | Emulator only |
 |---|---|---|
-| Rooms | | white room with doors, saved rooms, handing one on as a file, a style for each room, talking to the AI inside a room by lifting the wrist, answers read aloud |
+| Rooms | | white room with doors, saved rooms, handing one on as a file, a style for each room, talking to the AI inside a room by lifting the wrist, answers read aloud, study room with your own sources, music room |
 | Environments | Nebelsee with four moods | deep sea, black hole, salt flat, universe, landscapes from data |
 | Companion | orb and raven, changing shape, moving along with the voice of the AI | raven showing you around, fetching objects, landing on your hand |
 | Objects | create, grab, throw | resize with both hands |
@@ -26,6 +26,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 - **Changing objects by pointing and speaking:** "Make that one bigger."
 - **More languages.** Each one is a single file. The English voice commands still need testing with real voices.
 
+- **Study room with a real AI.** Reading, touching and looking up quotations are tested with example files, real questions and answers are not.
 - **Voice.** Lifting the wrist and reading aloud are new and were never tried with a real microphone in a headset. Neither was a [voice call](docs/voice-call.md) beside the room.
 
 ## Mind map and development

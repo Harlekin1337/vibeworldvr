@@ -37,7 +37,8 @@ const schreibe = (p, d) => {
   fs.writeFileSync(p + '.neu', JSON.stringify(d, null, 1));
   fs.renameSync(p + '.neu', p);
 };
-const LEER = { an: false, karte: null, titel: '', nr: 0, frage: null, gehalten: [], schluss: null, licht: null };
+const LEER = { an: false, karte: null, titel: '', nr: 0, frage: null, gehalten: [], schluss: null, licht: null, beginn: 0 },
+  merk = (h, karte) => join(h, 'stille', 'karten', karte + '.json');
 export const liesStille = (hier) => ({ ...LEER, ...lies(ort(hier)) });
 const inKarte = (hier, name, zeilen) => {
   if (!NAME.test(name ?? '')) return;
@@ -79,21 +80,29 @@ export function tu(hier, s) {
         .map((x) => brauche(x).id),
     };
     d.schluss = null;
+    d.neu = false;
     if ((text.match(/\?/g) ?? []).length > 1) sag.push('Das sind mehrere Fragen. Eine genügt.');
     if (text.split(' ').length > 20) sag.push('Über 20 Wörter, im Raum wird das schwer zu lesen.');
   };
   switch (s.tat ?? 'zug') {
     case 'an': {
       if (!NAME.test(s.karte ?? '')) throw new Error('Name der Karte: nur Buchstaben, Ziffern, - und _');
-      if (d.karte !== s.karte || s.neu) Object.assign(d, LEER, { gehalten: [], nr: d.nr });
+      if (d.karte !== s.karte || s.neu) {
+        if (d.karte && NAME.test(d.karte)) schreibe(merk(hier, d.karte), d);
+        /* another quiet room: what was said here waits until he comes back */ const war = s.neu ? null : lies(merk(hier, s.karte));
+        Object.assign(d, LEER, { gehalten: [], neu: true }, war?.karte === s.karte ? { neu: false, ...war } : {}, { nr: d.nr });
+      }
       d.an = true;
+      if (s.beginn !== undefined) {
+        d.beginn = Math.max(0, Math.min(1, Number(s.beginn) || 0));
+        d.licht = null;
+      }
       d.karte = s.karte;
       if (s.titel) {
         d.titel = kurz(s.titel, 28);
         inKarte(hier, d.karte, [{ app: d.titel }]);
       }
       stufe(hier, { app: d.karte });
-      d.schluss = null;
       if (s.frage) frage(s.frage);
       break;
     }
@@ -130,6 +139,15 @@ export function tu(hier, s) {
       if (s.licht !== undefined) d.licht = s.licht === null || s.licht === 'null' ? null : Math.max(0, Math.min(1, Number(s.licht) || 0));
       if (d.nr >= 6 && d.nr % 3 === 0 && s.frage)
         sag.push(`Das war Frage ${d.nr}. Sag, was noch offen ist, und lass den Menschen entscheiden, ob es weitergeht.`);
+      break;
+    }
+    // two of his own sentences beside the question that already stands there
+    case 'neben': {
+      const b = (s.bezug ?? [])
+        .map(finde)
+        .filter(Boolean)
+        .map((g) => g.id);
+      if (d.frage && b.length === 2 && b[0] !== b[1]) d.frage.bezug = b;
       break;
     }
     case 'berichtige': {
