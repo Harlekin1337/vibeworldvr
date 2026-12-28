@@ -77,6 +77,7 @@ Your own settings of Codex are not used here, so a model has to be named in `age
 | look for studies, only when the person asks | | `node papiere.mjs such "…"` | [sources](sources.md#looking-for-studies) |
 | put things into a room that is being created, refine them | `raeume/bau/<name>.json` | `node szene.mjs` | [creating with words](creating.md) |
 | give a room ground, light, hills, grass | | `node umgebung.mjs all --every 12` | [rooms](rooms.md#the-surrounding-of-a-room) |
+| change a game while the person flies in it | | `node spiel.mjs show <room>`, `change <room> '<json>'` | [rooms](rooms.md#a-room-in-which-a-game-is-made) |
 | build an app, a website or a room out of an idea | | `node agent.mjs` does it | [from an idea to the thing](making.md) |
 | show numbers as a landscape | `landschaft/<name>.json` | `node landschaft.mjs` | [landscapes](landscape.md) |
 | trigger an action of the room, for example the way back | `stand/zeig.json` with `{ "tu": "back" }` | | [controls](controls.md#for-agents) |

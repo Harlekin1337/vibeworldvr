@@ -26,7 +26,7 @@ A room remembers one undertaking: what it is about, what goes in, what should co
 
 | Field | Allowed |
 |---|---|
-| `type` | `map`, `workshop`, `quiet`, `landscape`, `study`. Without it the room chooses by what lies in it |
+| `type` | `map`, `workshop`, `quiet`, `landscape`, `study`, `universe`, `music`, `stars`, `game`. Without it the room chooses by what lies in it |
 | `wants.in` | `speech text document data image link folder` |
 | `wants.out` | `map landscape page image places document code` |
 | `agents[].id` | `companion researcher builder writer checker`, or your own with `task`, `takes`, `gives` |
@@ -106,3 +106,15 @@ When somebody asks for a landscape, a meadow or "a place", they almost always wa
     node umgebung.mjs off                back to the usual lake
 
 It belongs to the room that is open. Things fall on its ground and stay there.
+
+## A room in which a game is made
+The kind `game`. First the concept: five places around a small world, answered by pointing or speaking. From two answers on it can be flown. Numbers and building blocks change in flight without an AI, a new rule ("when, then") comes from the AI and is checked before it gets into the game. If a wish touches what the game rests on, the room names what else depends on it and recommends going back to the concept. The person decides.
+
+![Above a small world of clouds stand the places of the concept: what you do, goal, danger. The question is: How do you know that you have made it?](game-concept.jpg)
+
+Without an AI everything works except new rules. So far those were only written by a stand-in, not by a real AI.
+
+    node spiel.mjs show <room>               answers, numbers, building blocks, rules, rounds
+    node spiel.mjs change <room> '<json>'    { "set": {}, "blocks": {}, "rules": [], "drop": [], "say": "" }, goes into the running game
+
+A rule is data and is never run as a program. The places of the concept are data as well (`way` in the room file), so a variant of the room can ask other things. `raeume/<room>/spiel.json` and `spiel-ki.json` are private.

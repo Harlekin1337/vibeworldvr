@@ -185,7 +185,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     zeit = 0,
     freude = 0; // sorte = the kind that is chosen for creating; null = nothing, and then the trigger only takes hold and operates
   const guete = () => {
-    ki.F.punkte.geometry.setDrawRange(0, fein ? Infinity : mobil ? 30000 : 60000);
+    maler.fein = fein;
+    /* worlds never save on the picture by themselves while this is on */ ki.F.punkte.geometry.setDrawRange(
+      0,
+      fein ? Infinity : mobil ? 30000 : 60000,
+    );
     if (!maler.xr.isPresenting) {
       maler.setPixelRatio(Math.min(devicePixelRatio, fein ? 2 : 1));
       maler.xr.setFramebufferScaleFactor(mobil ? (fein ? 1 : 0.85) : fein ? 1.15 : 0.85);
@@ -586,7 +590,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     rueckt = -1,
     warOrt = null;
   karte.frei = () =>
-    !halle.an && !welten.drin && !stille.an && !landschaft.offen && !['universe', 'music', 'stars', 'study'].includes(halle.jetzt?.type);
+    !halle.an &&
+    !welten.drin &&
+    !stille.an &&
+    !landschaft.offen &&
+    !['universe', 'music', 'stars', 'game', 'study'].includes(halle.jetzt?.type);
   let karteWar = false;
   landschaft.aufWechsel = (an) => {
     if (an) {
@@ -653,7 +661,12 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     if (NAMEN.includes(g) && g !== ki.gestalt) ki.wechsle(g);
   };
   // a room to create in: his words stand there as light, and out of them grows what he meant
-  gespraech.aufSatz = (t, wo) => erschaffen.satz(t, wo);
+  gespraech.aufSatz = (t, wo) => welten.satz(t) || erschaffen.satz(t, wo);
+  if (welten.welt.game) {
+    welten.welt.game.sprich = () => gespraech.sprich();
+    welten.welt.game.neige = (x) => gehen.zieh(0, x);
+    Object.defineProperty(gehen, 'still', { configurable: true, get: () => !!welten.welt.game?.drin });
+  }
   gespraech.leerWort = () => erschaffen.leerWort();
   gespraech.aufNiemand = () => erschaffen.niemand();
   erschaffen.aufStimmung = () => halle.aufBetreten(halle.jetzt);
@@ -1415,6 +1428,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
             stimme: draht.lage.bericht(ohr),
             portal: portal.bericht?.() ?? undefined,
             landschaft: landschaft.offen ? (landschaft.name ?? true) : undefined,
+            spiel: welten.drin ? welten.welt?.game?.messung : undefined,
           }),
         }).catch(() => {});
       }

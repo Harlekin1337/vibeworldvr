@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { liesRaum, offener, merkeStil, merkeGesagt, bauSchritt, bauNimm, bauKlemmt } from './raeume.mjs';
 import * as werden from './werden.mjs';
+import * as spiel from './spiel.mjs';
 import { mitgebracht, zeigeAuf } from './begleiter.mjs';
 import { trage, ARTEN } from './konzept.mjs';
 import { tu as inStille, liesStille } from './stille.mjs';
@@ -142,6 +143,7 @@ export const FORM = {
         },
       },
     },
+    game: spiel.AGENTFORM,
     later: {
       type: 'array',
       maxItems: 2,
@@ -272,7 +274,7 @@ const deutsch = () => {
     return /^de/i.test(s || Intl.DateTimeFormat().resolvedOptions().locale);
   },
   sagt = (de, en) => (deutsch() ? de : en);
-export const regelnFuer = (p) => (p.regeln ?? ((t) => t))(REGELN.replace('You are Claude,', `You are ${p.name},`));
+export const regelnFuer = (p) => (p.regeln ?? ((t) => t))((REGELN + spiel.REGELN).replace('You are Claude,', `You are ${p.name},`));
 export const findeClaude = (...a) => finde('claude', ...a),
   befehl = (o = {}) => PROGRAMME.claude.befehl({ form: FORM, regeln: REGELN, ...o });
 // which program: the one named in agent.json, otherwise the first one that is there
@@ -463,7 +465,13 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
   }
   const wort = kurz(String(a.answer ?? '').replace(/[*_#`]/g, ''), 420);
   if (!wort) throw new Error('leere Antwort');
-  const n = trageEin(hier, liesRaum(hier, id), a.points, `agent-${Date.now().toString(36)}`);
+  if (r.type === 'game')
+    try {
+      spiel.antworte(hier, id, a.game, Number(/--auf (\d+)/.exec(text)?.[1] ?? NaN) || undefined);
+    } catch (e) {
+      console.error('Spiel', e.message);
+    }
+  /* first of all: he is flying */ const n = trageEin(hier, liesRaum(hier, id), a.points, `agent-${Date.now().toString(36)}`);
   for (const s of (Array.isArray(a.style) ? a.style : []).slice(0, 3)) merkeStil(hier, id, s);
   try {
     belege(hier, liesRaum(hier, id), rolle, a.evidence);

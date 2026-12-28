@@ -1,4 +1,4 @@
-// Hiding a room, putting it into the bin and back: nothing is lost on the way, and never more than five doors are pinned.
+// Hiding a room, putting it into the bin and back: nothing is lost on the way, and never more doors are pinned than stand there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ const h = fs.mkdtempSync(join(tmpdir(), 'hall-'));
 fs.mkdirSync(join(h, 'raeume'));
 fs.writeFileSync(join(h, 'sprache.txt'), 'en');
 fs.writeFileSync(join(h, 'raeume/begonnen.txt'), 'x\n');
-const ids = Array.from({ length: 6 }, (_, i) => neuerRaum(h, { title: 'Room ' + i }).id),
+const ids = Array.from({ length: 8 }, (_, i) => neuerRaum(h, { title: 'Room ' + i }).id),
   leitung = raeume(h);
 const tu = (x) =>
   new Promise((f) => {
@@ -42,11 +42,11 @@ test('hidden and back: the room is still there, with its door', async () => {
   assert.deepEqual({ ...raum(ids[0]), opened: 0 }, { ...war, opened: 0 });
   assert.equal((await tu({ do: 'hide', room: '../x' }))[0], 422);
 });
-test('a hidden or a deleted room leaves its place, and comes back without one when all five are taken', async () => {
-  for (const i of [1, 2, 3, 4]) assert.equal((await tu({ do: 'pin', room: ids[i] }))[0], 200);
-  assert.equal((await tu({ do: 'pin', room: ids[5] }))[0], 422);
+test('a hidden or a deleted room leaves its place, and comes back without one when all seven are taken', async () => {
+  for (const i of [1, 2, 3, 4, 5, 6]) assert.equal((await tu({ do: 'pin', room: ids[i] }))[0], 200);
+  assert.equal((await tu({ do: 'pin', room: ids[7] }))[0], 422);
   await tu({ do: 'hide', room: ids[0] });
-  assert.equal((await tu({ do: 'pin', room: ids[5] }))[0], 200);
+  assert.equal((await tu({ do: 'pin', room: ids[7] }))[0], 200);
   assert.equal((await tu({ do: 'hide', room: ids[0], on: false }))[1].pinned, false);
   assert.ok(!raum(ids[0]).hidden);
   await tu({ do: 'archive', room: ids[1] });
@@ -62,7 +62,7 @@ test('pinning brings a hidden room back, and a file for somebody else says nothi
   await tu({ do: 'pin', room: ids[2] });
   assert.ok(!raum(ids[2]).hidden);
 });
-test('taken back at once, everything is as it was, also where six doors are pinned', async () => {
+test('taken back at once, everything is as it was, also where more doors are pinned than fit', async () => {
   const f = join(h, 'raeume', ids[1] + '.json'),
     offen = () => ids.filter((i) => raum(i).pinned && !raum(i).hidden && !raum(i).archived).length;
   for (const i of ids) {
@@ -70,13 +70,13 @@ test('taken back at once, everything is as it was, also where six doors are pinn
     delete r.hidden;
     fs.writeFileSync(join(h, 'raeume', i + '.json'), JSON.stringify({ ...r, archived: false, pinned: true }));
   }
-  assert.equal(offen(), 6);
+  assert.equal(offen(), 8);
   assert.ok(fs.existsSync(f));
   for (const was of ['hide', 'archive']) {
     await tu({ do: was, room: ids[1] });
-    assert.equal(offen(), 5);
+    assert.equal(offen(), 7);
     await tu({ do: was, room: ids[1], on: false, undo: true });
-    assert.equal(offen(), 6);
+    assert.equal(offen(), 8);
   }
 });
 test.after(() => {

@@ -382,11 +382,19 @@ export function trotzdem(h, r) {
 }
 // the version before stands there again. What was said since then stays in the concept, but does not begin to be built by itself
 export function vorige(h, r) {
+  const vor = liesWerk(h, r.id);
   umbau.tausche(h, r.id, liesWerk(h, r.id)?.title ?? r.title);
   umbau.erledigt(h, r.id);
   aendere(h, r.id, (w) => {
     w.title = r.title;
-    w.based = stempel(gedanken(h, r));
+    if (vor) {
+      w.news = vor.news;
+      w.later = vor.later;
+      w.v = Math.max(w.v, vor.v);
+    }
+    /* what has been said and asked belongs to no version: the room counts the news and would stay silent */ w.based = stempel(
+      gedanken(h, r),
+    );
     delete w.paused;
     delete w.replan;
     for (const p of w.parts) p.v = (p.v ?? 0) + 1000;

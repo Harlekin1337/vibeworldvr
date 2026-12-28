@@ -8,7 +8,8 @@ import { THREE } from '../vendor/iwsdk.js';
 import { baueUniversum } from './welt/universum.js';
 import { baueMusikraum } from './welt/musikraum.js';
 import { baueSternenmeer } from './welt/sternenmeer.js';
-const WELTEN = { universe: baueUniversum, music: baueMusikraum, stars: baueSternenmeer },
+import { baueSpielraum } from './welt/spielraum.js';
+const WELTEN = { universe: baueUniversum, music: baueMusikraum, stars: baueSternenmeer, game: baueSpielraum },
   BLEIBT = new Set([
     'zeiger',
     'haende',
@@ -59,7 +60,7 @@ export async function baueWelten(maler, szene, { klang = null, halle, musik = nu
     tot = false,
     tuerMass = { breite: 1.3, hoehe: 2.36, rund: 0.65 };
   for (const [art, baue] of Object.entries(WELTEN)) {
-    const u = (welt[art] = await baue(maler, szene, { klang, musik }));
+    const u = (welt[art] = await baue(maler, szene, { klang, musik, halle }));
     u.offen = 0;
     u.hinten = 1.6;
     let holt = 0,
@@ -194,7 +195,8 @@ export async function baueWelten(maler, szene, { klang = null, halle, musik = nu
   const api = {
     welt,
     tun: null,
-    get drin() {
+    satz: (t) => (da && !halle.an ? welt[da].satz?.(t) || false : false),
+    /* a sentence for the world he stands in */ get drin() {
       return !!da;
     },
     get art() {

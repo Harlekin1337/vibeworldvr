@@ -61,6 +61,7 @@ import * as stellen from './stellen.mjs';
 import * as mit from './begleiter.mjs';
 import * as verlauf from './verlauf.mjs'; // what he has made, found again
 import * as szene from './szene.mjs'; // rooms in which one creates with words
+import * as spiel from './spiel.mjs'; // the room in which games are made
 import * as umbau from './umbau.mjs';
 import * as werden from './werden.mjs'; // from an idea to the thing: points, parts, app, website or room
 const land = await import('./landschaft.mjs').catch((e) => {
@@ -400,7 +401,9 @@ export function tauf(hier, id, titel) {
   return n;
 }
 // how many places the pinned doors take: what is hidden or in the bin takes none
-const feste = (hier, ohne = null) => alleRaeume(hier).filter((x) => x.pinned && !x.archived && !x.hidden && x.id !== ohne).length;
+const FEST = 7;
+/* so many doors stand in the white room (halle.js, TUEREN) beside the empty one. By itself the program pins only five, so that new rooms find a place */ const feste =
+  (hier, ohne = null) => alleRaeume(hier).filter((x) => x.pinned && !x.archived && !x.hidden && x.id !== ohne).length;
 export function raeumeWeg(hier, id, weg = true) {
   const r = brauche(hier, id);
   r.archived = weg;
@@ -796,6 +799,12 @@ export function uebersicht(hier) {
         type: r.type,
         ...(r.topic ? { topic: r.topic } : {}),
         ...(r.actions ? { actions: r.actions } : {}),
+        ...(r.type === 'game'
+          ? {
+              ...(r.id === jetzt ? { game: spiel.fuerBrille(hier, r.id, true) } : { made: spiel.fuerBrille(hier, r.id, false) }),
+              ...(r.way ? { way: r.way } : {}),
+            }
+          : {}),
         ...(r.archived ? { archived: true } : {}),
         ...(r.hidden ? { hidden: true } : {}),
         ...(r.pinned ? { pinned: true } : {}),
@@ -830,7 +839,7 @@ export function uebersicht(hier) {
 }
 
 // the rooms that come with the program, by the name of their file in beispiele/raeume. Each of them gets a door of its own once
-const STANDARD = ['studienraum', 'musik', 'stille', 'sternenmeer'];
+const STANDARD = ['studienraum', 'musik', 'stille', 'sternenmeer', 'spielraum'];
 const unbenutzt = (hier, r) =>
   !r.inputs.length && !r.outputs.length && !saetze(hier, r.id).length && (karteVon(hier, r)?.punkte.length ?? 1) <= 1;
 function stelleAuf(hier) {
@@ -964,6 +973,12 @@ export function raeume(hier) {
     r.end(typeof x === 'string' ? x : JSON.stringify(x));
   };
   const TUN = {
+    game: (v) => {
+      const r = eigen(hier, v.room);
+      if (r.type !== 'game') throw new Error('In diesem Raum entsteht kein Spiel');
+      spiel.nimm(hier, r.id, v.state);
+      return { room: r.id };
+    },
     companion: (v) => {
       if (v.tat === 'note') {
         if (!mit.merkt(hier, satzAus(v.text, 160), offener(hier))) throw new Error('Das merkt er sich nicht');
@@ -989,7 +1004,7 @@ export function raeume(hier) {
     pin: (v) => {
       const r = brauche(hier, v.room),
         on = v.on !== false;
-      if (on && feste(hier, r.id) >= 5) throw new Error('Fünf Türen sind schon angeheftet. Erst eine davon lösen.');
+      if (on && feste(hier, r.id) >= FEST) throw new Error('Sieben Türen sind schon angeheftet. Erst eine davon lösen.');
       r.pinned = on;
       if (on) delete r.hidden;
       sichere(hier, r);
@@ -1003,8 +1018,8 @@ export function raeume(hier) {
         delete r.hidden;
         if (
           r.pinned &&
-          v.undo !== true /* taken back at once: everything is as it was, also where more than five are pinned */ &&
-          feste(hier, r.id) >= 5
+          v.undo !== true /* taken back at once: everything is as it was, also where more are pinned than fit */ &&
+          feste(hier, r.id) >= FEST
         )
           r.pinned = false;
       }
@@ -1046,7 +1061,7 @@ export function raeume(hier) {
       if (v.how === 'keep') {
         delete r.keep;
         delete r.hidden;
-        r.pinned ||= feste(hier, r.id) < 5;
+        r.pinned ||= feste(hier, r.id) < FEST;
       } else {
         r.keep = 'later';
         if (v.how === 'bin') {
@@ -1214,7 +1229,7 @@ export function raeume(hier) {
     archive: (v) => {
       const r = brauche(hier, v.room);
       r.archived = v.on !== false;
-      if (!r.archived && r.pinned && v.undo !== true && feste(hier, r.id) >= 5) r.pinned = false;
+      if (!r.archived && r.pinned && v.undo !== true && feste(hier, r.id) >= FEST) r.pinned = false;
       sichere(hier, r);
       return { room: r.id };
     },
@@ -1641,6 +1656,7 @@ export function frage(hier, id, text, to = null, wo = null) {
   }
   const da = dockt(hier, id, rolle),
     e = schreib(hier, id, { by: 'visitor', to: rolle, text: t });
+  if (r.type === 'game') spiel.fragt(hier, id, t, e.nr);
   const s0 = wo && stellen.merke(hier, r, wo, { ask: { nr: e.nr, text: t } }),
     stelle = s0 && stellen.zuSatz(hier, r, e.nr);
   /* whoever waits for this role gets the sentence. Only if nobody does, it also goes to the AI that listens to the whole room, so that nobody answers twice */ if (
@@ -1736,7 +1752,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
         satz: satz?.map((x) => ({ ...x, wo: stellen.zuSatz(hier, r, x.nr) })) ?? satz,
         gespraech: saetze(hier, id).slice(-12),
         karte: k ? karteAlsText(k) : '',
-        begleiter: mit.alsAuftrag(hier, r, rolle),
+        begleiter: [...mit.alsAuftrag(hier, r, rolle), ...spiel.auftrag(hier, r)],
         ordner: `raeume/${id}/ein/`,
         stil: stil.alsAuftrag(stilVon(hier, r), id),
         verwandte: r.links

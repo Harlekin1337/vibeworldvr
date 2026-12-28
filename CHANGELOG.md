@@ -2,6 +2,13 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.9.6
+- **Game room**, a seventh door beside the empty one. Five questions make a small flying game, and after two answers you can take off. Numbers and building blocks change while you fly, without an AI. A new rule comes from your AI and is checked before it joins the game. If a wish turns the idea around, the room says what else it touches and recommends going back to the concept. [How it works](docs/rooms.md#a-room-in-which-a-game-is-made). Not tried in a real headset or with a real AI yet.
+- Up to seven rooms can be pinned to a door, before it was five.
+- Fixed: bringing back the old version of an app no longer swallows what the AI said about it.
+- Fixed: Codex may leave parts of an answer empty instead of having to fill in everything.
+- The download has grown by about 1 MB, the clouds of the game room.
+
 ## 28 December 2026, 0.9.5
 - **The white room is darker.** It has three lights: dusk, night and bright. Dusk is the default, and you switch at the watch or by saying "too bright".
 - **Hide and delete rooms** at their door. Both can be undone, and nothing is removed from the disk.

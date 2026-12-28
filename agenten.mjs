@@ -58,11 +58,21 @@ const fehler = (r, text, alt) => {
   return e;
 };
 // the answer of a program that cannot be held to a form: the JSON in it, or else the plain sentence
+const ohneNichts = (x) =>
+  Array.isArray(x)
+    ? x.filter((v) => v !== null).map(ohneNichts)
+    : x && typeof x === 'object'
+      ? Object.fromEntries(
+          Object.entries(x)
+            .filter(([, v]) => v !== null)
+            .map(([k, v]) => [k, ohneNichts(v)]),
+        )
+      : x;
 export function ausText(t) {
   const s = String(t ?? '').trim();
   for (const x of [s, s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)])
     try {
-      const j = JSON.parse(x);
+      const j = ohneNichts(JSON.parse(x));
       if (typeof j?.form === 'string' && Array.isArray(j.nodes)) return j;
       /* the arrangement of a topic, checked in darstellung.mjs */ if (
         (Array.isArray(j?.parts) && j.look) ||
@@ -80,6 +90,7 @@ export function ausText(t) {
           ...(Array.isArray(j.build) ? { build: j.build } : {}),
           ...(Array.isArray(j.evidence) ? { evidence: j.evidence } : {}),
           ...(typeof j.search === 'string' ? { search: j.search } : {}),
+          ...(j.game && typeof j.game === 'object' ? { game: j.game } : {}),
           ...(Array.isArray(j.remember) ? { remember: j.remember } : {}),
           ...(Array.isArray(j.beside) ? { beside: j.beside } : {}),
           ...(j.closing && typeof j.closing === 'object' ? { closing: j.closing } : {}),
@@ -305,13 +316,17 @@ export const PROGRAMME = {
     },
   },
 };
-// Codex passes the form on to a model that insists on every field being named as required
+// Codex passes the form on to a model that insists on every field being named as required and on every object being closed. What may be missing may be null instead, ausText takes that out again
+const oderNichts = (f) => (f.enum ? { ...f, enum: [...f.enum, null] } : typeof f.type === 'string' ? { ...f, type: [f.type, 'null'] } : f);
 const streng = (f) =>
   f?.type === 'object'
     ? {
         ...f,
+        additionalProperties: false,
         required: Object.keys(f.properties),
-        properties: Object.fromEntries(Object.entries(f.properties).map(([k, v]) => [k, streng(v)])),
+        properties: Object.fromEntries(
+          Object.entries(f.properties).map(([k, v]) => [k, f.required?.includes(k) ? streng(v) : oderNichts(streng(v))]),
+        ),
       }
     : f?.type === 'array'
       ? { ...f, items: streng(f.items) }

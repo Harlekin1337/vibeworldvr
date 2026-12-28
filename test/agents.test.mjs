@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { bis, pruefstand, schlaf } from '../werkzeug/pruefstand.mjs';
 import { PROGRAMME, ausText, dateien, finde } from '../agenten.mjs';
+import { FORM } from '../agent.mjs';
 
 const form = {
   type: 'object',
@@ -94,6 +95,38 @@ test('an answer is understood with and without the form', () => {
   assert.deepEqual([a.evidence.length, a.search], [1, 'sleep']);
   assert.equal(ausText('{"answer":'), null);
   assert.equal(ausText(''), null);
+});
+test('the form of an answer is one that Codex accepts, and what it leaves empty is left out', async () => {
+  let form;
+  const d = fs.mkdtempSync(join(tmp, 'form-')),
+    sagt = {
+      answer: 'Faster.',
+      points: [],
+      search: null,
+      game: { set: { speed: 20, turn: null }, blocks: null, answers: [{ place: 'goal', text: '60 birds' }] },
+    };
+  const run = async (a) => {
+    form = JSON.parse(fs.readFileSync(a[a.indexOf('--output-schema') + 1], 'utf8'));
+    return {
+      code: 0,
+      klage: '',
+      aus: JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(sagt) } }),
+    };
+  };
+  const a = await PROGRAMME.codex.ask(run, { cwd: d, text: 'x', form: FORM, regeln: 'x' });
+  assert.deepEqual(a.game, { set: { speed: 20 }, answers: [{ place: 'goal', text: '60 birds' }] });
+  assert.ok(!('search' in a));
+  // every object is closed and names all of its fields as required
+  const sieh = (f, wo) => {
+    if (f.properties) {
+      assert.equal(f.additionalProperties, false, wo);
+      assert.deepEqual(f.required, Object.keys(f.properties), wo);
+      for (const [k, v] of Object.entries(f.properties)) sieh(v, `${wo}.${k}`);
+    } else assert.ok(![f.type].flat().includes('object'), `${wo}: an object without a list of its fields`);
+    if (f.items) sieh(f.items, wo + '[]');
+  };
+  sieh(form, 'form');
+  assert.deepEqual(form.properties.search.type, ['string', 'null']);
 });
 test('the real program behind the .cmd of npm is found', () => {
   const d = fs.mkdtempSync(join(tmp, 'npm-'));

@@ -55,6 +55,7 @@ export const TYPES = {
   universe: { name: 'Universum', stage: 'entwickeln' }, // a place of its own, see public/kern/welten.js
   music: { name: 'Musik', stage: 'entwickeln' }, // strings of light, and a landscape that grows out of what is played: public/kern/welt/musikraum.js
   stars: { name: 'Sternenspiel', stage: 'entwickeln' }, // stars that belong together, and what wakes up when they are joined: public/kern/welt/sternenmeer.js
+  game: { name: 'Spiel', stage: 'entwickeln' }, // a game is thought out here, flown and changed while flying: public/kern/welt/spielraum.js, spiel.mjs
   landscape: { name: 'Landschaft', stage: 'konzept', opens: 'landscape' },
   study: { name: 'Studium', stage: 'entwickeln', opens: 'landscape' }, // the sources stand around as pages, see quellen.mjs and public/kern/quellen.js
 };
@@ -262,6 +263,10 @@ export function pruefe(roh, id = roh?.id) {
       }),
     ),
   };
+  if (r.type === 'game' && roh.way) {
+    const w = spielweg(roh.way);
+    if (w) r.way = w;
+  }
   if (NAME.test(roh.sample ?? '')) r.sample = roh.sample;
   /* the name of an example the program brings along, shown as long as nothing of his own lies here */ {
     const x = handlungen(roh.actions);
@@ -299,6 +304,24 @@ export function pruefe(roh, id = roh?.id) {
   if (roh.unnamed === true) r.unnamed = true;
   r.nr = Math.max(0, ...r.inputs.map((x) => x.nr), ...r.outputs.map((x) => x.nr), Number.isInteger(roh.nr) ? roh.nr : 0);
   return r;
+}
+
+// how a game room works: which places it asks for, which of them rest on which, and from how many on it recommends going back. Somebody can have a room that works in another way (public/kern/spiel-daten.js reads it once more)
+function spielweg(x) {
+  const l = liste(x?.places, 7)
+    .map((p) => ({
+      id: kennung(p?.id),
+      title: kurz(p?.title, 24),
+      ask: ohneGeheimes(kurz(p?.ask, 120)),
+      touches: liste(p?.touches, 7).map(kennung),
+    }))
+    .filter((p, i, a) => p.id && p.title && a.findIndex((q) => q.id === p.id) === i);
+  return l.length < 2
+    ? null
+    : {
+        places: l.map((p) => ({ ...p, touches: [...new Set(p.touches)].filter((t) => t !== p.id && l.some((q) => q.id === t)) })),
+        back: Math.min(6, Math.max(1, Math.round(Number(x.back)) || 2)),
+      };
 }
 
 // ---- smart linking. What one agent gives, another one takes: from the kinds alone follows who has to be there and who works after whom.
@@ -455,6 +478,7 @@ export function alsDatei(r, by = '', license = '', design = null) {
     ...(frueher.length ? { basedOn: frueher } : {}),
     type: r.type,
     ...(r.sample ? { sample: r.sample } : {}),
+    ...(r.way ? { way: r.way } : {}),
     ...(r.actions ? { actions: r.actions } : {}),
     look: r.look,
     wants: r.wants,

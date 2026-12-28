@@ -1,0 +1,24 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Spiele-Raum",
+  "purpose": "Hier denkst du ein Spiel aus, fliegst hinein und änderst es im Flug.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "game",
+  "way": {
+    "places": [
+      { "id": "world", "title": "Welt", "ask": "Wo spielt es, und wie fühlt es sich dort an?", "touches": ["goal", "danger"] },
+      { "id": "do", "title": "Was du tust", "ask": "Was tust du dort immer wieder?", "touches": ["goal", "danger", "feel"] },
+      { "id": "goal", "title": "Ziel", "ask": "Woran merkst du, dass du es geschafft hast?", "touches": ["danger"] },
+      { "id": "danger", "title": "Gefahr", "ask": "Was kann schiefgehen? Es darf auch nichts sein.", "touches": [] },
+      { "id": "feel", "title": "Gefühl", "ask": "Wie soll sich die Bewegung anfühlen?", "touches": [] }
+    ],
+    "back": 2
+  },
+  "look": { "place": "nebelsee", "mood": "nacht", "shape": "orb", "world": { "kind": "game" } },
+  "wants": { "in": ["speech"], "out": ["page"] },
+  "agents": [{ "id": "companion" }],
+  "skills": [],
+  "connections": []
+}

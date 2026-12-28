@@ -200,7 +200,8 @@ export function baueBewegung(welt, szene, klang) {
         const k = (c) => (tasten.has(c) ? 1 : 0);
         vor = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown');
         seit = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft');
-        const f = k('Space') - k('KeyC');
+        if (api.still) vor = seit = 0;
+        /* a world in which these keys steer something else */ const f = api.still ? 0 : k('Space') - k('KeyC');
         if (f > 0) flug = true;
         if (f && flug) {
           v.y += (f * 5 - v.y) * (1 - Math.exp(-dt * 4));

@@ -213,8 +213,15 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         t = String(text ?? '').trim();
       if (!t || !api.moeglich) return false;
       if (!stille.an) stellFuer?.();
-      if (!stille.an && api.aufSatz?.(t, ort)) weg(); /* where things are created his words stand there as light */
-      else zeig('ich', t, Math.min(5, lesezeit(t) * 0.7) + (stille.an ? 1.6 : 0));
+      const tat = !stille.an && api.aufSatz?.(t, ort);
+      if (tat) weg();
+      if (tat === 'done') return true;
+      /* a world has acted on it by itself */ if (!tat)
+        /* where things are created his words stand there as light */ zeig(
+          'ich',
+          t,
+          Math.min(5, lesezeit(t) * 0.7) + (stille.an ? 1.6 : 0),
+        );
       const wo = api.wo?.() ?? null,
         a = await halle.sende({ do: 'ask', room: r.id, text: t, ...(wo ? { wo } : {}) });
       if (!a) {

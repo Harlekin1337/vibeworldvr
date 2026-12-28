@@ -49,10 +49,10 @@ export const INPUTS = {
   float: {
     controller: ['stick-right-y', 'stick-right-x', 'stick-left-x', 'stick-left-y', 'triggers', 'drag'],
     hand: ['two-hands', 'two-hands-turn', 'drag'],
-    desk: ['wheel', 'drag', 'keys-qe', 'keys-rf'],
+    desk: ['wheel', 'drag', 'keys-qe', 'keys-rf', 'keys-ad', 'keys-sw'],
   },
 };
-export const PAIRS = { 'keys-qe': ['KeyQ', 'KeyE'], 'keys-rf': ['KeyF', 'KeyR'] }; // minus, plus
+export const PAIRS = { 'keys-qe': ['KeyQ', 'KeyE'], 'keys-rf': ['KeyF', 'KeyR'], 'keys-ad': ['KeyA', 'KeyD'], 'keys-sw': ['KeyS', 'KeyW'] }; // minus, plus
 const KEY = /^(Key[A-Z]|Digit[1-9]|Page(Up|Down)|Home|End|Enter|Tab|Delete)$/,
   ALWAYS = ['KeyX', 'Delete', 'KeyM']; // the last ones: letting go of what is held, the map of places
 const MANY = ['point', 'watch', 'triggers', 'two-hands', 'two-hands-turn']; // these may serve more than one action without getting in each other's way
@@ -226,6 +226,32 @@ export const KINDS = {
       { id: 'hint', name: 'Nächsten Stern zeigen', kind: 'boolean', controller: ['x'], hand: ['watch'], desk: ['KeyH'] },
     ],
   },
+  game: {
+    movement: ['turn'],
+    actions: [
+      // the concept of a game, and flying in it: public/kern/welt/spielraum.js. The hands steer like wings, the world reads them itself
+      {
+        id: 'choose',
+        name: 'Zeigen und halten',
+        kind: 'boolean',
+        controller: ['trigger-hold'],
+        hand: ['pinch-hold'],
+        desk: ['click-hold'],
+        own: true,
+      },
+      { id: 'speak', name: 'Sprechen', kind: 'boolean', controller: ['watch'], hand: ['watch'], desk: ['KeyV'] },
+      { id: 'take-off', name: 'Losfliegen', kind: 'boolean', controller: ['a'], hand: ['watch'], desk: ['KeyF'] },
+      { id: 'wings', name: 'Arme ausbreiten und neigen', kind: 'float', controller: ['wings'], hand: ['wings'], own: true, extra: true },
+      { id: 'steer', name: 'Lenken', kind: 'float', controller: ['stick-left-x'], desk: ['keys-ad'], extra: true },
+      { id: 'climb', name: 'Steigen und sinken', kind: 'float', controller: ['stick-left-y'], desk: ['keys-sw'], extra: true },
+      { id: 'boost', name: 'Schneller, langsamer', kind: 'float', controller: ['stick-right-y'], desk: ['keys-qe'], extra: true },
+      { id: 'undo', name: 'Letzte Änderung zurück', kind: 'boolean', controller: ['x'], hand: ['watch'], desk: ['KeyU'] },
+      MENU('feels-good', 'So fühlt es sich gut an'),
+      MENU('to-concept', 'Zurück zum Konzept'),
+      MENU('restart', 'Von vorn fliegen'),
+      MENU('steering', 'Mit dem Blick lenken'),
+    ],
+  },
   hall: {
     movement: ['move', 'turn'],
     actions: [
@@ -360,6 +386,7 @@ export const fixed = (device) => FIXED.filter((f) => f[device]).map((f) => ({ id
 // ---- how an input is called, in words a visitor understands
 const WORDS = {
   controller: {
+    wings: 'beide Arme',
     trigger: 'Trigger',
     'trigger-hold': 'Trigger halten',
     'b-y': 'B oder Y',
@@ -383,6 +410,7 @@ const WORDS = {
     drag: 'Trigger halten und ziehen',
   },
   hand: {
+    wings: 'beide Arme',
     pinch: 'kurz kneifen',
     'pinch-hold': 'kneifen und halten',
     palm: 'rechte Hand flach nach vorn',
@@ -411,6 +439,8 @@ const WORDS = {
     drag: 'Maustaste halten und ziehen',
     'keys-qe': 'Q und E',
     'keys-rf': 'R und F',
+    'keys-ad': 'A und D',
+    'keys-sw': 'W und S',
     PageUp: 'Bild auf',
     PageDown: 'Bild ab',
     Home: 'Pos1',

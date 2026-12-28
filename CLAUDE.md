@@ -29,6 +29,7 @@ The page opens in a white room, every door is a saved room (`raeume/<id>.json`).
 - The companion that comes along everywhere: `node begleiter.mjs`, `docs/companions.md`. What it remembers is in `begleiter/`, private.
 - Numbers as a landscape: `node landschaft.mjs`, `docs/landscape.md`. A landscape to stand in: `node umgebung.mjs all --every 12`.
 - Somebody stands in an empty room and wants something there: read `docs/creating.md`. `node szene.mjs sag "…"` first, something rough at once, then refine it with `tu` in small steps.
+- In a room of the kind `game` a flying game is made: `node spiel.mjs show <room>`, change it in flight with `change <room> '<json>'`. `docs/rooms.md`.
 - An idea becomes an app, a website or a room: read `docs/making.md`. `werden.mjs` holds the memory, `agent.mjs` builds. Never say that something is finished, published or connected to real data unless it is.
 
 ## In a voice call

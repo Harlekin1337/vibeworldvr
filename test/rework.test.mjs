@@ -133,6 +133,19 @@ test('in quiet nobody asks, the question waits; once decided, it is gone', () =>
   r.entscheide(e.h, e.id, 'anyway');
   assert.equal(e.werk().later.length, 0);
 });
+test('after the old version is back, the room still hears every news, and keeps the questions that wait', () => {
+  const e = los();
+  r.bauNimm(e.h, e.denkt('Es soll ein Spiel werden'), GROSS);
+  r.entscheide(e.h, e.id, 'anyway');
+  e.fertig('neu');
+  w.spaeter(e.h, e.id, ['Auch am Morgen?']);
+  const n = e.werk().news.at(-1).n;
+  r.entscheide(e.h, e.id, 'before');
+  assert.equal(e.werk().news.at(-1).n, n);
+  assert.deepEqual(e.werk().later, ['Auch am Morgen?']);
+  r.bauNimm(e.h, e.denkt('Der Wind ist wichtig'), plan([P('a', true), P('b'), P('c'), P('d')]));
+  assert.ok(e.werk().news.at(-1).n > n);
+});
 test('words', () => {
   for (const s of ['Zurück zum Konzept', 'Lassen Sie es nochmal grundsätzlich zurück zum Konzept.', 'Back to the concept'])
     assert.equal(u.wort(s), 'concept', s);
