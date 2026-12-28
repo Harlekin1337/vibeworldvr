@@ -444,7 +444,7 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
             : T('Der Raum wartet. Deine Agenten arbeiten weiter.');
     B.bild(dt, {
       offen,
-      hell: raum.type === 'hall',
+      hell: raum.type === 'hall' && (haken.hell?.() ?? true),
       gast,
       blick,
       titel,
@@ -458,9 +458,18 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
         zeigt > 0 &&
         drin() &&
         !haken.stumm?.() /* the words at the hands belong to the doors, not to what stands in their place */
-          ? { zeilen: kurzZeilen(d), vr, L, R, haelt: uhrOffen() ? 0 : klemm(zeigt), hell: raum.type === 'hall' }
+          ? {
+              zeilen: kurzZeilen(d),
+              vr,
+              L,
+              R,
+              haelt: uhrOffen() ? 0 : klemm(zeigt),
+              hell: raum.type === 'hall' && (haken.hell?.() ?? true),
+            }
           : null,
-      boden: boden ? { auf: bodenBlick / MASS.blick, text: T('Hierhin schauen: Pause'), hell: raum.type === 'hall' } : null,
+      boden: boden
+        ? { auf: bodenBlick / MASS.blick, text: T('Hierhin schauen: Pause'), hell: raum.type === 'hall' && (haken.hell?.() ?? true) }
+        : null,
       ring: SEITEN.map((s) => ({ h: z[s], auf: stick[s] > 0.25 ? klemm((stick[s] - 0.25) / (MASS.stick - 0.25)) : 0 })),
     });
   }

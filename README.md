@@ -4,7 +4,7 @@
 
 A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it asks you about your project, writes your answers into a mind map around you, and shows you results you can mark and send back. Early tech demo.
 
-![A white room with seven doors: a lake under a nebula, a galaxy, the study room, the music room, the quiet room, the sea of stars, and an empty one for a new room](docs/white-room.jpg)
+![The white room at dusk with seven doors: a lake under a nebula, a galaxy, the study room, the music room, the quiet room, the sea of stars, and an empty one for a new room](docs/white-room.jpg)
 
 You start in a white room. The empty door is for your own project. Pause brings you back here from everywhere.
 

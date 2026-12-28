@@ -554,6 +554,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       stufen: () => werkstatt.stufen,
       liestVor: () => liestVor() && !imAnruf,
       zeige: zeigeNah,
+      verbirg: () => hinweis.weg(),
     });
   gespraech.aufGelenkt = (a) => werden.sagt(a);
   const vorPlatz = gespraech.platz;
@@ -701,6 +702,15 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   }; // the places are there to be walked, not the map: first back from it, then the walk begins
   zuruf.gelernt.unshift((t) => (SAETZE.stille?.test(t) ? () => stille.setze(true) : null));
   zuruf.gelernt.unshift((t) => {
+    const l = halle.an && Object.entries(SAETZE.weissLicht ?? {}).find(([, r]) => r.test(t))?.[0];
+    if (l)
+      return () => {
+        const i = halle.lichter,
+          dunkel = ['bright', 'dusk', 'night'],
+          j = dunkel.indexOf(halle.licht);
+        halle.licht =
+          l === 'darker' ? dunkel[Math.min(2, j + 1)] : l === 'lighter' ? dunkel[Math.max(0, j - 1)] : i.includes(l) ? l : halle.licht;
+      };
     if (SAETZE.raeume?.test(t)) return () => halle.setze(true);
     if (SAETZE.neuerRaum?.test(t))
       return () => {
@@ -802,6 +812,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       halle.setze(true);
     },
     imWeiss: () => halle.an,
+    hell: () => halle.hell,
     stumm: () =>
       (halle.an && halle.ansicht !== 'tueren') ||
       (!welt.renderer.xr.isPresenting && portal.offen.some((p) => p.werk)) /* on the screen these words would lie over the thing */,
@@ -1195,6 +1206,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   };
   const vorTueren = [
       { id: 'ruft', name: T('Öffnen'), da: () => halle.wartende.length > 0, tu: () => halle.betritt(halle.wartende[0].id) },
+      { id: 'licht', name: T('Licht'), tu: () => halle.lichtWeiter() },
       {
         id: 'menue',
         name: T('Menü'),
@@ -1569,7 +1581,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     freude = Math.max(0, freude - dt * 0.25);
     const lage = draht.bild(dt, gast, blick, ki.ki.mitte, Math.max(0.36, ki.treffer.scale.x * 1.05), ohr);
     uhr.leise = !!hoer.anlass || stille.an || halle.an;
-    uhr.hell = halle.an;
+    uhr.hell = halle.an && halle.hell;
     uhr.bild(
       dt,
       kamera,

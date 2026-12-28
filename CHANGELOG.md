@@ -2,6 +2,12 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.9.5
+- **The white room is darker.** It has three lights: dusk, night and bright. Dusk is the default, and you switch at the watch or by saying "too bright".
+- **Hide and delete rooms** at their door. Both can be undone, and nothing is removed from the disk.
+- **Large changes are asked about first.** If a new idea would rebuild most of your app, the AI says so, and you choose between going back to the concept and rebuilding it. The version before can be brought back. [How it works](docs/making.md).
+- `agent.mjs` begins again by itself when a new version is put into the folder.
+
 ## 28 December 2026, 0.9.4
 - **From an idea to an app:** say "I want an app that ..." in a new room and an outline appears at once. With `node agent.mjs` running, your AI builds it part by part while you go on talking. The result is a page with example contents: no real data, no network, nothing is published. A website or a whole room is made the same way. So far this ran only with prepared answers. [How it works](docs/making.md).
 - **Creating with words:** a new room is empty and dark. "A small forest by the lake" grows out of sparks, even without an AI. [Creating with words](docs/creating.md).
@@ -12,7 +18,7 @@ Newest first. What was taken out counts as much as what came in.
 - **Sea of stars**, a sixth door: you join stars until the figure in the sky wakes up.
 - Building asks your AI often, up to 48 times an hour with the usual settings. [Limits](docs/connect-an-agent.md#answer-inside-the-room).
 - Fixed: controllers are visible in every room, reflections appear only where there is water.
-- Fixed: at an open page in the study room, "Keep", "Get the full text" and "Take away" were missing.
+- Fixed: at an open page in the study room, "Keep", "Get the full text" and "Take out" were missing.
 - Fixed: with Codex and OpenCode, quotations never lit up in the source and the AI could not look for studies.
 
 ## 28 December 2026, 0.9.2

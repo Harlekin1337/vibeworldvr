@@ -1,7 +1,7 @@
 // The white room. It is where everything begins: around the visitor stand the rooms he has made, each as a door through which one already sees into it, and one door that is still empty.
 // Through the empty one nothing changes at first: the doors go, the white stays, and one question stands in it. The answer makes a new room.
 // Four views, never two at once:  tueren (the doors) · neu (one question) · stil (three more, then the style in sentences) · plan (what goes in, who works on it, what comes out, joined by threads).
-// White, but none that blinds: about four fifths of what the display can do, darker behind and below. Ink instead of light, because light cannot be seen on white.
+// In a headset a white all around tires the eyes. So there are three lights: dusk (from the beginning), night, and a white that is held back. On the white one writes with ink, in the two others with light.
 // What is shown comes from the server (raeume.mjs) through nimm(); what the visitor does goes back through `sende`. The rules of what fits to what are the server's own (raum-daten.mjs).
 import { THREE } from '../vendor/iwsdk.js';
 import { geteilt, mobil, RAUSCH, AUSGABE, AUGE } from './luft.js';
@@ -21,8 +21,70 @@ const BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'raummenue'
   ZEILEN = 7,
   STERNE = 14,
   TUER = { b: 1.3, h: 2.36 },
-  WEIT = 2.5,
-  INK = [0.03, 0.034, 0.05];
+  WEIT = 2.5;
+// all colours linear. weite, oben: the walls at the height of the eyes and above; fern, nah: the ground; schein: how much the doors light it; tinte: words, zeigt: a word that is pointed at, tut: a word that does something here, warn/gut: what waits and what is done;
+// pille: the dark behind the one button, leer: the empty door; faden, perle: the threads of a plan. Words keep at least 4.5 to 1 against every ground they stand on (pruefe-weiss.mjs measures it)
+export const LICHTER = {
+  dusk: {
+    name: 'Dämmerung',
+    weite: [0.082, 0.085, 0.097],
+    oben: [0.026, 0.029, 0.042],
+    fern: [0.046, 0.049, 0.058],
+    nah: [0.066, 0.069, 0.08],
+    schein: 0.3,
+    tinte: [0.86, 0.88, 0.94],
+    zeigt: [0.5, 0.76, 1],
+    tut: [0.46, 0.7, 1],
+    tutZeigt: [0.8, 0.92, 1],
+    warn: [1, 0.55, 0.22],
+    gut: [0.36, 0.92, 0.55],
+    pille: [0.012, 0.014, 0.024],
+    pilleZeigt: [0.03, 0.045, 0.1],
+    leer: [0.15, 0.155, 0.175],
+    faden: [0.42, 0.46, 0.58],
+    perle: [0.55, 0.8, 1],
+  },
+  night: {
+    name: 'Nacht',
+    weite: [0.005, 0.0065, 0.014],
+    oben: [0.001, 0.0013, 0.0035],
+    fern: [0.0026, 0.0032, 0.0068],
+    nah: [0.0068, 0.008, 0.014],
+    schein: 0.17,
+    tinte: [0.66, 0.69, 0.77],
+    zeigt: [0.4, 0.66, 1],
+    tut: [0.34, 0.56, 0.92],
+    tutZeigt: [0.66, 0.84, 1],
+    warn: [0.92, 0.46, 0.17],
+    gut: [0.28, 0.78, 0.45],
+    pille: [0.034, 0.04, 0.066],
+    pilleZeigt: [0.06, 0.08, 0.16],
+    leer: [0.022, 0.026, 0.044],
+    faden: [0.26, 0.3, 0.42],
+    perle: [0.42, 0.68, 1],
+  },
+  bright: {
+    name: 'Hell',
+    weite: [0.43, 0.435, 0.445],
+    oben: [0.365, 0.378, 0.4],
+    fern: [0.378, 0.383, 0.392],
+    nah: [0.41, 0.414, 0.421],
+    schein: 0,
+    tinte: [0.01, 0.012, 0.02],
+    zeigt: [0.006, 0.036, 0.2],
+    tut: [0.006, 0.032, 0.18],
+    tutZeigt: [0.0, 0.014, 0.09],
+    warn: [0.11, 0.022, 0.0],
+    gut: [0.0, 0.054, 0.018],
+    pille: [0.03, 0.035, 0.058],
+    pilleZeigt: [0.08, 0.1, 0.2],
+    leer: [0.56, 0.565, 0.58],
+    faden: [0.05, 0.06, 0.11],
+    perle: [0.04, 0.13, 0.5],
+  },
+};
+const REIHE = Object.keys(LICHTER),
+  FARBEN = Object.keys(LICHTER.dusk).filter((k) => Array.isArray(LICHTER.dusk[k]));
 const NAMEN = {
   in: { speech: 'Sprache', text: 'Text', document: 'Dokument', data: 'Daten', image: 'Bild', link: 'Link', folder: 'Ordner' },
   out: { map: 'Karte', landscape: 'Landschaft', page: 'Website', image: 'Bild', places: 'Bauplan', document: 'Dokument', code: 'Programm' },
@@ -56,7 +118,25 @@ const VS =
 export function baueHalle(szene, klang, draht = null, neb = null, { server = true } = {}) {
   const bilder = new THREE.TextureLoader().load('./bilder/menue.jpg');
   bilder.colorSpace = THREE.SRGBColorSpace;
-  // ---- the white
+  // ---- the white, in one of three lights. What is shown glides from one to the other
+  let art = 'dusk';
+  try {
+    const x = localStorage.getItem('weiss-licht');
+    if (Object.hasOwn(LICHTER, x ?? '')) art = x;
+  } catch {}
+  const L = Object.fromEntries(FARBEN.map((k) => [k, new V(...LICHTER[art][k])])),
+    schein = { value: LICHTER[art].schein },
+    gleite = (dt) => {
+      const k = 1 - Math.exp(-dt * 3.2),
+        z = LICHTER[art];
+      for (const f of FARBEN) {
+        const v = L[f];
+        v.x += (z[f][0] - v.x) * k;
+        v.y += (z[f][1] - v.y) * k;
+        v.z += (z[f][2] - v.z) * k;
+      }
+      schein.value += (z.schein - schein.value) * k;
+    };
   const licht = Array.from({ length: TUEREN }, () => new THREE.Vector4(0, -99, 0, 0)),
     ton = Array.from({ length: TUEREN }, () => new V(1, 1, 1));
   const u = {
@@ -68,6 +148,11 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     mitte: { value: new THREE.Vector2() },
     licht: { value: licht },
     ton: { value: ton },
+    weite: { value: L.weite },
+    oben: { value: L.oben },
+    fern: { value: L.fern },
+    nahe: { value: L.nah },
+    schein,
   };
   const huelle = still(
     new THREE.Mesh(
@@ -81,11 +166,11 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         toneMapped: false,
         uniforms: u,
         vertexShader: `varying vec3 r; void main(){ vec4 q=modelMatrix*vec4(position,1.); r=q.xyz-${AUGE}; gl_Position=projectionMatrix*viewMatrix*q; }`,
-        fragmentShader: `precision highp float; varying vec3 r; uniform float zeit,da,boden; uniform vec2 vorn,auf,mitte; uniform vec4 licht[${TUEREN}]; uniform vec3 ton[${TUEREN}]; ${RAUSCH}
+        fragmentShader: `precision highp float; varying vec3 r; uniform float zeit,da,boden,schein; uniform vec3 weite,oben,fern,nahe; uniform vec2 vorn,auf,mitte; uniform vec4 licht[${TUEREN}]; uniform vec3 ton[${TUEREN}]; ${RAUSCH}
     void main(){ vec3 auge=${AUGE}, v=normalize(r); float az=dot(normalize(v.xz+1e-5),vorn), e=max(v.y,0.);
-      vec3 c=mix(vec3(.780,.785,.790),vec3(.560,.590,.640),1.-exp(-e*1.9)); c*=.80+.20*smoothstep(-1.,.55,az);
-      if(v.y<0.){ float hoch=max(auge.y-boden,.3), t=hoch/max(-v.y,.0004); vec2 p=auge.xz+v.xz*t; float d=length(p-mitte); vec3 b=mix(vec3(.640,.648,.665),vec3(.735,.740,.750),exp(-d*d*.05)); b*=1.+(rs(p*21.)*.5+rs(p*57.)*.35-.42)*.035*exp(-t*.16);
-        for(int i=0;i<${TUEREN};i++){ if(licht[i].w<.004) continue; vec2 q=p-licht[i].xz, n=vec2(sin(licht[i].y),cos(licht[i].y)); float a=dot(q,vec2(n.y,-n.x)), w=dot(q,n); float s=exp(-pow(abs(a)/(.60+.16*max(w,0.)),3.))*smoothstep(-.03,.05,w)*exp(-max(w,0.)*.95)*licht[i].w; b=mix(b,b*ton[i]*(.72+.16*rs(p*vec2(3.,9.)+zeit*.05)),s*.62); b*=1.-.20*licht[i].w*exp(-w*w*160.)*smoothstep(.74,.55,abs(a)); }
+      vec3 c=mix(weite,oben,1.-exp(-e*1.9)); c*=.80+.20*smoothstep(-1.,.55,az);
+      if(v.y<0.){ float hoch=max(auge.y-boden,.3), t=hoch/max(-v.y,.0004); vec2 p=auge.xz+v.xz*t; float d=length(p-mitte); vec3 b=mix(fern,nahe,exp(-d*d*.05)); b*=1.+(rs(p*21.)*.5+rs(p*57.)*.35-.42)*.035*exp(-t*.16);
+        for(int i=0;i<${TUEREN};i++){ if(licht[i].w<.004) continue; vec2 q=p-licht[i].xz, n=vec2(sin(licht[i].y),cos(licht[i].y)); float a=dot(q,vec2(n.y,-n.x)), w=dot(q,n); float s=exp(-pow(abs(a)/(.60+.16*max(w,0.)),3.))*smoothstep(-.03,.05,w)*exp(-max(w,0.)*.95)*licht[i].w; b=mix(b,b*ton[i]*(.72+.16*rs(p*vec2(3.,9.)+zeit*.05)),s*.62); b*=1.-.20*licht[i].w*exp(-w*w*160.)*smoothstep(.74,.55,abs(a)); b+=ton[i]*ton[i]*s*schein*(.75+.25*rs(p*vec2(2.,7.)+zeit*.06)); }
         c=mix(c,b*(.86+.14*smoothstep(-1.,.4,az)),exp(-t*.055)*smoothstep(0.,.022,-v.y)); }
       float w=acos(clamp(dot(v,normalize(vec3(auf.x,.02,auf.y))),-1.,1.)); gl_FragColor=vec4(c,da>.998?1.:smoothstep(0.,1.,(da*4.4-w)/1.15)); ${AUS} }`,
       }),
@@ -112,6 +197,8 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       weite: { value: 1 },
       innen: { value: new THREE.Matrix4() },
       ruf: { value: new THREE.Vector4() },
+      tinte: { value: L.tinte },
+      grund: { value: L.leer },
       sterne: { value: Array.from({ length: STERNE }, () => new THREE.Vector4()) },
     };
     for (const f of F) w[f] = { value: new V() };
@@ -126,11 +213,11 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           uniforms: w,
           vertexShader:
             'varying vec2 p; varying vec3 w; void main(){ p=position.xy; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
-          fragmentShader: `precision highp float; varying vec2 p; varying vec3 w; uniform samplerCube neb; uniform mat4 innen; uniform float zeit,da,nah,leer,kraft,polar,weite,fremd,ruhe; uniform vec3 f1,f2,f3,f4,meer; uniform vec4 sterne[${STERNE}],ruf; ${RAUSCH}
+          fragmentShader: `precision highp float; varying vec2 p; varying vec3 w; uniform samplerCube neb; uniform mat4 innen; uniform float zeit,da,nah,leer,kraft,polar,weite,fremd,ruhe; uniform vec3 f1,f2,f3,f4,meer,tinte,grund; uniform vec4 sterne[${STERNE}],ruf; ${RAUSCH}
       vec3 gas(vec3 r,float l){ vec4 g=textureLod(neb,vec3(r.x,max(r.y,-.04),r.z),l); return (f1*g.x+f2*g.y+f3*g.z)*kraft+f4*(.012+.040*g.w); }
       void main(){ float a=${(TUER.b / 2).toFixed(3)}, H=${(TUER.h / 2).toFixed(3)}, yc=H-a; float d=p.y>yc?length(p-vec2(0.,yc))-a:abs(p.x)-a; d=max(d,-H-p.y); float rausch=rs(p*7.+zeit*.22)*.5+rs(p*19.-zeit*.31)*.5-.5; float rand=d+rausch*.018*(1.-leer);
         float in_=smoothstep(.010,-.012,rand); vec3 c; float al;
-        if(leer>.5){ float linie=exp(-pow(d*95.,2.)); float laeuft=.55+.45*sin(atan(p.x,p.y-.2)*2.-zeit*.5); vec2 q=abs(p-vec2(0.,.30)); float plus=smoothstep(.0075,.0045,min(max(q.x-.115,q.y),max(q.y-.115,q.x))); float tief=in_*(.30+.35*nah)*exp(-dot(p-vec2(0.,.3),p-vec2(0.,.3))*1.1); vec3 tinte=vec3(.05,.055,.075); al=max(linie*(.34+.22*laeuft+.35*nah),plus*(.62+.38*nah)); c=mix(vec3(.93,.94,.95),tinte,al); al=max(al,tief); gl_FragColor=vec4(c,al*da); ${AUS} return; }
+        if(leer>.5){ float linie=exp(-pow(d*95.,2.)); float laeuft=.55+.45*sin(atan(p.x,p.y-.2)*2.-zeit*.5); vec2 q=abs(p-vec2(0.,.30)); float plus=smoothstep(.0075,.0045,min(max(q.x-.115,q.y),max(q.y-.115,q.x))); float tief=in_*(.30+.35*nah)*exp(-dot(p-vec2(0.,.3),p-vec2(0.,.3))*1.1); al=max(linie*(.34+.22*laeuft+.35*nah),plus*(.62+.38*nah)); c=mix(grund,tinte,al); al=max(al,tief); gl_FragColor=vec4(c,al*da); ${AUS} return; }
         vec3 auge=${AUGE}, v=normalize(w-auge); bool unten=v.y<0.; vec3 r=v; float wasser=0.; if(unten){ float t=1.6/max(-v.y,.002); vec2 q=auge.xz+v.xz*t; float ab=exp(-t*.05); r.y=-v.y; r.x+=(rs(q*1.6+zeit*.25)-.5)*.07*ab; r.y+=(rs(q*2.7-zeit*.3)-.5)*.10*ab; r=normalize(vec3(r.x,abs(r.y),r.z)); wasser=.42+.50*pow(1.-clamp(-v.y,0.,1.),3.); }
         vec3 hz=gas(normalize(vec3(v.x,.20,v.z)),5.5)*.85+f4*.045; c=gas(r,unten?1.6:0.); if(polar>.01){ float b=r.x*3.+sin(r.z*4.+zeit*.1); c+=vec3(.08,.75,.40)*polar*.30*exp(-pow(sin(b)*1.6,2.))*smoothstep(.05,.3,r.y)*(.6+.4*rs(vec2(b*9.,zeit*.3))); }
         vec3 sz=floor(r*95.); float s=hs3(sz); vec3 sq=fract(r*95.)-.5; c+=vec3(.8,.88,1.)*step(.982,s)*exp(-dot(sq,sq)*26.)*(.6+.4*sin(zeit*2.+s*90.))*smoothstep(.05,.3,r.y)*(unten?.3:.9);
@@ -160,6 +247,8 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       raum: null,
       da: 0,
       nah: 0,
+      seh: 0,
+      tafel: false,
       soll: 0,
       warte: 0,
       ort: new V(),
@@ -188,9 +277,15 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         depthTest: false,
         fog: false,
         toneMapped: false,
-        uniforms: { da: { value: 0 }, nah: { value: 0 }, mass: { value: new THREE.Vector2(1, 0.2) } },
+        uniforms: {
+          da: { value: 0 },
+          nah: { value: 0 },
+          mass: { value: new THREE.Vector2(1, 0.2) },
+          f: { value: L.pille },
+          g: { value: L.pilleZeigt },
+        },
         vertexShader: VS,
-        fragmentShader: `varying vec2 u; uniform float da,nah; uniform vec2 mass; void main(){ vec2 p=(u-.5)*mass, b=mass*.5-.012; float r=b.y; vec2 q=abs(p)-b+r; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r; gl_FragColor=vec4(mix(vec3(.040,.046,.072),vec3(.10,.12,.22),nah),smoothstep(.003,-.003,d)*da); ${AUS} }`,
+        fragmentShader: `varying vec2 u; uniform float da,nah; uniform vec3 f,g; uniform vec2 mass; void main(){ vec2 p=(u-.5)*mass, b=mass*.5-.012; float r=b.y; vec2 q=abs(p)-b+r; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r; gl_FragColor=vec4(mix(f,g,nah),smoothstep(.003,-.003,d)*da); ${AUS} }`,
       }),
     ),
     18.6,
@@ -290,10 +385,10 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         depthTest: false,
         fog: false,
         toneMapped: false,
-        uniforms: { da: { value: 0 }, zeit: geteilt.zeit },
+        uniforms: { da: { value: 0 }, zeit: geteilt.zeit, f: { value: L.faden }, g: { value: L.perle } },
         vertexShader:
           'attribute vec3 l; varying vec3 k; void main(){ k=l; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: `varying vec3 k; uniform float da,zeit; void main(){ if(k.z<.01) discard; float q=1.-abs(k.y), f=fract(k.x*2.2-zeit*.16); float perle=exp(-pow((f-.5)*17.,2.)); float a=smoothstep(0.,.75,q)*(.24+.70*perle)*smoothstep(0.,.05,k.x)*smoothstep(1.,.95,k.x)*k.z*da; gl_FragColor=vec4(mix(vec3(.12,.14,.22),vec3(.10,.26,.80),perle),a); ${AUS} }`,
+        fragmentShader: `varying vec3 k; uniform float da,zeit; uniform vec3 f,g; void main(){ if(k.z<.01) discard; float q=1.-abs(k.y), lauf=fract(k.x*2.2-zeit*.16); float perle=exp(-pow((lauf-.5)*17.,2.)); float a=smoothstep(0.,.75,q)*(.24+.70*perle)*smoothstep(0.,.05,k.x)*smoothstep(1.,.95,k.x)*k.z*da; gl_FragColor=vec4(mix(f,g,perle),a); ${AUS} }`,
       }),
     ),
     18.5,
@@ -309,9 +404,9 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           depthTest: false,
           fog: false,
           toneMapped: false,
-          uniforms: { da: { value: 0 } },
+          uniforms: { da: { value: 0 }, f: { value: L.tinte } },
           vertexShader: VS,
-          fragmentShader: `varying vec2 u; uniform float da; void main(){ float r=length(u-.5)*2.; float a=exp(-pow((r-.62)*9.,2.))*.85+smoothstep(.24,.14,r); gl_FragColor=vec4(.04,.05,.08,a*da); ${AUS} }`,
+          fragmentShader: `varying vec2 u; uniform float da; uniform vec3 f; void main(){ float r=length(u-.5)*2.; float a=exp(-pow((r-.62)*9.,2.))*.85+smoothstep(.24,.14,r); gl_FragColor=vec4(f,a*da); ${AUS} }`,
         }),
       ),
       19.5,
@@ -324,7 +419,8 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
   let bauFolgt = null,
     erreicht = false,
     neueste = null,
-    weggelegt = false,
+    weggelegt = false /* or 'bin', 'hidden': which list he looks into */,
+    rueck = null /* what he has just put away, and how long he can still call it back with one word */,
     tauft = false,
     zeigteAuf = null,
     d = { now: null, rooms: [], hoert: false },
@@ -391,20 +487,22 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     return g <= 0 ? T('heute') : g === 1 ? T('gestern') : T('vor {0} Tagen', g);
   };
   // every room keeps its place: the order is the one in which they were made, so that he finds them again without looking
-  const ganze = () =>
+  const ganze = (fach = weggelegt) =>
       d.rooms
         .filter(
           (r) =>
             !(r.topic && !r.archived) /* the topics of a study room stand in there, not here */ &&
             !(r.blank && r.id !== offen) &&
-            !!r.archived === weggelegt,
+            (r.archived ? 'bin' : r.hidden ? 'hidden' : false) === fach,
         )
         .sort((a, b) => a.created.localeCompare(b.created) || (a.id < b.id ? -1 : 1)),
     abgelegt = () => d.rooms.filter((r) => r.archived).length,
+    versteckte = () => d.rooms.filter((r) => r.hidden && !r.archived && !r.topic).length,
     blaetter = () => Math.max(1, Math.ceil(ganze().filter((r) => !istVorlage(r)).length / ZEILEN));
   // the doors that stand here: those he has pinned, always at the same place; then what needs him, what has just come, the room he was in, and after that the ones used last. All others are in the list
   const vorn = () => {
-    const l = ganze().filter((r) => !istVorlage(r) || r.id === d.now || r.pinned),
+    const l = ganze(false) /* the doors never depend on which list he has just looked into */
+        .filter((r) => !istVorlage(r) || r.id === d.now || r.pinned),
       rang = (r) =>
         r.pinned
           ? 0
@@ -443,7 +541,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       w.leer.value = id === 'neu' ? 1 : 0;
       if (id === 'neu') {
         t.titel.schreibe([{ text: T('Neuer Raum'), h: 0.134, dick: 500 }], 1.1);
-        t.satz.schreibe([{ text: T('Leer und weiß. Du sagst, was hier entsteht.'), h: 0.082, dick: 400 }], 1.0);
+        t.satz.schreibe([{ text: T('Noch leer. Du sagst, was hier entsteht.'), h: 0.082, dick: 400 }], 1.0);
         return;
       }
       const st = STIMMUNGEN[r.look.mood ?? api.stimmung ?? 'nacht'] ?? STIMMUNGEN.nacht;
@@ -498,6 +596,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
   const wort = (key, text, x, y, h, tat = null, mehr = {}) => ({ key, text, x, y, h, tat, da: 1, ...mehr });
   const wechsle = (n, id = offen) => {
     tauft = false;
+    if (n === 'tueren') weggelegt = false;
     ansicht = n;
     offen = id;
     uhr = 0;
@@ -619,7 +718,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     kuerze = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
   const frageNach = () => {
     const r = gefragt ? raumVon(gefragt.id) : raumVon(d.now);
-    if (!r || r.archived || r.guest || (!gefragt && r.keep !== 'ask') || (gefragt && uhr > gefragt.bis)) {
+    if (!r || r.archived || r.hidden || r.guest || (!gefragt && r.keep !== 'ask') || (gefragt && uhr > gefragt.bis)) {
       gefragt = null;
       return null;
     }
@@ -684,10 +783,75 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     );
     return true;
   };
+  // put a room away from its door. It is done at once, because one word brings it back: nothing here is ever deleted for good
+  const raeumeWeg = async (id, was) => {
+      const r = raumVon(id);
+      if (r && (await sende(was === 'hidden' ? { do: 'hide', room: id } : { do: 'archive', room: id })))
+        rueck = { id, was, titel: r.title, bis: 14 };
+    },
+    holeZurueck = async (id, was) => {
+      const r = raumVon(id);
+      if (!(await sende({ do: was === 'hidden' ? 'hide' : 'archive', room: id, on: false, ...(rueck?.id === id ? { undo: true } : {}) })))
+        return;
+      rueck = null;
+      sag(T('„{0}“ ist wieder da.', r?.title ?? ''), 4);
+      if (weggelegt && !ganze().some((x) => x.id !== id)) weggelegt = false;
+    };
+  const undo = (l) => {
+    if (!rueck) return false;
+    const { id, was, titel } = rueck;
+    l.push(
+      wort(
+        'weg-was',
+        was === 'hidden' ? T('„{0}“ ist versteckt.', kuerze(titel, 30)) : T('„{0}“ liegt im Papierkorb.', kuerze(titel, 30)),
+        0,
+        1.03,
+        0.1,
+        null,
+        { breit: 2.3 },
+      ),
+      wort('weg-rueck', T('Rückgängig'), 0, 0.87, 0.092, () => holeZurueck(id, was), { breit: 0.62, blau: true }),
+    );
+    return true;
+  };
+  const HOCH = [0.13, 0.285],
+    tafelVon = (t) => [
+      ['plan', T('Bauplan'), t.raum.guest ? -0.42 : -0.32, 0, () => wechsle(t.raum?.work ? 'bau' : 'plan', t.id)],
+      [
+        'wie',
+        t.raum.guest ? T('Zu meinem machen') : T('Als Variante'),
+        t.raum.guest ? 0.24 : 0.32,
+        0,
+        () => (t.raum.guest ? sende({ do: 'mine', room: t.id }) : neu(t.id)),
+      ],
+      ['verst', T('Verstecken'), -0.32, 1, () => raeumeWeg(t.id, 'hidden')],
+      ['loesch', T('Löschen'), 0.32, 1, () => raeumeWeg(t.id, 'bin')],
+    ];
+  // which door he looks at: the one closest to the middle of his view, after a moment. In the headset the eyes count and not a hand that happens to rest towards another door; at the screen the pointer counts first
+  const gezeigt = (dt, gast, blick, zeigt) => {
+    let best = null,
+      nah = 0.24;
+    const h = Math.atan2(-blick.x, -blick.z),
+      gezielt = !imVR && tueren.some((t) => t.raum && t.nah > 0.35);
+    if (an && zeigt && !gehtZu && !gezielt && blick.y > -0.4 && blick.y < 0.6)
+      for (const t of tueren) {
+        if (!t.raum || t.da < 0.95) continue;
+        const w = Math.atan2(gast.x - t.ort.x, gast.z - t.ort.z) - h,
+          a = Math.abs(Math.atan2(Math.sin(w), Math.cos(w)));
+        if (a < nah) {
+          nah = a;
+          best = t;
+        }
+      }
+    for (const t of tueren) {
+      t.seh = klemm(t.seh + (t === best ? dt / 0.5 : -dt / 0.25));
+      t.tafel = !!t.raum && zeigt && an && !gehtZu && ((t.seh >= 1 && !gezielt) || (t.nah > 0.35 && !best));
+    }
+  };
   const liste = () => {
     const l = [],
       r = raumVon(offen),
-      fragtNach = ansicht === 'tueren' && frage(l);
+      fragtNach = ansicht === 'tueren' && (undo(l) || frage(l));
     if (meldung && meldeUhr > 0)
       l.push(
         wort(
@@ -729,6 +893,22 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             { pille: true, breit: 2.3 },
           ),
         );
+        if (versteckte())
+          l.push(
+            wort(
+              'versteckte',
+              T('Versteckt: {0}', versteckte()),
+              1.14,
+              imVR ? -1.36 : -1.24,
+              imVR ? 0.092 : 0.078,
+              () => {
+                seite = 0;
+                weggelegt = 'hidden';
+                wechsle('liste', null);
+              },
+              { zart: 0.3 },
+            ),
+          );
       }
       return l;
     }
@@ -742,23 +922,28 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         ); /* newest first */
       if (seite >= blaetter()) seite = 0;
       const kurz_ = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
-      l.push(wort('kopf-r', weggelegt ? T('Papierkorb') : T('Verlauf, Neuestes zuerst'), -0.62, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
+      l.push(
+        wort(
+          'kopf-r',
+          weggelegt === 'bin' ? T('Papierkorb') : weggelegt ? T('Versteckte Räume') : T('Verlauf, Neuestes zuerst'),
+          -0.62,
+          0.8,
+          0.08,
+          null,
+          { dick: 600, zart: 0.4 },
+        ),
+      );
       alle.slice(seite * ZEILEN, seite * ZEILEN + ZEILEN).forEach((x, i) => {
         const y = 0.62 - i * 0.172;
         if (weggelegt)
           l.push(
             wort(
               'z:' + x.id,
-              T('Zurückholen'),
-              0.16,
+              weggelegt === 'bin' ? T('Zurückholen') : T('Wieder zeigen'),
+              0.2,
               y,
-              0.07,
-              async () => {
-                if (await sende({ do: 'archive', room: x.id, on: false })) {
-                  sag(T('„{0}“ ist wieder da.', x.title));
-                  if (!abgelegt()) weggelegt = false;
-                }
-              },
+              0.074,
+              () => holeZurueck(x.id, weggelegt),
               { breit: 0.62, blau: true },
             ),
           );
@@ -806,7 +991,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
               y - 0.052,
               0.056,
               null,
-              { farbe: x.needs.kind === 'answer' ? [0.5, 0.16, 0.0] : [0.0, 0.24, 0.08] },
+              { farbe: x.needs.kind === 'answer' ? 'warn' : 'gut' },
             ),
           );
       });
@@ -853,23 +1038,33 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           -0.42,
           -1.0,
           0.086,
-          () => (weggelegt ? ((weggelegt = false), (seite = 0)) : wechsle('tueren', null)),
+          () => {
+            weggelegt = false;
+            wechsle('tueren', null);
+          },
           { zart: 0.2 },
         ),
       );
-      if (weggelegt || abgelegt())
-        l.push(
-          wort(
-            'ablage',
-            weggelegt ? T('Zurück zum Verlauf') : T('Papierkorb: {0}', abgelegt()),
-            0.42,
-            -1.0,
-            0.074,
-            () => {
-              weggelegt = !weggelegt;
-              seite = 0;
-            },
-            { zart: 0.45 },
+      [
+        ['verlauf', false, T('Zurück zum Verlauf'), 1],
+        ['versteckt', 'hidden', T('Versteckt: {0}', versteckte()), versteckte()],
+        ['ablage', 'bin', T('Papierkorb: {0}', abgelegt()), abgelegt()],
+      ]
+        .filter((x) => x[1] !== weggelegt && x[3])
+        .forEach((x, i) =>
+          l.push(
+            wort(
+              x[0],
+              x[2],
+              0.32 + i * 0.62,
+              -1.0,
+              0.074,
+              () => {
+                weggelegt = x[1];
+                seite = 0;
+              },
+              { zart: 0.35, breit: 0.62 },
+            ),
           ),
         );
       return l;
@@ -890,18 +1085,20 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           'stufe',
           w.trouble
             ? w.trouble
-            : w.stage === 'ready'
-              ? T('Fertig zum Ausprobieren')
-              : w.stage === 'base'
-                ? T('Die Grundstufe steht, jetzt wird es bedienbar')
-                : w.stage === 'outline'
-                  ? T('Der Umriss steht, das Bauen beginnt')
-                  : T('Im Bau: {0} von {1} Teilen stehen', da, w.parts.length),
+            : w.paused
+              ? T('Das Konzept ist wieder offen, gebaut wird gerade nichts')
+              : w.stage === 'ready'
+                ? T('Fertig zum Ausprobieren')
+                : w.stage === 'base'
+                  ? T('Die Grundstufe steht, jetzt wird es bedienbar')
+                  : w.stage === 'outline'
+                    ? T('Der Umriss steht, das Bauen beginnt')
+                    : T('Im Bau: {0} von {1} Teilen stehen', da, w.parts.length),
           0,
           0.75,
           0.078,
           null,
-          { breit: 2.3, zart: w.trouble ? 0 : 0.3, ...(w.trouble ? { farbe: [0.5, 0.16, 0.0] } : {}) },
+          { breit: 2.3, zart: w.trouble ? 0 : 0.3, ...(w.trouble ? { farbe: 'warn' } : {}) },
         ),
       );
       k.forEach((p, i) =>
@@ -1391,6 +1588,19 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         },
         { zart: 0.55 },
       ),
+      wort(
+        'verstecke',
+        r.hidden ? T('Wieder zeigen') : T('Verstecken'),
+        1.32,
+        -0.97,
+        0.066,
+        () => {
+          if (r.hidden) sende({ do: 'hide', room: r.id, on: false });
+          else raeumeWeg(r.id, 'hidden');
+          zurueck();
+        },
+        { zart: 0.55, weg: r.archived },
+      ),
     );
     return l.filter((w) => !w.weg);
   };
@@ -1440,6 +1650,30 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     get voll() {
       return da > 0.995;
     },
+    lichter: REIHE,
+    get licht() {
+      return art;
+    },
+    set licht(x) {
+      if (!Object.hasOwn(LICHTER, x)) return;
+      art = x;
+      try {
+        localStorage.setItem('weiss-licht', x);
+      } catch {}
+    },
+    get lichtName() {
+      return T(LICHTER[art].name);
+    },
+    lichtWeiter() {
+      api.licht = REIHE[(REIHE.indexOf(art) + 1) % REIHE.length];
+      sag(T('Licht: {0}', T(LICHTER[art].name)), 3);
+    },
+    /* on a bright ground words and watch need their own dark */ get hell() {
+      return art === 'bright';
+    },
+    farben: L,
+    verstecke: (id) => raeumeWeg(id, 'hidden'),
+    loesche: (id) => raeumeWeg(id, 'bin'),
     get ansicht() {
       return ansicht;
     },
@@ -1520,6 +1754,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         if (sofort) da = 1;
       } else hoertGerade?.();
       weggelegt = false;
+      rueck = null;
       if (an) {
         seite = 0;
         male();
@@ -1725,21 +1960,21 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         const s = -o.z / r.z,
           x = o.x + r.x * s,
           y = o.y + r.y * s;
-        if (s < 0 || Math.abs(x) > TUER.b / 2 + 0.04 || y < -TUER.h / 2 || y > TUER.h / 2 + (t.nah > 0.4 && t.raum ? 0.3 : 0.02)) continue;
+        if (s < 0 || Math.abs(x) > TUER.b / 2 + 0.04 || y < -TUER.h / 2 || y > TUER.h / 2 + (t.tafel ? HOCH[1] + 0.075 : 0.02)) continue;
         t.nahSoll = 1;
         if (y > TUER.h / 2 + 0.03) {
-          const k = x < 0 ? 'plan' : 'wie';
-          const w = worte.get(k + '-' + t.id);
-          if (w) {
+          const zeile = y > TUER.h / 2 + (HOCH[0] + HOCH[1]) / 2 ? 1 : 0;
+          for (const [k, , wx, zl, tu] of tafelVon(t)) {
+            const w = worte.get(k + '-' + t.id);
+            if (zl !== zeile || !w || w.sicht < 0.6 || Math.abs(x - wx) > w.s.weite / 2 + 0.05) continue;
             w.nahSoll = 1;
             if (z.start) {
               klang?.waehlt?.();
-              if (k === 'plan') wechsle(t.raum?.work ? 'bau' : 'plan', t.id);
-              else if (t.raum.guest) sende({ do: 'mine', room: t.id });
-              else neu(t.id);
+              tu();
             }
+            return ziel(s * t.m.scale.x, k + t.id);
           }
-          return ziel(s * t.m.scale.x, k + t.id);
+          return ziel(s * t.m.scale.x, 'tafel' + t.id);
         }
         if (z.start) {
           klang?.waehlt?.();
@@ -1778,6 +2013,8 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       }
       uhr += dt;
       meldeUhr -= dt;
+      if (rueck && (rueck.bis -= dt) <= 0) rueck = null;
+      gleite(dt);
       const e = weich(da),
         sicht = an ? weich((da - 0.5) / 0.5) : weich((da - 0.55) / 0.4);
       huelle.visible = true;
@@ -1831,7 +2068,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         }
         const s = weich(t.da),
           w = gier - platz(t.i) * schritt,
-          r = R - 0.22 * t.nah - (1 - s) * -0.5;
+          r = R - 0.04 * t.nah /* hardly: otherwise the words above it slip away from under the ray */ - (1 - s) * -0.5;
         t.ort.set(fuss.x - Math.sin(w) * r, boden + TUER.h / 2 + 0.015, fuss.z - Math.cos(w) * r);
         t.dreh = w;
         t.m.position.copy(t.ort);
@@ -1862,7 +2099,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             .multiplyScalar(1 / Math.max(0.05, f.f1.value.x + f.f1.value.y + f.f1.value.z))
             .addScalar(0.25);
         }
-        const hell = t.id === 'neu' ? INK : [0.98, 0.96, 0.93],
+        const hell = t.id === 'neu' ? L.tinte.toArray() : [0.98, 0.96, 0.93],
           tief = weich((t.nah - 0.15) / 0.6);
         for (const [q, y, a] of [
           [t.titel, -0.46 + 0.02 * t.nah, 1],
@@ -1876,16 +2113,16 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         }
       }
       blicke(dt, gast, blick);
+      gezeigt(dt, gast, blick, zeigt);
       // ---- the words
       const l = an && sicht > 0.2 && frei ? liste() : [];
       if (zeigt && an && !gehtZu)
         for (const t of tueren)
-          if (t.raum && t.nah > 0.35)
-            for (const [k, text, x] of [
-              ['plan', T('Bauplan'), t.raum.guest ? -0.42 : -0.32],
-              ['wie', t.raum.guest ? T('Zu meinem machen') : T('Als Variante'), t.raum.guest ? 0.24 : 0.32],
-            ])
-              l.push(wort(k + '-' + t.id, text, x, TUER.h / 2 + 0.16, 0.092, () => {}, { anTuer: t, breit: 1, zart: 0.1 }));
+          if (t.tafel)
+            for (const [k, text, x, zeile] of tafelVon(t))
+              l.push(
+                wort(k + '-' + t.id, text, x, TUER.h / 2 + HOCH[zeile], 0.094, () => {}, { anTuer: t, breit: 1, zart: zeile ? 0.25 : 0.1 }),
+              );
       for (const w of worte.values()) w.soll = false;
       for (const x of l) {
         let w = worte.get(x.key);
@@ -1928,9 +2165,12 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         const v = weich(w.sicht) * sicht * (w.tat || !w.zart ? 1 : 1);
         w.s.setz(v * (1 - 0.55 * w.zart * (1 - w.nah)));
         if (w.pille) w.s.u.tinte.value.setRGB(0.96, 0.97, 1);
-        else if (w.farbe) w.s.u.tinte.value.setRGB(...w.farbe);
-        else if (w.blau) w.s.u.tinte.value.setRGB(0.03, 0.09 + 0.05 * w.nah, 0.34 + 0.3 * w.nah);
-        else w.s.u.tinte.value.setRGB(INK[0], INK[1] + 0.05 * w.nah, INK[2] + (w.tat ? 0.28 : 0) * w.nah);
+        else if (Array.isArray(w.farbe)) w.s.u.tinte.value.setRGB(...w.farbe);
+        else {
+          _b.copy(w.farbe ? L[w.farbe] : w.blau ? L.tut : L.tinte);
+          if (!w.farbe && (w.tat || w.blau)) _b.lerp(w.blau ? L.tutZeigt : L.zeigt, w.nah);
+          w.s.u.tinte.value.setRGB(_b.x, _b.y, _b.z);
+        }
         if (w.anTuer) {
           w.s.m.position.set(w.x, w.y, 0.02).applyMatrix4(w.anTuer.m.matrixWorld);
           w.s.m.rotation.set(0, w.anTuer.dreh, 0);

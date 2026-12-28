@@ -14,6 +14,8 @@ It needs `node agent.mjs` beside the server. Every plan, every part and every ro
 4. **The AI asks along the way.** Three questions at most, structure first, looks last.
 5. **Quiet.** Say "quiet please" or choose it at the wrist: building goes on, questions are kept for later, nothing is announced.
 6. **Leaving.** The door and the watch show how far it is and whether a question is waiting. It can be answered from there.
+7. **A large change is asked about first.** If something new would rebuild more than half of the finished parts, at least three, the AI says how many and why. The person chooses "Back to the concept" or "Rebuild anyway". Until then nothing changes. "Back to the concept" also works at any time: building rests until "Go on building".
+8. **The version before.** Before every such rebuild the current state is put aside. "Bring back the old version" swaps the two, so neither is lost.
 
 ## Who does what
 - `werden.mjs` holds the memory and the rules: `raeume/<id>/werk.json` (parts and state), `raeume/<id>/werk/` (the last twelve versions), `portale/<id>-werk.html` (the thing itself).

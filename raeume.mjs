@@ -61,6 +61,7 @@ import * as stellen from './stellen.mjs';
 import * as mit from './begleiter.mjs';
 import * as verlauf from './verlauf.mjs'; // what he has made, found again
 import * as szene from './szene.mjs'; // rooms in which one creates with words
+import * as umbau from './umbau.mjs';
 import * as werden from './werden.mjs'; // from an idea to the thing: points, parts, app, website or room
 const land = await import('./landschaft.mjs').catch((e) => {
   if (e?.code !== 'ERR_MODULE_NOT_FOUND') console.error('Räume, Landschaft:', e.message);
@@ -398,6 +399,8 @@ export function tauf(hier, id, titel) {
   inKarte(hier, n.map, [{ app: t }]);
   return n;
 }
+// how many places the pinned doors take: what is hidden or in the bin takes none
+const feste = (hier, ohne = null) => alleRaeume(hier).filter((x) => x.pinned && !x.archived && !x.hidden && x.id !== ohne).length;
 export function raeumeWeg(hier, id, weg = true) {
   const r = brauche(hier, id);
   r.archived = weg;
@@ -794,9 +797,12 @@ export function uebersicht(hier) {
         ...(r.topic ? { topic: r.topic } : {}),
         ...(r.actions ? { actions: r.actions } : {}),
         ...(r.archived ? { archived: true } : {}),
+        ...(r.hidden ? { hidden: true } : {}),
         ...(r.pinned ? { pinned: true } : {}),
         ...(braucht.has(r.id) ? { needs: braucht.get(r.id) } : {}),
         ...((w) => (w ? { work: { ...w, asks: fragtNoch(hier, r.id) } } : {}))(werden.lage(hier, r)),
+        ...((u) => (u ? { rework: u } : {}))(umbau.fuerBrille(hier, r.id)),
+        ...(umbau.hatVorher(hier, r.id) ? { before: true } : {}),
         ...(r.guest ? { guest: true } : {}),
         ...(r.origin ? { origin: r.origin } : {}),
         look: r.look,
@@ -830,7 +836,7 @@ const unbenutzt = (hier, r) =>
 function stelleAuf(hier) {
   const p = join(D(hier), 'standard.txt'),
     da = new Set(),
-    voll = () => alleRaeume(hier).filter((x) => x.pinned && !x.archived).length >= 5;
+    voll = () => feste(hier) >= 5;
   try {
     for (const z of fs.readFileSync(p, 'utf8').split('\n')) if (z.trim()) da.add(z.split(' ')[0]);
   } catch {}
@@ -983,11 +989,27 @@ export function raeume(hier) {
     pin: (v) => {
       const r = brauche(hier, v.room),
         on = v.on !== false;
-      if (on && alleRaeume(hier).filter((x) => x.pinned && x.id !== r.id).length >= 5)
-        throw new Error('Fünf Türen sind schon angeheftet. Erst eine davon lösen.');
+      if (on && feste(hier, r.id) >= 5) throw new Error('Fünf Türen sind schon angeheftet. Erst eine davon lösen.');
       r.pinned = on;
+      if (on) delete r.hidden;
       sichere(hier, r);
       return {};
+    },
+    // out of sight, or back again
+    hide: (v) => {
+      const r = brauche(hier, v.room);
+      if (v.on !== false) r.hidden = true;
+      else {
+        delete r.hidden;
+        if (
+          r.pinned &&
+          v.undo !== true /* taken back at once: everything is as it was, also where more than five are pinned */ &&
+          feste(hier, r.id) >= 5
+        )
+          r.pinned = false;
+      }
+      sichere(hier, r);
+      return { room: r.id, pinned: r.pinned === true };
     },
     preset: (v) => {
       if (!NAME.test(v.name ?? '')) throw new Error('Diese Vorlage gibt es nicht');
@@ -1023,7 +1045,8 @@ export function raeume(hier) {
       const r = brauche(hier, v.room);
       if (v.how === 'keep') {
         delete r.keep;
-        r.pinned ||= alleRaeume(hier).filter((x) => x.pinned && !x.archived && x.id !== r.id).length < 5;
+        delete r.hidden;
+        r.pinned ||= feste(hier, r.id) < 5;
       } else {
         r.keep = 'later';
         if (v.how === 'bin') {
@@ -1046,6 +1069,7 @@ export function raeume(hier) {
       return { room: v.room };
     },
     build: (v) => ({ kind: baue(hier, v.room, v.kind) }),
+    rework: (v) => ({ did: entscheide(hier, v.room, v.how) }),
     quiet: (v) => {
       stelleRuhe(hier, v.on !== false);
       return {};
@@ -1190,6 +1214,7 @@ export function raeume(hier) {
     archive: (v) => {
       const r = brauche(hier, v.room);
       r.archived = v.on !== false;
+      if (!r.archived && r.pinned && v.undo !== true && feste(hier, r.id) >= 5) r.pinned = false;
       sichere(hier, r);
       return { room: r.id };
     },
@@ -1443,7 +1468,30 @@ function denkeMit(hier, r, t, weg, neu) {
   return { r, punkte };
 }
 // words that steer the way: quiet, or build it now. Gives back the answer for the room, or null
+// a rebuild that is too large: he decides. how = concept (back to it, building stops), anyway (rebuild it here), before (the version before the last rebuild)
+export function entscheide(hier, id, how) {
+  const r = brauche(hier, id);
+  if (r.guest) throw new Error('Dieser Raum ist nur zu Besuch');
+  if (how === 'concept') {
+    werden.zurueck(hier, r);
+    if (offener(hier) === id) stufe(hier, { raum: id, app: r.map, stufe: 'konzept' });
+  } else if (how === 'anyway') {
+    if (!werden.trotzdem(hier, r)) throw new Error('Gerade steht kein Umbau an');
+  } else if (how === 'before') {
+    werden.vorige(hier, r);
+    if (offener(hier) === id) {
+      stufe(hier, { raum: id, app: r.map, stufe: 'entwickeln' });
+      werden.zeige(hier, id);
+    }
+  } else throw new Error('concept, anyway oder before');
+  fs.writeFileSync(join(D(hier), 'puls'), '');
+  return how;
+}
 function lenke(hier, r, t) {
+  if (werden.liesWerk(hier, r.id)) {
+    const how = umbau.wort(t, { offen: !!umbau.liesUmbau(hier, r.id), alt: !!umbau.hatVorher(hier, r.id) });
+    if (how) return { listens: true, nr: 0, to: null, did: entscheide(hier, r.id, how) };
+  }
   const b = werden.befehl(t);
   if (!b) return null;
   if (b.was === 'ruhe') {
@@ -1507,8 +1555,19 @@ export function bauSchritt(hier, taken = new Set()) {
 export function bauNimm(hier, a, antwort) {
   const r = brauche(hier, a.room);
   if (a.job === 'plan') {
-    const g = werden.nimmPlan(hier, r, antwort, a.stamp),
-      n = kurz(antwort.title, 30),
+    const g = werden.nimmPlan(hier, r, antwort, a.stamp);
+    if (g?.late) return g;
+    if (g?.rework) {
+      if (g.fresh) {
+        const de = werden.deutsch(hier),
+          t = umbau.alsSatz(umbau.liesUmbau(hier, r.id), de);
+        if (werden.ruhe(hier)) werden.spaeter(hier, r.id, [umbau.alsSatz({ ...umbau.liesUmbau(hier, r.id), why: '' }, de)]);
+        else if (r.agents[0]) schreib(hier, r.id, { by: r.agents[0].id, note: true, text: t });
+        fs.writeFileSync(join(D(hier), 'puls'), '');
+      }
+      return g;
+    }
+    const n = kurz(antwort.title, 30),
       w = werden.liesWerk(hier, r.id);
     /* only a guessed name gives way to a better one, and only once */ if (w?.guessed) {
       if (n.length > 1 && w.title === r.title && n !== r.title) werden.heisse(hier, heisst(hier, r.id, n));
@@ -1699,7 +1758,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
         sammle(hier, Date.now());
         for (const r of alleRaeume(hier))
           console.log(
-            `${r.id === offener(hier) ? '>' : ' '} ${r.id}: ${r.title}${r.archived ? ' (weggelegt)' : ''}, ${r.inputs.length} hinein, ${r.outputs.length} heraus, Agenten: ${r.agents.map((a) => a.id).join(', ') || 'keine'}`,
+            `${r.id === offener(hier) ? '>' : ' '} ${r.id}: ${r.title}${r.archived ? ' (weggelegt)' : r.hidden ? ' (versteckt)' : ''}, ${r.inputs.length} hinein, ${r.outputs.length} heraus, Agenten: ${r.agents.map((a) => a.id).join(', ') || 'keine'}`,
           );
         break;
       case 'neu': {

@@ -115,6 +115,7 @@ export function baueHandlungen({
     // in front of the doors
     rooms: { da: () => halle.an, an: () => halle.ansicht === 'liste', tu: () => halle.liste() },
     waiting: { da: () => halle.an && halle.wartende.length > 0, tu: () => halle.betritt(halle.wartende[0].id) },
+    light: { da: () => halle.an, name: () => T('Licht: {0}', halle.lichtName), tu: () => halle.lichtWeiter() },
     'new-room': { da: () => halle.an, an: () => halle.ansicht === 'neu', tu: () => halle.neu() },
   };
   function seiten() {

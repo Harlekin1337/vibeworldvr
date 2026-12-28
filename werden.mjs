@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { falte, trage, kennung } from './konzept.mjs';
 import { kurz, NAME } from './raum-daten.mjs';
 import { lese } from './tuer.mjs';
+import * as umbau from './umbau.mjs'; // a change that grows too large
 
 export const ARTEN = { app: 'Handy-App', page: 'Website', room: 'Raum' },
   WO = ['top', 'main', 'bottom'],
@@ -77,6 +78,12 @@ export function befehl(satz) {
     )
   )
     return { was: 'ruhe', an: false };
+  if (
+    /^(?:(?:bau|baue|mach|mache) (?:jetzt |bitte |ruhig |es |das )*weiter|weiter ?bauen|(?:build|go) on(?: building)?|keep building)(?: bitte| jetzt| please| now)*$/.test(
+      s,
+    )
+  )
+    return { was: 'baue', art: null };
   if (
     /^(?:bau|baue|mach|mache|erstell|erstelle|leg|lege|fang|build|make|start) (?:es|das|sie|ihn|mir das|los|an|it|this|that|die (?:handy-?)?app|die (?:web)?seite|die website|the app|the (?:web)?site)(?: (?:jetzt|bitte|mal|daraus|draus|los|an|now))*$/.test(
       s,
@@ -336,11 +343,66 @@ const gedanken = (h, r) => (karteVon(h, r.map)?.punkte ?? []).filter((p) => p.id
   };
 const seinName = (id) => `${id.slice(0, 40)}-werk`;
 
+// ---- back to the concept. What stands stays standing, nothing is built until he says so, and then the plan comes from the whole concept
+const FASSUNG = ['werk.json', 'szene.json'],
+  gebaut = (p) => !!(p.html || p.built);
+const ohneFrage = (w, h) => {
+  w.later = w.later.filter((x) => !x.endsWith(umbau.FRAGE(deutsch(h))));
+};
+export const haelt = (h, id) => liesWerk(h, id)?.paused === true;
+export function zurueck(h, r) {
+  const w = liesWerk(h, r.id);
+  if (!w) throw new Error('Hier wird noch nichts gebaut');
+  umbau.erledigt(h, r.id);
+  if (w.paused) return w;
+  if (w.parts.some(gebaut)) umbau.hebeAuf(h, r.id, FASSUNG, w.title);
+  aendere(h, r.id, (w) => {
+    w.paused = true;
+    if (w.planned) w.replan = true;
+    ohneFrage(w, h);
+  });
+  puls(h);
+  return liesWerk(h, r.id);
+}
+export function weiter(h, r) {
+  aendere(h, r.id, (w) => {
+    delete w.paused;
+  });
+  puls(h);
+  return liesWerk(h, r.id);
+}
+// all the same: the plan that was held back is taken now
+export function trotzdem(h, r) {
+  const u = umbau.erledigt(h, r.id),
+    w = liesWerk(h, r.id);
+  if (!u?.plan || !w) return null;
+  umbau.hebeAuf(h, r.id, FASSUNG, w.title);
+  aendere(h, r.id, (w) => ohneFrage(w, h));
+  return nimmPlan(h, r, u.plan, u.stamp, { sicher: true });
+}
+// the version before stands there again. What was said since then stays in the concept, but does not begin to be built by itself
+export function vorige(h, r) {
+  umbau.tausche(h, r.id, liesWerk(h, r.id)?.title ?? r.title);
+  umbau.erledigt(h, r.id);
+  aendere(h, r.id, (w) => {
+    w.title = r.title;
+    w.based = stempel(gedanken(h, r));
+    delete w.paused;
+    delete w.replan;
+    for (const p of w.parts) p.v = (p.v ?? 0) + 1000;
+    /* an answer that is still on its way belongs to the other version */ stelle(h, r.id, w);
+  });
+  puls(h);
+  return liesWerk(h, r.id);
+}
+
 export function beginne(h, r, kind) {
   if (!Object.hasOwn(ARTEN, kind)) throw new Error('Das lässt sich hier noch nicht bauen');
   mitte(h, r);
   const alt = liesWerk(h, r.id);
-  if (alt?.kind === kind) return alt;
+  if (alt?.kind === kind) return alt.paused ? weiter(h, r) : alt;
+  if (alt?.parts.some(gebaut)) umbau.hebeAuf(h, r.id, FASSUNG, alt.title);
+  umbau.erledigt(h, r.id);
   const w = { kind, title: r.title, v: 1, look: {}, parts: [], news: [], later: [], based: '', begun: new Date().toISOString() };
   schreibe(P(h, r.id), w);
   umrisse(h, r);
@@ -384,7 +446,7 @@ export function naechstes(h, r, taken = new Set(), jetzt = Date.now()) {
     s = stempel(l);
   if (!l.length && w.kind !== 'room') return null;
   if (!l.length) return null;
-  if (s !== w.based) {
+  if (s !== w.based || w.replan) {
     if (taken.has('plan')) return null;
     if (jetzt - zeit(K(h, r.map)) < RUHT) return null;
     return { job: 'plan', stamp: s };
@@ -398,8 +460,13 @@ const STIL = { background: '#rrggbb', surface: '#rrggbb', ink: '#rrggbb', soft: 
 export const PLAN = {
   type: 'object',
   additionalProperties: false,
-  required: ['parts', 'look', 'title'],
+  required: ['parts', 'look', 'title', 'rework'],
   properties: {
+    rework: {
+      type: 'string',
+      description:
+        'Empty in almost all cases. Only when what was said last changes the idea itself, so that most of what stands would have to be thought out and built anew: one short sentence in the language of the person, at most 120 characters, that says what changes',
+    },
     title: { type: 'string', description: 'Name of the thing, at most three words. The task says whether it has one already' },
     look: {
       type: 'object',
@@ -459,6 +526,7 @@ The plan
 - Three to six parts, each something one can point at, named the way the person would name it. No part called "header", "navigation" or "settings" unless they asked for it. The most important part first.
 - where: "top" or "bottom" stays in view while scrolling, at most one of each, and only if it is needed. All others "main".
 - When something new was said: keep all parts that still fit, with the same id and again=false. Only what really changes gets again=true. Leave out a part only if the person no longer wants it.
+- A colour, a word, one more part or one part that works differently is never a rework. Do not make a change smaller or larger than it is: the person is asked before most of it is built anew, and they rely on your count.
 A part
 - rough: how it looks, complete and with example contents, js empty. So that the person sees early what it will be.
 - finished: the same part, now working: touching changes something at once, states can be seen, small calm transitions. Keep what was there unless it was bad.
@@ -504,9 +572,11 @@ export function auftrag(h, r, a, { gesagt = [], stil = [] } = {}) {
       (w.guessed
         ? `The person has not named it. “${w.title}” was cut out of the first sentence by a machine: give it a short, plain name in their language, one to three words. `
         : 'It has its name already, keep it. ') +
-        (w.planned
-          ? 'Something new was said since the last plan. Give back the whole plan as it is now: which parts stay, which are built anew, which are new.'
-          : 'Give back the plan: the parts and the colours.'),
+        (w.replan
+          ? 'The person went back to the concept and thought it through anew. Give back the plan that follows from the concept as it stands above, as if you began today. A part that still fits as it is keeps its id with again=false, everything else gets again=true, is new or is left out. Leave rework empty.'
+          : w.planned
+            ? 'Something new was said since the last plan. Give back the whole plan as it is now: which parts stay, which are built anew, which are new.'
+            : 'Give back the plan: the parts and the colours.'),
     );
   else {
     z.push(
@@ -562,9 +632,11 @@ export function reinige(a) {
   }
   return { html, css: heil && tief === 0 ? css : '', js };
 }
-export function nimmPlan(h, r, a, stamp) {
+export function nimmPlan(h, r, a, stamp, { sicher = false } = {}) {
   if (!Array.isArray(a?.parts) || !a.parts.length) throw new Error('kein Plan');
   return aendere(h, r.id, (w) => {
+    if (w.paused) return { late: true };
+    const erneut = [];
     const war = new Map(w.parts.map((p) => [p.id, p])),
       da = new Set(),
       l = [];
@@ -581,6 +653,7 @@ export function nimmPlan(h, r, a, stamp) {
       if ((where === 'top' && oben++) || (where === 'bottom' && unten++)) where = 'main';
       if (alt && w.planned) {
         const neu = x.again === true;
+        if (neu && gebaut(alt) && alt.state !== 'planned') erneut.push(alt.title);
         l.push({
           ...alt,
           title,
@@ -591,6 +664,32 @@ export function nimmPlan(h, r, a, stamp) {
       } else l.push({ id, title, what, where, state: 'planned' });
     }
     if (!l.length) throw new Error('kein Plan');
+    // counted here, not believed: what is built anew, and what makes way for something new. Then he is asked first, and nothing has changed yet
+    if (w.planned && !w.replan && !sicher) {
+      const steht = w.parts.filter(gebaut),
+        fort = steht
+          .filter((p) => !da.has(p.id))
+          .slice(0, l.filter((p) => !war.has(p.id)).length)
+          .map((p) => p.title),
+        teile = [...erneut, ...fort],
+        why = kurz(a.rework, 140);
+      if (umbau.zuGross(teile.length, steht.length, why)) {
+        w.based = stamp ?? w.based;
+        return {
+          rework: true,
+          fresh: umbau.schlageVor(h, r.id, {
+            why,
+            parts: teile,
+            of: steht.length,
+            plan: { title: a.title, look: a.look, parts: a.parts },
+            stamp,
+          }),
+        };
+      }
+      umbau.erledigt(h, r.id);
+      ohneFrage(w, h);
+    }
+    delete w.replan;
     const L = a.look ?? {},
       look = Object.fromEntries(
         Object.keys(STIL)
@@ -841,5 +940,11 @@ export function fuerGespraech(h, r, gesagt = []) {
   if (!w) return still ? '\n\nDer Mensch will gerade Ruhe: Antworte nur auf das, was gefragt ist, in einem Satz, und frag nichts.' : '';
   const n = gesagt.filter((x) => x.by !== 'visitor' && !x.note && /\?\s*$/.test(x.text)).length,
     s = w.parts.map((p) => `- ${p.title}: ${{ planned: 'kommt noch', rough: 'steht im Groben', ready: 'fertig' }[p.state]}. ${p.what}`);
-  return `\n\n## Hier entsteht gerade ${{ app: 'eine Handy-App', page: 'eine Website', room: 'dieser Raum' }[w.kind]}: „${w.title}“\nGebaut wird nebenher von einem anderen Teil von dir, ohne dass du etwas dafür tust. Er liest die Karte vor jedem Schritt neu. Du sprichst mit dem Menschen.\n${s.join('\n') || '- noch kein Teil'}\n\n- Der letzte Satz des Menschen steht schon als Punkt in der Karte. Schreib ihn nicht noch einmal auf. In „points“ kommt nur, was er zusätzlich gemeint hat, mit „under“ am passenden Punkt.\n- Bestätige nicht bloß. Sag in höchstens einem kurzen Satz, was dadurch entsteht oder sich ändert. Versprich nichts, was in der Karte nicht steht, und sag nie, etwas sei fertig, das oben nicht als fertig steht.\n${still ? '- Der Mensch will gerade Ruhe: Stell keine Frage. Wenn du eine wichtige hast, leg sie in „later“.' : n >= FRAGEN ? `- Du hast schon ${n} Fragen gestellt. Frag nichts mehr, sag stattdessen, was als Nächstes entsteht, oder dass du keine Frage mehr hast.` : `- Stell höchstens eine Frage, insgesamt höchstens ${FRAGEN}, bisher waren es ${n}. Zuerst das, was den Aufbau ändert (für wen, was als Erstes, was auf keinen Fall), Farben und Aussehen zuletzt. Weißt du genug, dann sag das und frag nichts.`}${w.later.length ? `\n- Aufgehobene Fragen: ${w.later.join(' ')}` : ''}`;
+  const u = umbau.liesUmbau(h, r.id),
+    halt = w.paused
+      ? '\n- Der Mensch ist zurück im Konzept und denkt es neu durch. Gebaut wird gerade nichts, bis er „Weiterbauen“ sagt. Hilf ihm beim Denken: was der Kern ist, was sich wiederholt, was weg kann. Sag nicht, dass etwas entsteht.'
+      : u
+        ? `\n- Offen ist eine Entscheidung: ${umbau.alsSatz(u, true)} Betroffen: ${u.parts.join(', ')}. Bis dahin wird davon nichts umgebaut. Fragt er danach, erklär es kurz und empfiehl eines von beiden. Sonst wiederhol die Frage nicht.`
+        : '';
+  return `\n\n## Hier entsteht gerade ${{ app: 'eine Handy-App', page: 'eine Website', room: 'dieser Raum' }[w.kind]}: „${w.title}“\nGebaut wird nebenher von einem anderen Teil von dir, ohne dass du etwas dafür tust. Er liest die Karte vor jedem Schritt neu. Du sprichst mit dem Menschen.\n${s.join('\n') || '- noch kein Teil'}\n\n- Der letzte Satz des Menschen steht schon als Punkt in der Karte. Schreib ihn nicht noch einmal auf. In „points“ kommt nur, was er zusätzlich gemeint hat, mit „under“ am passenden Punkt.\n- Bestätige nicht bloß. Sag in höchstens einem kurzen Satz, was dadurch entsteht oder sich ändert. Versprich nichts, was in der Karte nicht steht, und sag nie, etwas sei fertig, das oben nicht als fertig steht.\n${still ? '- Der Mensch will gerade Ruhe: Stell keine Frage. Wenn du eine wichtige hast, leg sie in „later“.' : n >= FRAGEN ? `- Du hast schon ${n} Fragen gestellt. Frag nichts mehr, sag stattdessen, was als Nächstes entsteht, oder dass du keine Frage mehr hast.` : `- Stell höchstens eine Frage, insgesamt höchstens ${FRAGEN}, bisher waren es ${n}. Zuerst das, was den Aufbau ändert (für wen, was als Erstes, was auf keinen Fall), Farben und Aussehen zuletzt. Weißt du genug, dann sag das und frag nichts.`}${w.later.length ? `\n- Aufgehobene Fragen: ${w.later.join(' ')}` : ''}${halt}`;
 }

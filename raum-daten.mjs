@@ -293,6 +293,7 @@ export function pruefe(roh, id = roh?.id) {
     if (l.length) r[k] = l;
   }
   if (roh.archived === true) r.archived = true;
+  if (roh.hidden === true) r.hidden = true;
   if (roh.pinned === true) r.pinned = true;
   if (zeit(roh.seen)) r.seen = zeit(roh.seen);
   if (roh.unnamed === true) r.unnamed = true;

@@ -73,6 +73,16 @@ export const saetze = {
   // back to all the rooms · begin a new one · into a room by its name (group 1)
   raeume:
     /^(?:(?:geh(?:e)?|bring mich|zeig(?:e)?(?: mir)?|zurück|öffne)\s+)?(?:(?:zu|in|zu den|in den|ins)\s+)?(?:(?:alle|meine|die|den|das)\s+)?(?:n\s+)?(?:räume[n]?|hauptmenü|weiße[nr]? raum)$/i,
+  // the light of the white room, only while he stands in it
+  weissLicht: {
+    darker:
+      /^(?:(?:mach(?:e)? es |es ist |das ist |hier ist es )?(?:bitte )?(?:viel |etwas |ein bisschen |ein wenig )?(?:zu hell|dunkler)(?: bitte)?|(?:mach(?:e)? )?(?:das )?licht dunkler)$/i,
+    lighter:
+      /^(?:(?:mach(?:e)? es |es ist |das ist |hier ist es )?(?:bitte )?(?:viel |etwas |ein bisschen |ein wenig )?(?:zu dunkel|heller)(?: bitte)?|(?:mach(?:e)? )?(?:das )?licht heller)$/i,
+    dusk: /^(?:licht )?(?:auf )?dämmerung$/i,
+    night: /^(?:licht )?(?:auf )?nacht$/i,
+    bright: /^(?:licht )?(?:auf )?hell$/i,
+  },
   neuerRaum:
     /^(?:(?:mach(?:e)?|öffne|starte|ich will|bau(?:e)?)\s+)?(?:mir\s+)?(?:einen?\s+)?(?:neue[nr]?|leere[nr]?)\s+(?:leeren\s+)?raum$/i,
   raum: /^(?:(?:geh(?:e)?|bring mich|öffne|betrete|wechsle?)\s+)(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die|das|dem)\s+)?raum\s+(.+)$/i,

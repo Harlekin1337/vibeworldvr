@@ -1,5 +1,6 @@
 // Lets your AI answer inside the rooms, on this computer and with the sign-in it already has. It runs only while somebody has started it:
 //   node agent.mjs            waits in whichever room is open, until the window is closed
+//                             it begins again by itself when a new version has been put into the folder and somebody has written the file `neustart`, like the server (dienst.mjs)
 //   node agent.mjs probe      says which AI programs are found and signed in, changes nothing
 // Claude Code, Codex or OpenCode: without agent.json the first one that is found, in this order. What each of them is allowed to do, and how to add another one, stands in agenten.mjs.
 // The AI may do little here on purpose, because files that were put into a room can contain anything: it gets the files of this one room and gives back an answer in a fixed form. No commands, no
@@ -509,6 +510,30 @@ export function redetMit(hier, offen, jetzt = Date.now()) {
   return r && !r.guest && !r.archived && r.agents[0] ? `${r.id} ${r.agents[0].id}` : null;
 }
 
+// ---- the window holds a small keeper, and the keeper holds the one that listens. So a new version needs nobody at the computer
+const NEU_ANFANGEN = 77,
+  zeichen = () => fs.statSync(join(HIER, 'neustart'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+async function halte() {
+  let k = null;
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(s, () => {
+      k?.kill();
+      setTimeout(() => process.exit(0), 1500).unref();
+    });
+  for (;;) {
+    const c = await new Promise((f) => {
+      k = spawn(process.execPath, [join(HIER, 'agent.mjs')], {
+        cwd: HIER,
+        env: { ...process.env, AGENT_KIND: '1' },
+        stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+      });
+      k.once('exit', (c, s) => f(c ?? (s ? 0 : 1)));
+      k.once('error', () => f(1));
+    });
+    if (c !== NEU_ANFANGEN) process.exit(c);
+  }
+}
+
 // ---- the watch: in the open room every role that takes something from the person listens. When another room is opened, it moves along
 async function wache() {
   const log = (t) => {
@@ -569,12 +594,19 @@ async function wache() {
       if ((a.aus + a.klage).trim() && a.klage !== 'zu lange' && wo.p.angemeldet(a.aus + a.klage, a.code) === false)
         fehlt = grund('not signed in', wo.p);
     }); // said in the first room he opens, before he speaks into nothing
-  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'])
-    process.on(s, () => {
-      befreie();
-      fs.rmSync(da, { force: true });
-      process.exit(0);
-    });
+  const geh = (c) => {
+    befreie();
+    fs.rmSync(da, { force: true });
+    process.exit(c);
+  };
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'disconnect']) process.on(s, () => geh(0));
+  // a new version lies here: finish the sentence, at most a minute and a half, then begin again with the new files. What was not answered by then is answered afterwards
+  const seit = zeichen(),
+    neueFassung = () => {
+      const n = zeichen();
+      return n && n !== seit && Date.now() - n > 4000 && (!(denkt || ordnet || baut.size) || Date.now() - n > 90000);
+    };
+  let denkt = 0;
   const hoere = async (id, rolle, w) => {
     while (!w.aus) {
       const p = laufe(process.execPath, [join(HIER, 'raeume.mjs'), 'warte', id, rolle, '540']);
@@ -595,6 +627,7 @@ async function wache() {
         }, 4000),
         t0 = Date.now();
       fs.writeFileSync(ohr, ''); // while it thinks it still counts as listening
+      denkt++;
       reihe = reihe
         .then(async () => {
           const sag = (t) => raeume('sag', id, t, '--von', rolle);
@@ -618,7 +651,10 @@ async function wache() {
             await sag(grund(e.message, wo.p));
           }
         })
-        .catch((e) => log(e.message));
+        .catch((e) => log(e.message))
+        .finally(() => {
+          denkt--;
+        });
       await reihe;
       clearInterval(puls);
     }
@@ -630,6 +666,11 @@ async function wache() {
     ),
   );
   for (;;) {
+    if (neueFassung()) {
+      log(sagt('Neue Fassung, ich fange neu an.', 'A new version, beginning again.'));
+      await schlaf(200);
+      geh(NEU_ANFANGEN);
+    }
     const id = offener(HIER),
       r = id && liesRaum(HIER, id),
       ruft = redetMit(HIER, id),
@@ -734,5 +775,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
       );
     }
     if (!nimmt) process.exit(2);
-  } else await wache();
+  } else if (process.env.AGENT_KIND) await wache();
+  else await halte();
 }

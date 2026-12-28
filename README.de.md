@@ -4,7 +4,7 @@
 
 Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er fragt dich nach deinem Projekt, schreibt deine Antworten in eine Mindmap um dich herum und zeigt dir Ergebnisse, die du markieren und zurückgeben kannst. Frühe Tech-Demo.
 
-![Ein weißer Raum mit sieben Türen: ein See unter einem Nebel, eine Galaxie, der Studienraum, der Musikraum, der stille Raum, das Sternenmeer und eine leere Tür für einen neuen Raum](docs/white-room.jpg)
+![Der weiße Raum in der Dämmerung mit sieben Türen: ein See unter einem Nebel, eine Galaxie, der Studienraum, der Musikraum, der stille Raum, das Sternenmeer und eine leere Tür für einen neuen Raum](docs/white-room.jpg)
 
 Du beginnst in einem weißen Raum. Die leere Tür ist für dein eigenes Vorhaben. Mit der Pause kommst du von überall hierher zurück: in der Brille mit einem Tipp auf das Zifferblatt deiner Uhr, am Bildschirm mit Esc.
 

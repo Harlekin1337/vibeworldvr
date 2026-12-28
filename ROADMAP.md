@@ -31,7 +31,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 ## Mind map and development
 
 - Try the quiet room with real people and real projects. So far an AI played both sides.
-- Go back to an older version of a result. The last twelve are kept, but the room does not show them yet.
+- Go back further than one version of an app. The last twelve are kept, but the room offers only the one before the last large rebuild.
 - Get a short summary when you enter: what is finished, what needs an answer.
 
 ## Later

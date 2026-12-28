@@ -2,7 +2,7 @@
 // all of it. The rules and the memory of it are on the server (werden.mjs); here is what is heard, what is said, and the lines for the menu of the room.
 //   w.bild(dt, { vr, belegt })   once for every picture      w.taten   lines for that menu      w.sagt(a)   what the server answered to a sentence of his
 import { T } from './sprache.js';
-export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, klang, stufen, liestVor, zeige }) {
+export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, klang, stufen, liestVor, zeige, verbirg }) {
   let raum = null,
     stufe = null,
     seit = 0,
@@ -18,7 +18,9 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
     gefragt = '',
     waechst = 0,
     gebaut = new Set(),
-    punkte = 0;
+    punkte = 0,
+    neuDenken = false,
+    nah = false;
   const erklaert = new Set();
   const lage = () => halle.jetzt?.work ?? null,
     konzept = () => !halle.an && stufen()?.stufe === 'konzept',
@@ -43,6 +45,24 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
         if (!still) sage(T('Ich fange an. Erzähl ruhig weiter.'), true);
       });
   };
+  // too large a rebuild, or he wants to think it through once more: back to the concept, rebuild all the same, or the version before
+  const nun = (how) => {
+    if (how === 'concept') {
+      neuDenken = true;
+      if (konzept()) sage(T('Gebaut wird gerade nichts. Was soll anders werden?'), true);
+      stufen()?.setze('konzept');
+    } else if (how === 'before') {
+      stufen()?.setze('entwickeln');
+      if (!still) sage(T('Die alte Fassung steht wieder da.'), true);
+    } else if (!still) sage(T('Ich baue es um. Die alte Fassung hebe ich auf.'), true);
+  };
+  const entscheide = (how) => () => {
+    const r = halle.jetzt;
+    if (r)
+      halle.sende({ do: 'rework', room: r.id, how }).then((a) => {
+        if (a?.did) nun(a.did);
+      });
+  };
   const lass = () => {
     mit = false;
     leer = 0;
@@ -63,7 +83,8 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
     },
     // what the server made of his sentence: he has said how it goes on
     sagt(a) {
-      if (a?.did === 'build') {
+      if (['concept', 'anyway', 'before'].includes(a?.did)) nun(a.did);
+      else if (a?.did === 'build') {
         lass();
         stufen()?.setze('entwickeln');
         if (!still) sage(T('Ich fange an. Erzähl ruhig weiter.'), true);
@@ -83,6 +104,14 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
       'build-app': { da: () => meins() && konzept() && zahl() > 0 && !lage(), tu: baue('app') },
       'build-page': { da: () => meins() && konzept() && zahl() > 0 && !lage(), tu: baue('page') },
       'build-room': { da: () => meins() && konzept() && zahl() > 0 && !lage(), tu: baue('room') },
+      'to-concept': {
+        da: () => meins() && !!lage() && !lage().paused && (!!halle.jetzt.rework || konzept()),
+        name: () => (konzept() ? T('Bauen anhalten') : T('Zurück zum Konzept')),
+        tu: entscheide('concept'),
+      },
+      'build-anyway': { da: () => meins() && !!lage() && !!halle.jetzt.rework, tu: entscheide('anyway') },
+      'build-on': { da: () => meins() && lage()?.paused === true, tu: () => baue(lage().kind)() },
+      'old-version': { da: () => meins() && !!lage() && !konzept() && halle.jetzt.before === true, tu: entscheide('before') },
       'show-thing': {
         da: () => meins() && !!lage() && lage().kind !== 'room' && !offen(),
         name: () => (lage()?.kind === 'page' ? T('Website zeigen') : T('Handy zeigen')),
@@ -124,16 +153,25 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
       if (s !== stufe) {
         stufe = s;
         if (s && meins()) {
+          const neu = neuDenken || w?.paused;
+          neuDenken = false;
           if (!still)
             sage(
-              zahl() ? T('Sprich einfach weiter. Jeder Satz wird ein Punkt.') : T('Erzähl mir deine Idee. Jeder Satz wird hier ein Punkt.'),
+              neu
+                ? T('Gebaut wird gerade nichts. Was soll anders werden?')
+                : zahl()
+                  ? T('Sprich einfach weiter. Jeder Satz wird ein Punkt.')
+                  : T('Erzähl mir deine Idee. Jeder Satz wird hier ein Punkt.'),
               true,
             );
           if (gespraech.moeglich && zuruf.kann) {
             api.beginne();
             pause = still || liestVor() ? 0.6 : 3.2;
           }
-        } else if (!s) lass();
+        } else if (!s) {
+          lass();
+          /* he goes back to the building: then it goes on */ if (w?.paused && meins()) baue(w.kind)();
+        }
       }
       // a few thoughts are there and nobody has said yet what it shall become
       if (s && meins() && !w && !still && zahl() >= 3 && punkte < 3 && !erklaert.has(id)) {
@@ -169,8 +207,15 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
       if (reihe.length && !belegt && !redet && !(gespraech.offen && !gespraech.denkt) && !halle.an) {
         const t = reihe.shift();
         if (liestVor()) vorlesen.lies(t);
-        else zeige(t);
+        else {
+          zeige(t);
+          nah = true;
+        }
         pause = Math.max(pause, 0.5);
+      }
+      if (nah && gespraech.offen && !gespraech.denkt) {
+        nah = false;
+        verbirg?.();
       }
       // listening goes on from sentence to sentence. After two silences it ends by itself; it never listens while the being speaks
       if (hoerte && !gespraech.hoert) {
