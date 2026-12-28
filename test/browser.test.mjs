@@ -47,7 +47,17 @@ test('a portal shows a drawing of the agent, with the files that belong to it', 
   );
   lege('plan.json', '{"seite":"plan.html"}');
   const p = await bis(async () => (await hole('/portale')).find((x) => x.id === 'plan' && x.titel === 'ready 1'), 40);
-  assert.ok(p, JSON.stringify(await hole('/portale')));
+  const lage = async () => ({
+    portals: await hole('/portale'),
+    room: await hole('/werkstatt/da'),
+    chrome: [browser?.exitCode, browser?.signalCode],
+    server: raum.klage(),
+    log: fs
+      .readdirSync(raum.ordner)
+      .filter((f) => f.endsWith('.log'))
+      .map((f) => fs.readFileSync(join(raum.ordner, f), 'utf8').slice(-600)),
+  });
+  assert.ok(p, JSON.stringify(await lage(), null, 1));
   assert.equal((await raum.frag('/portale/bild/plan?n=0')).status, 200);
 });
 test('Windows: the level meter starts and reports', { skip: process.platform !== 'win32' && 'Windows only', timeout: 60000 }, async () => {
