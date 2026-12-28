@@ -20,6 +20,8 @@ after(async () => {
   if (profil) await weg(profil);
 });
 const hole = async (weg) => JSON.parse((await raum.frag(weg)).text);
+// while Chrome draws without a graphics card, a slow test machine may leave one request lying. The time limit of `bis` decides, not a single answer
+const versuch = (weg) => hole(weg).catch(() => null);
 
 test('the room opens and reports no error', { skip, timeout: 120000 }, async () => {
   profil = fs.mkdtempSync(join(os.tmpdir(), 'room-chrome-'));
@@ -39,7 +41,7 @@ test('the room opens and reports no error', { skip, timeout: 120000 }, async () 
     '--window-size=320,200',
   ];
   browser = spawn(chrome, [...schalter, `--user-data-dir=${profil}`, `http://localhost:${raum.port}/`], { stdio: 'ignore' });
-  assert.ok(await bis(async () => (await hole('/werkstatt/da')).raum, 90), 'the room does not open its line to the server');
+  assert.ok(await bis(async () => (await versuch('/werkstatt/da'))?.raum, 90), 'the room does not open its line to the server');
   await schlaf(3000);
   const log = join(raum.ordner, 'fehler.log');
   assert.equal(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', '');
@@ -52,7 +54,7 @@ test('a portal shows a drawing of the agent, with the files that belong to it', 
     `<title>wait</title><script>fetch('plan-data.json').then((r) => r.json()).then((d) => (document.title = 'ready ' + d.n))</script>`,
   );
   lege('plan.json', '{"seite":"plan.html"}');
-  const p = await bis(async () => (await hole('/portale')).find((x) => x.id === 'plan' && x.titel === 'ready 1'), 40);
+  const p = await bis(async () => (await versuch('/portale'))?.find((x) => x.id === 'plan' && x.titel === 'ready 1'), 40);
   const lage = async () => ({
     portals: await hole('/portale'),
     room: await hole('/werkstatt/da'),
