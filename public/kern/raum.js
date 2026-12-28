@@ -488,7 +488,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   };
   // the white room with the doors: whatever is open comes to an end first. Through a door the room behind it takes on its own look
   halle.stimmung = stimmung;
-  halle.aufWechsel = (an) => {
+  halle.aufWechsel = (an, anfang) => {
     if (!an) return;
     for (const f of [
       () => menue.offen && menue.schliesse(),
@@ -496,7 +496,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       () => fuehrung.laeuft && fuehrung.ende(),
       () => orte.offen && orte.schliesse(),
       () => werkstatt.zuZu && werkstatt.schliesse(),
-      () => portal.offen.length && portal.zu(),
+      () => !anfang && portal.offen.length && portal.zu() /* what an agent has put there before the page was open stays */,
     ])
       try {
         f();

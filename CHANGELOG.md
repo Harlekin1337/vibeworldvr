@@ -11,6 +11,7 @@ Newest first. What was taken out counts as much as what came in.
 - Shorter README. The list of all controls moved into the room and into the guide.
 - The download has grown by about 50 MB, the points of the universe.
 - Fixed a few minutes after the release: a room that an agent had just created could get a second, empty door.
+- Fixed as well: the page closed every portal that an agent had opened before the room was loaded.
 
 ## 28 December 2026, 0.7.8
 - Security: other websites could read files from `portale/` if they knew the name, for example your last search. Closed. Please update.

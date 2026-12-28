@@ -1092,7 +1092,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         if (d.now) sende({ do: 'hall' });
       }
       try {
-        api.aufWechsel?.(an);
+        api.aufWechsel?.(an, sofort);
       } catch (e) {
         console.error('Weißer Raum', e);
       }

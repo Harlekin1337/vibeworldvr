@@ -23,6 +23,12 @@ const hole = async (weg) => JSON.parse((await raum.frag(weg)).text);
 
 test('the room opens and reports no error', { skip, timeout: 120000 }, async () => {
   profil = fs.mkdtempSync(join(os.tmpdir(), 'room-chrome-'));
+  // an agent has put something there before anybody opened the room
+  fs.writeFileSync(
+    join(raum.ordner, 'portale', 'early.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 6"><circle cx="4" cy="3" r="2" fill="#fff"/></svg>',
+  );
+  fs.writeFileSync(join(raum.ordner, 'portale', 'early.json'), '{"titel":"Early","seite":"early.svg"}');
   // drawn by the processor, because test machines have no graphics card
   const schalter = [
     '--headless=new',
@@ -59,6 +65,13 @@ test('a portal shows a drawing of the agent, with the files that belong to it', 
   });
   assert.ok(p, JSON.stringify(await lage(), null, 1));
   assert.equal((await raum.frag('/portale/bild/plan?n=0')).status, 200);
+});
+test('a portal that was there before the room opened is not closed by the opening', { skip, timeout: 60000 }, async () => {
+  // the white room stands only after everything is loaded, and that takes long without a graphics card
+  const hin = join(raum.ordner, 'portale', 'early.json');
+  for (const ende = Date.now() + 20000; Date.now() < ende; await schlaf(500))
+    assert.notEqual(JSON.parse(fs.readFileSync(hin, 'utf8')).zu, true, 'the room has closed it');
+  assert.ok((await hole('/portale')).some((x) => x.id === 'early'));
 });
 test('Windows: the level meter starts and reports', { skip: process.platform !== 'win32' && 'Windows only', timeout: 60000 }, async () => {
   let text = '';
