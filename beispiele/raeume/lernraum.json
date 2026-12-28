@@ -1,0 +1,32 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Ruhiger Lernraum",
+  "purpose": "Ein Thema lernen, ohne Ablenkung. Eine Frage nach der anderen, die Antworten werden zur Karte.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "look": { "place": "nebelsee", "mood": "sterne", "shape": "orb", "light": 0.35 },
+  "type": "quiet",
+  "questions": ["Was willst du am Ende von heute erklären können?"],
+  "wants": { "in": ["speech", "document"], "out": ["map"] },
+  "agents": [
+    {
+      "id": "companion",
+      "name": "Begleiter",
+      "task": "Fragt ab statt zu erklären: immer nur eine Frage, wartet auf die Antwort, sagt dann erst, was fehlte.",
+      "shape": "orb",
+      "takes": ["speech", "text"],
+      "gives": ["map"]
+    },
+    {
+      "id": "researcher",
+      "name": "Forscher",
+      "task": "Liest die hineingelegten Unterlagen und schlägt daraus die nächsten Fragen vor, mit Seitenzahl.",
+      "shape": "rabe",
+      "takes": ["document", "link"],
+      "gives": ["map"]
+    }
+  ],
+  "skills": [],
+  "connections": []
+}

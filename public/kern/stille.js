@@ -14,7 +14,7 @@ const V = THREE.Vector3,
     return x * x * x * (x * (x * 6 - 15) + 10);
   };
 const SCHRIFT = '"Segoe UI", system-ui, sans-serif',
-  BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'portal', 'hinweis', 'stille']); // these parts of the room stay visible
+  BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'portal', 'hinweis', 'stille', 'kern']); // these parts of the room stay visible
 // linear light, no film curve: how bright the wall is decides whether the words can be read, so it must be exactly what stands here
 const AUS = `
 #include <colorspace_fragment>
@@ -22,7 +22,7 @@ gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.54
 const MASS = { weit: 2.6, breit: 2.3, schmal: 1.24, licht: 5.6 };
 
 // ---- words without a frame. Lines are broken so that they come out about equally long, and they appear in reading order
-function baueSchrift(szene, breit, hoch, dichte = 620) {
+export function baueSchrift(szene, breit, hoch, dichte = 620) {
   const c = document.createElement('canvas');
   c.width = Math.round(breit * dichte);
   c.height = Math.round(hoch * dichte);
@@ -366,6 +366,7 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
   };
   const eigen = () => !d.frage && !d.schluss && !d.nr && !d.gehalten.length;
   const soll = () => {
+    if (api.statt) return { art: 'sagt', text: api.statt.text, dazu: api.statt.dazu, bezug: [] };
     if (d.schluss)
       return {
         art: 'schluss',
@@ -389,7 +390,8 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
   };
 
   const api = {
-    u,
+    statt: null,
+    /* what stands here for a moment instead of the question: his own words on their way to the agent (gespraech.js) */ u,
     gedanken,
     frage,
     ki,

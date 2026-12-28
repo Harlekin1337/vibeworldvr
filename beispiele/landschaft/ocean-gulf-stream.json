@@ -1,0 +1,27 @@
+{
+  "streams": [
+    {
+      "id": "gulf-stream",
+      "name": "Gulf Stream",
+      "color": "gold",
+      "note": "Warm water from the Gulf of Mexico. The path is a sketch, not a measurement.",
+      "path": [
+        [-6.3, 4.0, 60],
+        [-6.0, 3.2, 60],
+        [-5.1, 1.9, 60],
+        [-3.4, 0.9, 60],
+        [-1.2, 0.0, 60],
+        [0.9, -1.9, 60],
+        [2.7, -3.5, 60],
+        [4.2, -5.0, 60],
+        [5.6, -5.9, 60]
+      ]
+    }
+  ],
+  "translations": {
+    "de": {
+      "Gulf Stream": "Golfstrom",
+      "Warm water from the Gulf of Mexico. The path is a sketch, not a measurement.": "Warmes Wasser aus dem Golf von Mexiko. Der Verlauf ist gezeichnet, nicht gemessen."
+    }
+  }
+}

@@ -214,6 +214,7 @@ export async function baueMenue(szene, tun) {
     glas = { transparent: true, depthWrite: false, fog: false, vertexShader: VS },
     knoepfe = [],
     KOPF = { y: 0.175, h: 0.165, w: 1.06 },
+    PILLE = 0.128,
     FACH = { y: 0.078, w: 1.06 };
   const platte = (w, h, y, sicht) => {
     const u = { da: sicht, zeit: geteilt.zeit, mass: { value: new THREE.Vector2(w, h) } },
@@ -350,6 +351,24 @@ export async function baueMenue(szene, tun) {
       tat: () => tun.stumm(),
       wenn: () => still() === aus,
     });
+
+  // ---- always there, above everything: the way back to all the rooms
+  if (tun.raeume)
+    Object.defineProperty(
+      knopf({
+        art: 3,
+        x: 0,
+        y: KOPF.y + PILLE,
+        w: 0.34,
+        h: 0.066,
+        r: 0.029,
+        titel: T('Alle Räume'),
+        schrift: 0.032,
+        tat: () => tun.raeume.tu(),
+      }),
+      'titel',
+      { get: () => tun.raeume.name() },
+    );
 
   // ---- what they hold; heights are counted from the upper edge of the tray
   const HOEHE = { gestalt: 0.262, erschaffen: 0.258, musik: 0.486, regler: 0.3, umgebung: 0.322, werkstatt: tun.rundgang ? 0.262 : 0.15 },
@@ -887,7 +906,12 @@ export async function baueMenue(szene, tun) {
     triff(ort, richt) {
       if (!offen) return null;
       const p = punkt(ort, richt);
-      if (!p || Math.abs(p.x) > KOPF.w / 2 || p.y > KOPF.y + KOPF.h / 2 || p.y < (hoch > 0.01 ? O - hoch : KOPF.y - KOPF.h / 2 - 0.06))
+      if (
+        !p ||
+        Math.abs(p.x) > KOPF.w / 2 ||
+        p.y > KOPF.y + (tun.raeume && Math.abs(p.x) < 0.18 ? PILLE + 0.035 : KOPF.h / 2) ||
+        p.y < (hoch > 0.01 ? O - hoch : KOPF.y - KOPF.h / 2 - 0.06)
+      )
         return null;
       return {
         weit: p.weit,

@@ -11,5 +11,7 @@ rem Straight into the headset through Virtual Desktop, without SteamVR, if it is
 set "VDXR=%ProgramFiles%\Virtual Desktop Streamer\OpenXR\virtualdesktop-openxr.json"
 if exist "%VDXR%" set "XR_RUNTIME_JSON=%VDXR%"
 if exist "%CHROME%" (start "" "%CHROME%" --user-data-dir="%~dp0browser" --no-first-run --no-default-browser-check --app=http://localhost:4880) else (start "" http://localhost:4880)
+rem Your AI answers inside the rooms if there is a file agent-an.txt. It gets a window of its own in the taskbar, closing it ends only the answers.
+if exist agent-an.txt start "AI in the room" /min cmd /c "node agent.mjs & if errorlevel 1 pause"
 node server.mjs
 if errorlevel 1 pause

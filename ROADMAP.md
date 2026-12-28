@@ -8,16 +8,18 @@ What works, what I want to do next, and what is still open. There are no dates, 
 
 | | Used in a Quest 3 | Emulator only |
 |---|---|---|
-| Environments | Nebelsee with four moods | deep sea, black hole, salt flat |
+| Rooms | | white room with doors, saved rooms, handing one on as a file, talking to the AI inside a room |
+| Environments | Nebelsee with four moods | deep sea, black hole, salt flat, universe, landscapes from data |
 | Companion | orb and raven, changing shape, moving along with the voice of the AI | raven showing you around, fetching objects, landing on your hand |
 | Objects | create, grab, throw | resize with both hands |
 | Mind map and projects | mind map, landmarks, flying to them, answering questions, watch, portals | turning an idea from the mind map into a task, giving it to the agent, marking results, comparing with the version before, the quiet room |
-| Input | controllers | hand tracking |
+| Input | controllers | hand tracking, one pause for every room, the controls shown in each room |
 | Language | German | English |
 
 ## Next
 
-- **Better controls.** There is too much to remember, and pointing has to be too precise. This is the biggest problem right now.
+- **Better controls.** The pause and the display of the controls are new and have to prove themselves in a real headset. Pointing still has to be too precise.
+- **Codex and OpenCode.** Both programs start and answer in a room, but only with a made-up model behind them. Missing: a real answer, Windows and macOS, and working in the folder for a whole project. [What was checked](docs/connect-an-agent.md#what-was-checked).
 - **Stable 72 frames per second** on the PC.
 - **Switching environments inside VR.** At the moment the page reloads, and the mood buttons keep the names from the Nebelsee.
 - **Creating objects by voice:** "Make me a tree of embers."
@@ -30,8 +32,6 @@ What works, what I want to do next, and what is still open. There are no dates, 
 - Develop a small website from the first idea to a tested version without leaving the room. This has not been tried yet.
 - Go back to an older version of a result.
 - Get a short summary when you enter: what is finished, what needs an answer.
-- Test it with agents other than Claude. They need to read and write files and run commands.
-- Work on several projects. At the moment the room shows one at a time.
 
 ## Later
 
@@ -39,6 +39,7 @@ What works, what I want to do next, and what is still open. There are no dates, 
 - New shapes for the companion on request, with different voices.
 - Lighting that reacts to the music.
 - Mixed reality, with the mind map in your actual room. Not looked into yet.
+- A place to share rooms. Handing on a file works already.
 - Two people in the same room. Not looked into yet.
 
 ## Open questions

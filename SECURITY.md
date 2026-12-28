@@ -11,6 +11,8 @@ The room is a small web server on your own PC, and an agent that writes files be
 - **No foreign scripts.** A Content-Security-Policy allows scripts from this server only, and nobody can embed the page.
 - **Portals** run in a second Chrome with an empty profile and its normal sandbox. It opens no port and refuses downloads. Drawings of the agent are sealed off from the room.
 - **Texts from an agent** are shortened and drawn, never treated as HTML or code. A broken file is skipped.
+- **Answers inside a room** (`agent.mjs`): the AI program gets no commands, no writing and no internet, only the files of that one room. How this is enforced for each program: [connect an agent](docs/connect-an-agent.md#answer-inside-the-room).
+- **Room files from others** are data. Scripts, permissions and unknown fields are dropped.
 - **No dependencies to install.** What comes from others is in `public/vendor` and listed in [CREDITS.md](CREDITS.md).
 
 `test/door.test.mjs` checks most of this on every change.

@@ -1,0 +1,1570 @@
+// The white room. It is where everything begins: around the visitor stand the rooms he has made, each as a door through which one already sees into it, and one door that is still empty.
+// Through the empty one nothing changes at first: the doors go, the white stays, and one question stands in it. The answer makes a new room.
+// Three views, never two at once:  tueren (the doors) · neu (one question) · plan (what goes in, who works on it, what comes out, joined by threads).
+// White, but none that blinds: about four fifths of what the display can do, darker behind and below. Ink instead of light, because light cannot be seen on white.
+// What is shown comes from the server (raeume.mjs) through nimm(); what the visitor does goes back through `sende`. The rules of what fits to what are the server's own (raum-daten.mjs).
+import { THREE } from '../vendor/iwsdk.js';
+import { geteilt, mobil, RAUSCH, AUSGABE, AUGE } from './luft.js';
+import { baueSchrift } from './stille.js';
+import { STIMMUNGEN } from './umgebung/nebelsee.js';
+import { T } from './sprache.js';
+const V = THREE.Vector3,
+  klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
+  zu = (a, b, dt, t) => a + (b - a) * (1 - Math.exp(-dt * t)),
+  weich = (x) => {
+    x = klemm(x);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  };
+const BLEIBT = new Set(['zeiger', 'haende', 'gehen', 'menue', 'uhr', 'portal', 'zuruf', 'hinweis', 'halle', 'kern', 'welten']),
+  TUEREN = 6,
+  SEITE = TUEREN - 1,
+  ZEILEN = 7,
+  STERNE = 14,
+  TUER = { b: 1.3, h: 2.36 },
+  WEIT = 2.5,
+  INK = [0.03, 0.034, 0.05];
+const NAMEN = {
+  in: { speech: 'Sprache', text: 'Text', document: 'Dokument', data: 'Daten', image: 'Bild', link: 'Link', folder: 'Ordner' },
+  out: { map: 'Karte', landscape: 'Landschaft', page: 'Website', image: 'Bild', places: 'Bauplan', document: 'Dokument', code: 'Programm' },
+};
+const RAUMART = { map: 'Karte', workshop: 'Werkstatt', quiet: 'Stille', landscape: 'Landschaft', universe: 'Universum' },
+  ROLLEN = { companion: 'Begleiter', researcher: 'Forscher', builder: 'Baumeister', writer: 'Schreiber', checker: 'Prüfer' },
+  GESTALT = ['orb', 'rabe', 'loewe', 'galaxie', 'schwarm'],
+  OEFFNET = new Set(['map', 'landscape', 'page', 'image', 'places', 'link', 'data']);
+const AUS = `
+#include <colorspace_fragment>
+gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/220.;`;
+const VS =
+    'varying vec2 u; varying vec3 w; void main(){ u=uv; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
+  still = (m, rang) => {
+    m.renderOrder = rang;
+    m.visible = false;
+    m.frustumCulled = false;
+    m.raycast = () => {};
+    return m;
+  };
+
+export function baueHalle(szene, klang, draht = null, neb = null, { server = true } = {}) {
+  const bilder = new THREE.TextureLoader().load('./bilder/menue.jpg');
+  bilder.colorSpace = THREE.SRGBColorSpace;
+  // ---- the white
+  const licht = Array.from({ length: TUEREN }, () => new THREE.Vector4(0, -99, 0, 0)),
+    ton = Array.from({ length: TUEREN }, () => new V(1, 1, 1));
+  const u = {
+    zeit: geteilt.zeit,
+    da: { value: 0 },
+    vorn: { value: new THREE.Vector2(0, -1) },
+    auf: { value: new THREE.Vector2(0, -1) },
+    boden: { value: 0 },
+    mitte: { value: new THREE.Vector2() },
+    licht: { value: licht },
+    ton: { value: ton },
+  };
+  const huelle = still(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(690, 32, 20),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+        uniforms: u,
+        vertexShader: `varying vec3 r; void main(){ vec4 q=modelMatrix*vec4(position,1.); r=q.xyz-${AUGE}; gl_Position=projectionMatrix*viewMatrix*q; }`,
+        fragmentShader: `precision highp float; varying vec3 r; uniform float zeit,da,boden; uniform vec2 vorn,auf,mitte; uniform vec4 licht[${TUEREN}]; uniform vec3 ton[${TUEREN}]; ${RAUSCH}
+    void main(){ vec3 auge=${AUGE}, v=normalize(r); float az=dot(normalize(v.xz+1e-5),vorn), e=max(v.y,0.);
+      vec3 c=mix(vec3(.780,.785,.790),vec3(.560,.590,.640),1.-exp(-e*1.9)); c*=.80+.20*smoothstep(-1.,.55,az);
+      if(v.y<0.){ float hoch=max(auge.y-boden,.3), t=hoch/max(-v.y,.0004); vec2 p=auge.xz+v.xz*t; float d=length(p-mitte); vec3 b=mix(vec3(.640,.648,.665),vec3(.735,.740,.750),exp(-d*d*.05)); b*=1.+(rs(p*21.)*.5+rs(p*57.)*.35-.42)*.035*exp(-t*.16);
+        for(int i=0;i<${TUEREN};i++){ if(licht[i].w<.004) continue; vec2 q=p-licht[i].xz, n=vec2(sin(licht[i].y),cos(licht[i].y)); float a=dot(q,vec2(n.y,-n.x)), w=dot(q,n); float s=exp(-pow(abs(a)/(.60+.16*max(w,0.)),3.))*smoothstep(-.03,.05,w)*exp(-max(w,0.)*.95)*licht[i].w; b=mix(b,b*ton[i]*(.72+.16*rs(p*vec2(3.,9.)+zeit*.05)),s*.62); b*=1.-.20*licht[i].w*exp(-w*w*160.)*smoothstep(.74,.55,abs(a)); }
+        c=mix(c,b*(.86+.14*smoothstep(-1.,.4,az)),exp(-t*.055)*smoothstep(0.,.022,-v.y)); }
+      float w=acos(clamp(dot(v,normalize(vec3(auf.x,.02,auf.y))),-1.,1.)); gl_FragColor=vec4(c,da>.998?1.:smoothstep(0.,1.,(da*4.4-w)/1.15)); ${AUS} }`,
+      }),
+    ),
+    17.4,
+  );
+  szene.add(huelle);
+
+  // ---- a door: an arch, and behind it the room itself, its sky, its water, and the thoughts of its map as stars that stand a good way behind the arch
+  const F = ['f1', 'f2', 'f3', 'f4', 'meer'],
+    form = new THREE.PlaneGeometry(1.94, 2.9);
+  form.translate(0, 0.14, 0);
+  const tueren = Array.from({ length: TUEREN }, (_, i) => {
+    const w = {
+      zeit: geteilt.zeit,
+      neb: { value: neb },
+      da: { value: 0 },
+      nah: { value: 0 },
+      leer: { value: 0 },
+      kraft: { value: 0.7 },
+      polar: { value: 0 },
+      fremd: { value: 0 },
+      ruhe: { value: 0 },
+      weite: { value: 1 },
+      innen: { value: new THREE.Matrix4() },
+      ruf: { value: new THREE.Vector4() },
+      sterne: { value: Array.from({ length: STERNE }, () => new THREE.Vector4()) },
+    };
+    for (const f of F) w[f] = { value: new V() };
+    const m = still(
+      new THREE.Mesh(
+        form,
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+          uniforms: w,
+          vertexShader:
+            'varying vec2 p; varying vec3 w; void main(){ p=position.xy; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
+          fragmentShader: `precision highp float; varying vec2 p; varying vec3 w; uniform samplerCube neb; uniform mat4 innen; uniform float zeit,da,nah,leer,kraft,polar,weite,fremd,ruhe; uniform vec3 f1,f2,f3,f4,meer; uniform vec4 sterne[${STERNE}],ruf; ${RAUSCH}
+      vec3 gas(vec3 r,float l){ vec4 g=textureLod(neb,vec3(r.x,max(r.y,-.04),r.z),l); return (f1*g.x+f2*g.y+f3*g.z)*kraft+f4*(.012+.040*g.w); }
+      void main(){ float a=${(TUER.b / 2).toFixed(3)}, H=${(TUER.h / 2).toFixed(3)}, yc=H-a; float d=p.y>yc?length(p-vec2(0.,yc))-a:abs(p.x)-a; d=max(d,-H-p.y); float rausch=rs(p*7.+zeit*.22)*.5+rs(p*19.-zeit*.31)*.5-.5; float rand=d+rausch*.018*(1.-leer);
+        float in_=smoothstep(.010,-.012,rand); vec3 c; float al;
+        if(leer>.5){ float linie=exp(-pow(d*95.,2.)); float laeuft=.55+.45*sin(atan(p.x,p.y-.2)*2.-zeit*.5); vec2 q=abs(p-vec2(0.,.30)); float plus=smoothstep(.0075,.0045,min(max(q.x-.115,q.y),max(q.y-.115,q.x))); float tief=in_*(.30+.35*nah)*exp(-dot(p-vec2(0.,.3),p-vec2(0.,.3))*1.1); vec3 tinte=vec3(.05,.055,.075); al=max(linie*(.34+.22*laeuft+.35*nah),plus*(.62+.38*nah)); c=mix(vec3(.93,.94,.95),tinte,al); al=max(al,tief); gl_FragColor=vec4(c,al*da); ${AUS} return; }
+        vec3 auge=${AUGE}, v=normalize(w-auge); bool unten=v.y<0.; vec3 r=v; float wasser=0.; if(unten){ float t=1.6/max(-v.y,.002); vec2 q=auge.xz+v.xz*t; float ab=exp(-t*.05); r.y=-v.y; r.x+=(rs(q*1.6+zeit*.25)-.5)*.07*ab; r.y+=(rs(q*2.7-zeit*.3)-.5)*.10*ab; r=normalize(vec3(r.x,abs(r.y),r.z)); wasser=.42+.50*pow(1.-clamp(-v.y,0.,1.),3.); }
+        vec3 hz=gas(normalize(vec3(v.x,.20,v.z)),5.5)*.85+f4*.045; c=gas(r,unten?1.6:0.); if(polar>.01){ float b=r.x*3.+sin(r.z*4.+zeit*.1); c+=vec3(.08,.75,.40)*polar*.30*exp(-pow(sin(b)*1.6,2.))*smoothstep(.05,.3,r.y)*(.6+.4*rs(vec2(b*9.,zeit*.3))); }
+        vec3 sz=floor(r*95.); float s=hs3(sz); vec3 sq=fract(r*95.)-.5; c+=vec3(.8,.88,1.)*step(.982,s)*exp(-dot(sq,sq)*26.)*(.6+.4*sin(zeit*2.+s*90.))*smoothstep(.05,.3,r.y)*(unten?.3:.9);
+        if(unten) c=c*wasser+f4*.004; c=mix(c,hz,exp(-abs(v.y)*13.)*.92);
+        // the map: a plane well behind the arch, so that the points shift when one moves
+        vec3 A=(innen*vec4(auge,1.)).xyz, B=(innen*vec4(w,1.)).xyz-A; vec2 q=(A+B*((-weite-A.z)/min(B.z,-.001))).xy; for(int i=0;i<${STERNE};i++){ vec4 k=sterne[i]; if(k.z<.01) continue; vec2 e=q-k.xy; float l=dot(e,e), g=k.z*k.z; vec3 f=mix(vec3(1.,.74,.46),vec3(1.,.95,.88),k.w); c+=f*(exp(-l*900./g)*1.9+exp(-l*70./g)*.16)*(.82+.18*sin(zeit*1.1+float(i)*2.)); vec2 e2=vec2(q.x-k.x,q.y+k.y-.0+1.15); c+=f*exp(-(e2.x*e2.x*260.+e2.y*e2.y*9.)/g)*.10; }
+        // the quiet room behind it: dusk over a last ember, and the one light
+        if(ruhe>.5){ float el=v.y, e=abs(el); vec3 q=mix(vec3(.045,.036,.105),vec3(.30,.105,.075),exp(-e*6.)); q=mix(q,vec3(.055,.030,.050),unten?.55:0.); vec2 o=q.xy*0.+(A+B*((-weite*1.6-A.z)/min(B.z,-.001))).xy-vec2(0.,.62); float l=length(o); q+=vec3(1.,.66,.34)*(smoothstep(.115,.085,l)*.95+exp(-l*5.)*.16); if(unten) q+=vec3(.50,.22,.10)*exp(-o.x*o.x*14.)*(.22+.10*rs(vec2(o.x*3.,v.y*60.+zeit*.3)))*exp(-e*2.); c=q; }
+        c*=mix(1.,.50,smoothstep(.05,-.55,p.y)*(1.-ruhe)); // the name stands there
+        c=mix(c,vec3(.0015,.002,.005),fremd); // what stands behind this one draws itself (welten): here is only the dark it needs
+        c*=.92+.42*nah; c+=(f3*.6+.18)*exp(-abs(rand)*62.)*(.20+.30*nah)*in_; vec3 hof=normalize(f1+f2*.7+f3*.35+.02)*.55; float h=exp(-max(rand,0.)*8.5)*(.20+.14*nah)*step(-H,p.y+.0)*smoothstep(.29,.10,max(d,0.)); 
+        float puls=.80+.20*sin(zeit*1.6), rf=ruf.w*puls; c=mix(c,ruf.rgb*1.2,rf*exp(-abs(rand)*40.)*in_*.9); hof=mix(hof,ruf.rgb,ruf.w); h=max(h,rf*exp(-max(rand,0.)*13.)*.72*step(-H,p.y)*smoothstep(.29,.10,max(d,0.)));
+        al=max(in_,h); gl_FragColor=vec4(mix(hof,c,in_/max(al,.001)),al*da); ${AUSGABE} }`,
+        }),
+      ),
+      18,
+    );
+    szene.add(m);
+    return {
+      m,
+      w,
+      i,
+      id: null,
+      raum: null,
+      da: 0,
+      nah: 0,
+      soll: 0,
+      warte: 0,
+      ort: new V(),
+      dreh: 0,
+      titel: baueSchrift(szene, 1.16, 0.5, mobil ? 420 : 620),
+      satz: baueSchrift(szene, 1.14, 0.48, mobil ? 480 : 720),
+    };
+  });
+
+  // ---- loose words of ink. Each frame says which ones there should be; they come and go softly and keep their place
+  const worte = new Map(),
+    pfad = new THREE.Vector2();
+  let vorrat = [];
+  const nimmWort = (breit) => {
+    const i = vorrat.findIndex((s) => s.breit === breit);
+    return i >= 0
+      ? vorrat.splice(i, 1)[0]
+      : Object.assign(baueSchrift(szene, breit, breit > 1.5 ? 0.52 : 0.17, mobil ? 460 : breit > 1.5 ? 560 : 700), { breit });
+  };
+  const pille = still(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+        uniforms: { da: { value: 0 }, nah: { value: 0 }, mass: { value: new THREE.Vector2(1, 0.2) } },
+        vertexShader: VS,
+        fragmentShader: `varying vec2 u; uniform float da,nah; uniform vec2 mass; void main(){ vec2 p=(u-.5)*mass, b=mass*.5-.012; float r=b.y; vec2 q=abs(p)-b+r; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r; gl_FragColor=vec4(mix(vec3(.040,.046,.072),vec3(.10,.12,.22),nah),smoothstep(.003,-.003,d)*da); ${AUS} }`,
+      }),
+    ),
+    18.6,
+  );
+  szene.add(pille);
+  // portraits of the shapes, the same small pictures as in the panel; on white they look like little windows
+  const bild = (i) => still(i, 18.7),
+    portraits = Array.from({ length: 6 }, () => {
+      const m = bild(
+        new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            depthTest: false,
+            fog: false,
+            uniforms: {
+              t: { value: bilder },
+              b: { value: new THREE.Vector2() },
+              da: { value: 0 },
+              nah: { value: 0 },
+              wach: { value: 0 },
+              zeit: geteilt.zeit,
+            },
+            vertexShader: VS,
+            fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 b; uniform float da,nah,wach,zeit; void main(){ vec2 p=(u-.5)*2.; float r=length(p); vec3 c=texture2D(t,b+(p*.52+.5)*vec2(.2,.25)).rgb*(1.05+.4*nah); float in_=smoothstep(.86,.82,r), ring=exp(-pow((r-.93)*34.,2.))*wach*(.7+.3*sin(zeit*2.)); gl_FragColor=vec4(mix(vec3(.10,.30,.85),c,in_),max(in_,ring)*da); ${AUSGABE} }`,
+          }),
+        ),
+      );
+      szene.add(m);
+      return { m, u: m.material.uniforms };
+    });
+  // the threads of the plan: which kind runs to whom. Small dark beads travel along them in the direction of the work
+  const STRANG = 24,
+    TEILE = 26,
+    fg = new THREE.BufferGeometry(),
+    fp = new Float32Array(STRANG * TEILE * 2 * 3),
+    fu = new Float32Array(STRANG * TEILE * 2 * 3),
+    fi = [];
+  for (let s = 0; s < STRANG; s++)
+    for (let i = 0; i < TEILE - 1; i++) {
+      const a = (s * TEILE + i) * 2;
+      fi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+  fg.setAttribute('l', new THREE.BufferAttribute(fu, 3));
+  fg.setIndex(fi);
+  const faden = still(
+    new THREE.Mesh(
+      fg,
+      new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+        uniforms: { da: { value: 0 }, zeit: geteilt.zeit },
+        vertexShader:
+          'attribute vec3 l; varying vec3 k; void main(){ k=l; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `varying vec3 k; uniform float da,zeit; void main(){ if(k.z<.01) discard; float q=1.-abs(k.y), f=fract(k.x*2.2-zeit*.16); float perle=exp(-pow((f-.5)*17.,2.)); float a=smoothstep(0.,.75,q)*(.24+.70*perle)*smoothstep(0.,.05,k.x)*smoothstep(1.,.95,k.x)*k.z*da; gl_FragColor=vec4(mix(vec3(.12,.14,.22),vec3(.10,.26,.80),perle),a); ${AUS} }`,
+      }),
+    ),
+    18.5,
+  );
+  szene.add(faden);
+  const marken = Array.from({ length: 2 }, () => {
+    const m = still(
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(0.05, 0.05),
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+          toneMapped: false,
+          uniforms: { da: { value: 0 } },
+          vertexShader: VS,
+          fragmentShader: `varying vec2 u; uniform float da; void main(){ float r=length(u-.5)*2.; float a=exp(-pow((r-.62)*9.,2.))*.85+smoothstep(.24,.14,r); gl_FragColor=vec4(.04,.05,.08,a*da); ${AUS} }`,
+        }),
+      ),
+      19.5,
+    );
+    szene.add(m);
+    return m;
+  });
+
+  // ---- what there is and what the visitor sees of it
+  let erreicht = false,
+    neueste = null,
+    weggelegt = false,
+    tauft = false,
+    zeigteAuf = null,
+    d = { now: null, rooms: [], hoert: false },
+    an = false,
+    da = 0,
+    ansicht = 'tueren',
+    offen = null,
+    seite = 0,
+    gier = 0,
+    auge = 1.6,
+    uhr = 0,
+    verankert = false,
+    abgewandt = 0,
+    imVR = false,
+    gehtZu = null,
+    meldung = '',
+    meldeUhr = 0,
+    hoertGerade = null,
+    wartetAuf = null,
+    gemalt = '',
+    spalte = null,
+    faedenDa = 0,
+    sichtbar = 0;
+  const fuss = new V(),
+    _a = new V(),
+    _b = new V(),
+    _q = new THREE.Quaternion(),
+    _m = new THREE.Matrix4(),
+    versteckt = new Map(),
+    flaeche = { o: new V(), n: new V(), x: new V() };
+  const weit = () => (imVR ? WEIT : 1.95); // at the screen the words stand nearer, there is no turning of the head to them
+  const raumVon = (id) => d.rooms.find((r) => r.id === id) ?? null,
+    vor = (o, x, y, weit_ = weit()) =>
+      o.set(fuss.x - Math.sin(gier) * weit_ + Math.cos(gier) * x, auge + y, fuss.z - Math.cos(gier) * weit_ - Math.sin(gier) * x);
+  const sag = (t, sek = 5) => {
+      meldung = t;
+      meldeUhr = sek;
+    },
+    sende = async (x) => {
+      if (!server) return api.probe?.(x) ?? null;
+      try {
+        const a = await fetch('./raeume', { method: 'POST', body: JSON.stringify(x) }),
+          j = await a.json().catch(() => null);
+        if (!a.ok) {
+          sag(j?.error || T('Das hat gerade nicht geklappt.'));
+          return null;
+        }
+        if (j?.room && x.room && j.room !== x.room && x.do !== 'new') {
+          /* a guest was changed: it stays as it came, and he goes on in his own */ if (offen === x.room) offen = j.room;
+          if (d.now === x.room) d.now = j.room;
+          (an ? sag : api.aufHinweis)?.(T('Das Original bleibt, wie es ist. Das hier ist jetzt deine Variante.'), 7);
+        }
+        return j ?? {};
+      } catch {
+        sag(T('Der Raum erreicht seinen Server nicht.'));
+        return null;
+      }
+    };
+  const alter = (t) => {
+    const g = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5 + 0.01);
+    return g <= 0 ? T('heute') : g === 1 ? T('gestern') : T('vor {0} Tagen', g);
+  };
+  // every room keeps its place: the order is the one in which they were made, so that he finds them again without looking
+  const ganze = () =>
+      d.rooms
+        .filter((r) => !(r.unnamed && r.id !== offen) && !!r.archived === weggelegt)
+        .sort((a, b) => a.created.localeCompare(b.created) || (a.id < b.id ? -1 : 1)),
+    abgelegt = () => d.rooms.filter((r) => r.archived).length,
+    blaetter = () => Math.max(1, Math.ceil(ganze().filter((r) => !istVorlage(r)).length / ZEILEN));
+  // the doors that stand here: those he has pinned, always at the same place; then what needs him, what has just come, the room he was in, and after that the ones used last. All others are in the list
+  const vorn = () => {
+    const l = ganze().filter((r) => !istVorlage(r) || r.id === d.now || r.pinned),
+      rang = (r) => (r.pinned ? 0 : r.id === neueste ? 1 : r.needs?.kind === 'answer' ? 2 : r.id === d.now ? 3 : r.needs ? 4 : 5),
+      w = [...l].sort((a, b) => rang(a) - rang(b) || b.opened.localeCompare(a.opened)).slice(0, SEITE);
+    return l.filter((r) => w.includes(r)).sort((a, b) => !!b.pinned - !!a.pinned);
+  };
+  // in an arc before him, the empty one always at the right end
+  const istVorlage = (r) => r.guest && r.origin?.preset; // looked into once: it is found among the templates, not among his own
+  let reihe = 1;
+  const platz = (i) => i - (reihe - 1) / 2;
+  const male = () => {
+    if (seite >= blaetter()) seite = 0;
+    const dran = [...vorn(), 'neu'];
+    reihe = Math.max(1, dran.length);
+    tueren.forEach((t, i) => {
+      const r = dran[i],
+        id = r === 'neu' ? 'neu' : (r?.id ?? null);
+      if (t.id !== id) {
+        t.id = id;
+        t.warte = 0.08 * Math.abs(platz(i)) + 0.05;
+        if (t.da > 0.02) t.da = 0;
+      }
+      t.soll = id ? 1 : 0;
+      t.raum = r === 'neu' ? null : r;
+      if (!id) return;
+      const w = t.w;
+      w.leer.value = id === 'neu' ? 1 : 0;
+      if (id === 'neu') {
+        t.titel.schreibe([{ text: T('Neuer Raum'), h: 0.134, dick: 500 }], 1.1);
+        t.satz.schreibe([{ text: T('Leer und weiß. Du sagst, was hier entsteht.'), h: 0.082, dick: 400 }], 1.0);
+        return;
+      }
+      const st = STIMMUNGEN[r.look.mood ?? api.stimmung ?? 'nacht'] ?? STIMMUNGEN.nacht;
+      F.forEach((f, j) => w[f].value.set(...st[j]));
+      w.kraft.value = st[6] * 1.15;
+      w.polar.value = st[7];
+      w.ruhe.value = r.type === 'quiet' ? 1 : 0;
+      w.sterne.value.forEach((s, j) => {
+        const x = r.stars[j];
+        if (x) s.set(x[0] * 0.62, x[1] * 0.5 + 0.62, 0.55 + 0.6 * x[2], x[3]);
+        else s.set(0, 0, 0, 0);
+      });
+      w.ruf.value.set(...(r.needs?.kind === 'answer' ? [1, 0.42, 0.02, 1] : r.needs ? [0.04, 0.74, 0.34, 0.8] : [0, 0, 0, 0]));
+      const was =
+        r.needs &&
+        (r.needs.kind === 'answer'
+          ? T('Wartet auf dich: {0}', r.needs.text)
+          : r.needs.n > 1
+            ? T('Fertig: {0} und {1} weitere', r.needs.text, r.needs.n - 1)
+            : T('Fertig: {0}', r.needs.text));
+      t.wartet = !!was;
+      const zahl = [
+        r.guest && (r.origin?.by ? T('Vorlage von {0}', r.origin.by) : T('Vorlage')),
+        r.count.points && T(r.count.points === 1 ? '1 Gedanke' : '{0} Gedanken', r.count.points),
+        r.count.out && T(r.count.out === 1 ? '1 Ergebnis' : '{0} Ergebnisse', r.count.out),
+        !r.guest && alter(r.opened),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      t.titel.schreibe([{ text: r.title, h: r.title.length > 24 ? 0.112 : 0.134, dick: 500 }], 1.1);
+      const lang = was || r.purpose,
+        satz = lang.length > 62 ? lang.slice(0, 61).replace(/\s+\S*$/, '') + ' …' : lang;
+      t.satz.schreibe(
+        [
+          { text: satz && satz !== r.title ? satz : '', h: 0.082 },
+          { text: zahl, h: 0.078, dick: 500, luft: 0.024, zart: 0.85 },
+        ],
+        1.08,
+      );
+    });
+  };
+  const stelle = (m, p, neig = 0.25) => {
+    m.position.copy(p);
+    m.lookAt(fuss.x, p.y + (auge - p.y) * neig, fuss.z);
+  };
+
+  // ---- the words of each view. x, y in metres on a plane before the visitor; h = height of the letters
+  const wort = (key, text, x, y, h, tat = null, mehr = {}) => ({ key, text, x, y, h, tat, da: 1, ...mehr });
+  const wechsle = (n, id = offen) => {
+    tauft = false;
+    ansicht = n;
+    offen = id;
+    uhr = 0;
+    spalte = null;
+    verankert = false;
+    api.aufAnsicht?.(n, raumVon(id));
+  };
+  // the core of the controls learns here where he stands: { type, name, actions }, in the white room the type is 'hall'
+  let kern = null;
+  const melde = () => {
+    const r = an ? null : raumVon(d.now);
+    try {
+      kern?.betritt?.(
+        an ? { type: 'hall', name: '', actions: {} } : { type: r?.type ?? 'map', name: r?.title ?? '', actions: r?.actions ?? {} },
+      );
+    } catch (e) {
+      console.error('Steuerung', e);
+    }
+  };
+  const zurueck = () => {
+      const r = raumVon(offen);
+      if (r?.unnamed) sende({ do: 'leave', room: r.id });
+      hoertGerade?.();
+      wechsle('tueren', null);
+    },
+    betritt = (id) => {
+      gehtZu = id;
+      const t = tueren.find((t) => t.id === id);
+      u.auf.value
+        .set(...(t && ansicht === 'tueren' ? [t.ort.x - fuss.x, t.ort.z - fuss.z] : [-Math.sin(gier), -Math.cos(gier)]))
+        .normalize();
+      return sende({ do: 'enter', room: id }).then((a) => {
+        gehtZu = null;
+        if (!a) return false;
+        api.setze(false);
+        api.aufBetreten?.(raumVon(id));
+        melde();
+        return true;
+      });
+    };
+  const neu = (like) => {
+    if (ansicht !== 'neu' && offen === null && like == null) weggelegt = false;
+    if (wartetAuf) return;
+    wartetAuf = sende({ do: 'new', ...(like ? { like } : {}) }).then((a) => {
+      wartetAuf = null;
+      if (a?.room) {
+        if (!raumVon(a.room))
+          d.rooms.unshift({
+            id: a.room,
+            title: '',
+            purpose: '',
+            unnamed: true,
+            opened: new Date().toISOString(),
+            look: {},
+            wants: { in: ['speech'], out: ['map'] },
+            agents: [],
+            inputs: [],
+            outputs: [],
+            count: { in: 0, out: 0, points: 0 },
+            links: like ? [{ room: like }] : [],
+            skills: [],
+            connections: [],
+            stars: [],
+          });
+        wechsle('neu', a.room);
+      }
+    });
+  };
+  const sprich = () => {
+    if (hoertGerade) return hoertGerade();
+    if (!api.sprich) return;
+    hoertGerade = () => {
+      hoertGerade = null;
+      api.schweig?.();
+    };
+    sag(T('Moment …'), 60);
+    api.sprich({
+      zeig: (w, echt) => sag(echt ? `„${w}“` : w, 60),
+      bereit: () => sag(T('Ich höre zu'), 60),
+      fertig: (s) => {
+        hoertGerade = null;
+        sag('', 0);
+        api.sagt(s.replace(/\s*[.]$/, ''));
+      },
+      leer: (w) => {
+        hoertGerade = null;
+        sag(w ?? '', w ? 6 : 0);
+      },
+    });
+  };
+  const verbinde = (r) => {
+    const l = [];
+    for (const a of r.agents) {
+      for (const k of r.wants.in) if (a.takes.includes(k)) l.push(['in:' + k, 'ag:' + a.id]);
+      for (const k of r.wants.out) if (a.gives.includes(k)) l.push(['ag:' + a.id, 'out:' + k]);
+    }
+    for (const a of r.agents)
+      for (const b of r.agents)
+        if (a !== b && a.gives.some((k) => b.takes.includes(k) && !(b.gives.includes(k) && b.takes.includes(k) && a.takes.includes(k))))
+          l.push(['ag:' + a.id, 'ag:' + b.id]);
+    return l;
+  };
+  const liste = () => {
+    const l = [],
+      r = raumVon(offen);
+    if (meldung && meldeUhr > 0)
+      l.push(
+        wort(
+          'meldung',
+          meldung,
+          0,
+          ansicht === 'tueren' ? 0.86 : ansicht === 'neu' ? -0.36 : ansicht === 'liste' ? 0.97 : -1.03,
+          0.092,
+          null,
+          { breit: 2.3, zart: 0.15 },
+        ),
+      );
+    if (ansicht === 'tueren') {
+      {
+        const n = ganze().filter((r) => !istVorlage(r)).length - vorn().filter((r) => !istVorlage(r)).length;
+        l.push(
+          wort(
+            'mehr',
+            n > 0 ? T('Alle Räume und Vorlagen ({0} weitere)', n) : T('Alle Räume und Vorlagen'),
+            0,
+            imVR ? -1.54 : -1.22,
+            imVR ? 0.096 : 0.08,
+            () => {
+              seite = 0;
+              wechsle('liste', null);
+            },
+            { zart: 0.25, breit: 2.3 },
+          ),
+        );
+      }
+      return l;
+    }
+    // everything there is, as words: the pinned mark in front decides whether a door always stands here. What needs him comes first
+    if (ansicht === 'liste') {
+      const alle = ganze()
+        .filter((r) => !istVorlage(r))
+        .sort(
+          (a, b) =>
+            (b.needs?.kind === 'answer') - (a.needs?.kind === 'answer') ||
+            !!b.needs - !!a.needs ||
+            !!b.pinned - !!a.pinned ||
+            b.opened.localeCompare(a.opened),
+        );
+      if (seite >= blaetter()) seite = 0;
+      const kurz_ = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+      l.push(wort('kopf-r', weggelegt ? T('Weggeräumt') : T('Deine Räume'), -0.62, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
+      alle.slice(seite * ZEILEN, seite * ZEILEN + ZEILEN).forEach((x, i) => {
+        const y = 0.62 - i * 0.172;
+        if (!weggelegt)
+          l.push(
+            wort(
+              'p:' + x.id,
+              x.pinned ? '●' : '○',
+              -1.22,
+              y,
+              0.1,
+              () => {
+                sende({ do: 'pin', room: x.id, on: !x.pinned });
+              },
+              { zart: x.pinned ? 0 : 0.5, breit: 0.62 },
+            ),
+          );
+        l.push(
+          wort(
+            'r:' + x.id,
+            kurz_(x.title, 30),
+            -0.62,
+            y + (x.needs ? 0.026 : 0),
+            0.1,
+            () => (x.archived ? wechsle('plan', x.id) : betritt(x.id)),
+            { dick: x.id === d.now ? 600 : 400 },
+          ),
+        );
+        if (x.needs)
+          l.push(
+            wort(
+              'n:' + x.id,
+              kurz_(x.needs.kind === 'answer' ? T('Wartet auf dich: {0}', x.needs.text) : T('Fertig: {0}', x.needs.text), 46),
+              -0.62,
+              y - 0.052,
+              0.056,
+              null,
+              { farbe: x.needs.kind === 'answer' ? [0.5, 0.16, 0.0] : [0.0, 0.24, 0.08] },
+            ),
+          );
+      });
+      if (!weggelegt) l.push(wort('stift', T('● steht immer als Tür hier'), -0.62, -0.66, 0.058, null, { zart: 0.5 }));
+      if (blaetter() > 1)
+        l.push(
+          wort(
+            'blatt',
+            T('Weiter ({0} von {1})', seite + 1, blaetter()),
+            -0.62,
+            -0.79,
+            0.076,
+            () => {
+              seite = (seite + 1) % blaetter();
+            },
+            { zart: 0.3 },
+          ),
+        );
+      if (!weggelegt) {
+        l.push(wort('kopf-v', T('Vorlagen'), 0.68, 0.8, 0.08, null, { dick: 600, zart: 0.4 }));
+        (d.presets ?? []).slice(0, 6).forEach((v, i) => {
+          const y = 0.62 - i * 0.245;
+          l.push(
+            wort(
+              'v-' + v.id,
+              T(v.title),
+              0.68,
+              y + 0.022,
+              0.1,
+              async () => {
+                const a = await sende({ do: 'preset', name: v.id });
+                if (a?.added) betritt(a.added);
+              },
+              { breit: 2.3, max: 1.4 },
+            ),
+            wort('vs-' + v.id, kurz_(T(v.purpose), 110), 0.68, y - 0.08, 0.054, null, { breit: 2.3, max: 1.15, zart: 0.4 }),
+          );
+        });
+      }
+      l.push(
+        wort(
+          'zurueck',
+          T('Zu den Türen'),
+          -0.42,
+          -1.0,
+          0.086,
+          () => (weggelegt ? ((weggelegt = false), (seite = 0)) : wechsle('tueren', null)),
+          { zart: 0.2 },
+        ),
+      );
+      if (weggelegt || abgelegt())
+        l.push(
+          wort(
+            'ablage',
+            weggelegt ? T('Zurück zu den Räumen') : T('Weggeräumt: {0}', abgelegt()),
+            0.42,
+            -1.0,
+            0.074,
+            () => {
+              weggelegt = !weggelegt;
+              seite = 0;
+            },
+            { zart: 0.45 },
+          ),
+        );
+      return l;
+    }
+    if (!r) return l;
+    if (ansicht === 'neu') {
+      const v = r.links[0] && r.unnamed ? raumVon(r.links[0].room) : null;
+      l.push(
+        wort('frage', T('Was soll hier entstehen?'), 0, 0.3, 0.205, null, { breit: 2.3 }),
+        wort(
+          'dazu',
+          v ? T('Gebaut wie „{0}“, nur noch leer.', v.title) : T('Ein Satz genügt. Alles Weitere lässt sich später ändern.'),
+          0,
+          0.06,
+          0.086,
+          null,
+          { breit: 2.3, zart: 0.35 },
+        ),
+      );
+      if (api.sprich)
+        l.push(wort('sprich', hoertGerade ? T('Fertig gesprochen') : T('Sprechen'), 0, -0.16, 0.118, sprich, { pille: true }));
+      l.push(
+        wort('leer', T('Erst einmal leer betreten'), 0.46, -0.6, 0.082, () => betritt(offen), { zart: 0.3 }),
+        wort('zurueck', T('Zurück'), -0.62, -0.6, 0.082, zurueck, { zart: 0.3 }),
+      );
+      return l;
+    }
+    // the plan
+    l.push(
+      wort(
+        'titel',
+        tauft ? T('Wie soll der Raum heißen?') : r.title,
+        0,
+        0.9,
+        0.145,
+        () => {
+          tauft = !tauft;
+          if (tauft) sprich();
+          else hoertGerade?.();
+        },
+        { breit: 2.3, dick: 500 },
+      ),
+    );
+    if (r.guest)
+      l.push(
+        wort(
+          'worum',
+          T('Vorlage von {0}. Sie bleibt, wie sie ist. Was du änderst, wird deine Variante.', r.origin?.by || T('unbekannt')),
+          0,
+          0.75,
+          0.072,
+          null,
+          { breit: 2.3, zart: 0.25 },
+        ),
+      );
+    else if (r.purpose && r.purpose !== r.title)
+      l.push(
+        wort('worum', r.purpose.length > 74 ? r.purpose.slice(0, 73).replace(/\s+\S*$/, '') + ' …' : r.purpose, 0, 0.75, 0.072, null, {
+          breit: 2.3,
+          zart: 0.35,
+        }),
+      );
+    // how the room behaves: one word, or, while one chooses, all of them
+    if (spalte === 'art')
+      [null, ...Object.keys(RAUMART)].forEach((k, i) =>
+        l.push(
+          wort(
+            'art-' + k,
+            k ? T(RAUMART[k]) : T('Von selbst'),
+            (i - Object.keys(RAUMART).length / 2) * 0.44,
+            0.615,
+            0.076,
+            () => {
+              spalte = null;
+              sende({ do: 'look', room: r.id, type: k });
+            },
+            { dick: r.type === k ? 600 : 400, zart: r.type === k ? 0 : 0.4, breit: 0.62 },
+          ),
+        ),
+      );
+    else
+      l.push(
+        wort(
+          'art',
+          T('Raumart: {0}', r.type ? T(RAUMART[r.type]) : T('Von selbst')),
+          0,
+          0.615,
+          0.07,
+          () => {
+            spalte = 'art';
+          },
+          { zart: 0.4 },
+        ),
+      );
+    for (const [s, x, kopf] of [
+      ['in', -1.02, T('Hinein')],
+      ['out', 1.02, T('Heraus')],
+    ]) {
+      l.push(wort('kopf-' + s, kopf, x, 0.47, 0.066, null, { zart: 0.5, dick: 600 }));
+      let y = 0.31;
+      for (const k of r.wants[s]) {
+        l.push(
+          wort(s + ':' + k, T(NAMEN[s][k]), x, y, 0.108, () => sende({ do: 'want', room: r.id, side: s, kind: k, on: false }), {
+            dick: 500,
+          }),
+        );
+        y -= 0.15;
+      }
+      const dinge = (s === 'in' ? r.inputs : r.outputs).filter((t) => OEFFNET.has(t.kind)).slice(0, 3);
+      if (dinge.length) y -= 0.02;
+      for (const t of dinge) {
+        l.push(
+          wort(
+            s + '-' + t.id,
+            '› ' + (t.title.length > 24 ? t.title.slice(0, 23).trimEnd() + '…' : T(t.title)),
+            x,
+            y,
+            0.076,
+            async () => {
+              if (await betritt(r.id)) {
+                const a = await sende({ do: 'open', room: r.id, item: t.id });
+                if (a?.ok === false) api.aufHinweis?.(T('Das lässt sich hier noch nicht öffnen.'));
+              }
+            },
+            { zart: 0.12, blau: true },
+          ),
+        );
+        y -= 0.108;
+      }
+      const rest = Object.keys(NAMEN[s]).filter((k) => !r.wants[s].includes(k));
+      if (spalte === s)
+        rest.forEach((k, i) =>
+          l.push(
+            wort(
+              s + '+' + k,
+              '+ ' + T(NAMEN[s][k]),
+              x + (i % 2 ? 0.24 : -0.24),
+              y - 0.02 - Math.floor(i / 2) * 0.104,
+              0.07,
+              () => sende({ do: 'want', room: r.id, side: s, kind: k, on: true }),
+              { zart: 0.5 },
+            ),
+          ),
+        );
+      else
+        l.push(
+          wort(
+            s + '-mehr',
+            T('mehr'),
+            x,
+            y - 0.02,
+            0.066,
+            () => {
+              spalte = s;
+            },
+            { zart: 0.55 },
+          ),
+        );
+    }
+    l.push(wort('kopf-ag', T('Wer hier arbeitet'), 0, 0.47, 0.066, null, { zart: 0.5, dick: 600 }));
+    let y = 0.29;
+    for (const a of r.agents.slice(0, 5)) {
+      l.push(
+        wort(
+          'ag:' + a.id,
+          T(ROLLEN[a.id] ?? a.name),
+          0.1,
+          y,
+          0.098,
+          () => {
+            spalte = spalte === 'ag:' + a.id ? null : 'ag:' + a.id;
+          },
+          { dick: 500, portrait: a, breit: 0.62 },
+        ),
+      );
+      y -= 0.205;
+    }
+    const gew = r.agents.find((a) => spalte === 'ag:' + a.id);
+    if (gew)
+      l.push(
+        wort('ag-task', T(gew.task), 0, y + 0.015, 0.066, null, { breit: 2.3, max: 1.15, zart: 0.25 }),
+        wort(
+          'ag-weg',
+          T('Aus dem Raum nehmen'),
+          0,
+          y - 0.16,
+          0.064,
+          () => {
+            spalte = null;
+            sende({ do: 'agent', room: r.id, id: gew.id, on: false });
+          },
+          { zart: 0.5 },
+        ),
+      );
+    else if (spalte === 'ag')
+      Object.keys(ROLLEN)
+        .filter((k) => !r.agents.some((a) => a.id === k))
+        .forEach((k, i) =>
+          l.push(
+            wort(
+              'ag+' + k,
+              '+ ' + T(ROLLEN[k]),
+              i % 2 ? 0.26 : -0.26,
+              y + 0.02 - Math.floor(i / 2) * 0.104,
+              0.07,
+              () => {
+                spalte = null;
+                sende({ do: 'agent', room: r.id, id: k });
+              },
+              { zart: 0.5 },
+            ),
+          ),
+        );
+    else if (r.agents.length < 5)
+      l.push(
+        wort(
+          'ag-mehr',
+          T('mehr'),
+          0,
+          y + 0.03,
+          0.066,
+          () => {
+            spalte = 'ag';
+          },
+          { zart: 0.55 },
+        ),
+      );
+    const andere = ganze()
+      .filter((x) => x.id !== r.id && (r.links.some((v) => v.room === x.id) || spalte === 'links'))
+      .slice(0, 4);
+    l.push(
+      wort(
+        'links',
+        andere.length ? T('Verwandt mit') : T('Mit einem anderen Raum verknüpfen'),
+        andere.length ? -1.02 : 0,
+        -0.64,
+        0.066,
+        () => {
+          spalte = spalte === 'links' ? null : 'links';
+        },
+        { zart: 0.5, dick: andere.length ? 600 : 400, breit: 1, weg: ganze().length < 2 },
+      ),
+    );
+    andere.forEach((x, i) => {
+      const da_ = r.links.some((v) => v.room === x.id);
+      l.push(
+        wort(
+          'v:' + x.id,
+          (da_ ? '' : '+ ') + (x.title.length > 18 ? x.title.slice(0, 17).trimEnd() + '…' : x.title),
+          -0.55 + i * 0.56,
+          -0.64,
+          0.074,
+          () => sende({ do: 'link', room: r.id, to: x.id, on: !da_ }),
+          { zart: da_ ? 0 : 0.5, dick: da_ ? 500 : 400, breit: 0.62 },
+        ),
+      );
+    });
+    if (r.skills.length || r.connections.length)
+      l.push(
+        wort(
+          'skills',
+          [
+            r.skills.length && T('Skills: {0}', r.skills.slice(0, 3).join(', ')),
+            r.connections.length && T('Anbindungen: {0}', r.connections.slice(0, 3).join(', ')),
+          ]
+            .filter(Boolean)
+            .join('   '),
+          0,
+          -0.52,
+          0.06,
+          null,
+          { breit: 2.3, zart: 0.5 },
+        ),
+      );
+    l.push(
+      wort('los', r.guest ? T('Umsehen') : T('Betreten'), 0, -0.85, 0.118, () => betritt(r.id), { pille: true }),
+      wort('zurueck', T('Alle Räume'), -0.72, -0.85, 0.08, zurueck, { zart: 0.3 }),
+      wort(
+        'aehnlich',
+        r.guest ? T('Zu meinem machen') : T('Als Variante'),
+        0.74,
+        -0.85,
+        0.08,
+        () => (r.guest ? sende({ do: 'mine', room: r.id }) : neu(r.id)),
+        { zart: 0.3 },
+      ),
+      wort(
+        'weg',
+        r.archived ? T('Zurückholen') : T('Wegräumen'),
+        1.32,
+        -0.85,
+        0.066,
+        () => {
+          sende({ do: 'archive', room: r.id, on: !r.archived });
+          zurueck();
+        },
+        { zart: 0.55 },
+      ),
+    );
+    return l.filter((w) => !w.weg);
+  };
+
+  // a kind of room with a world of its own lets one look into it here already: welten[type] = { offen, tuer({ lage, breite, hoehe, rund } | null), bild(dt, { gast, blick }) }. lage: middle of the threshold, +z into the white room. Its things are drawn at renderOrder 18.05 to 18.2, right after the dark of the door. Only one is open at a time
+  let weltTuer = null;
+  const schwelle = new THREE.Matrix4(),
+    blicke = (dt, gast, blick) => {
+      let t = null;
+      for (const x of tueren)
+        if (
+          x.da > 0.02 &&
+          x.w.da.value > 0.004 &&
+          x.raum &&
+          api.welten[x.raum.type] &&
+          (!t || x.nah > t.nah + 0.3 || (x.raum.id === d.now && t.nah < 0.3))
+        )
+          t = x;
+      for (const x of tueren) x.w.fremd.value = x === t ? 1 : 0;
+      const w = t ? api.welten[t.raum.type] : null;
+      if (weltTuer && weltTuer !== w) weltTuer.tuer(null);
+      weltTuer = w;
+      if (!w) return;
+      schwelle.copy(t.m.matrixWorld).multiply(_m.makeTranslation(0, -TUER.h / 2, 0));
+      w.tuer({ lage: schwelle, breite: TUER.b, hoehe: TUER.h, rund: TUER.b / 2 });
+      w.offen = t.w.da.value;
+      w.bild(dt, { gast, blick });
+    };
+  const api = {
+    welten: {},
+    u,
+    tueren,
+    worte,
+    get kern() {
+      return kern;
+    },
+    set kern(k) {
+      kern = k;
+      melde();
+    },
+    get an() {
+      return an;
+    },
+    get offen() {
+      return da > 0.01;
+    },
+    get voll() {
+      return da > 0.995;
+    },
+    get ansicht() {
+      return ansicht;
+    },
+    get raum() {
+      return raumVon(offen);
+    },
+    get daten() {
+      return d;
+    },
+    get jetzt() {
+      return raumVon(d.now);
+    },
+    /* a live update waits while he is in the middle of something here */ get belegt() {
+      return an && (ansicht !== 'tueren' || !!gehtZu);
+    },
+    get erreichbar() {
+      return erreicht || !server;
+    },
+    get tauft() {
+      return tauft;
+    },
+    stimmung: null,
+    aufHinweis: null,
+    aufBetreten: null,
+    aufAnsicht: null,
+    aufWechsel: null,
+    sprich: null,
+    schweig: null,
+    sende,
+    betritt,
+    neu,
+    zurueck,
+    sag,
+    nimm(x) {
+      erreicht = true;
+      const war = d.now;
+      d = {
+        presets: Array.isArray(x?.presets) ? x.presets : [],
+        now: x?.now ?? null,
+        hoert: !!x?.hoert,
+        talk: x?.talk ?? null,
+        /* what was last said in the open room (gespraech.js) */ rooms: Array.isArray(x?.rooms) ? x.rooms : [],
+      };
+      for (const r of d.rooms) for (const k of ['title', 'purpose']) if (d.presets.some((p) => p[k] === r[k])) r[k] = T(r[k]);
+      /* words he never changed since the preset follow his language */ if (offen && !raumVon(offen) && ansicht !== 'neu')
+        wechsle('tueren', null);
+      if (ansicht === 'neu' && raumVon(offen) && !raumVon(offen).unnamed) wechsle('plan', offen);
+      /* he said it here, or an AI that listens has named it */ if (an && war !== d.now && da > 0.9 && !gehtZu && d.now && war) {
+        /* an AI has opened a room for him */ api.aufBetreten?.(raumVon(d.now));
+        melde();
+      }
+      male();
+    },
+    setze(x, sofort = false) {
+      x = !!x;
+      if (x === an && !sofort) return;
+      an = x;
+      if (an) {
+        wechsle('tueren', null);
+        for (const t of tueren) {
+          t.da = 0;
+          t.warte = 0.5 + 0.09 * t.i;
+        }
+        u.auf.value.copy(u.vorn.value);
+        male();
+        if (sofort) da = 1;
+      } else hoertGerade?.();
+      weggelegt = false;
+      if (an) {
+        seite = 0;
+        male();
+        if (d.now) sende({ do: 'hall' });
+      }
+      try {
+        api.aufWechsel?.(an);
+      } catch (e) {
+        console.error('Weißer Raum', e);
+      }
+      melde();
+    } /* the way back must work even when the room he stands in is broken: the white room stands first, everything else is tidied up behind it, and nothing is waited for */,
+    // for the watch: which rooms wait for him, and what may be tapped there
+    get wartende() {
+      return d.rooms.filter((r) => r.needs && !r.archived).sort((a, b) => (b.needs.kind === 'answer') - (a.needs.kind === 'answer'));
+    },
+    liste() {
+      if (!an) api.setze(true);
+      seite = 0;
+      weggelegt = false;
+      wechsle(ansicht === 'liste' ? 'tueren' : 'liste', null);
+    },
+    plan(id) {
+      if (raumVon(id)) {
+        if (!an) api.setze(true);
+        wechsle('plan', id);
+      }
+    }, // the plan of a room, from inside it
+    // one sentence, spoken or written: in an empty room it says what the room is for, later it is something that goes in
+    async sagt(text) {
+      const id = offen;
+      if (!id || !String(text).trim()) return null;
+      if (tauft) {
+        tauft = false;
+        return sende({ do: 'title', room: id, text: String(text) });
+      }
+      const a = await sende({ do: 'say', room: id, text: String(text) });
+      if (a) {
+        sag(ansicht === 'plan' ? T('Liegt jetzt im Raum.') : '', ansicht === 'plan' ? 3 : 0);
+        if (ansicht === 'neu') wechsle('plan', id);
+      }
+      return a;
+    },
+    // a file from the PC. A room file becomes a door of its own; everything else is given into the room that stands open here, or into the one he was in last
+    async nimmDatei(f) {
+      if (/\.json$/i.test(f.name) && f.size <= 65536) {
+        let x = null;
+        try {
+          x = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+        } catch {}
+        if (typeof x?.format === 'string' && x.format.startsWith('room/')) {
+          const a = await sende({ do: 'add', file: x });
+          if (!a) return;
+          if (!an) api.setze(true);
+          else wechsle('tueren', null);
+          weggelegt = false;
+          neueste = a.added;
+          male();
+          sag(
+            a.left?.length ? T('„{0}“ ist zu Besuch. Weggelassen: {1}', a.title, a.left.join(', ')) : T('„{0}“ ist zu Besuch.', a.title),
+            9,
+          );
+          return a;
+        }
+      }
+      const id = (ansicht !== 'tueren' && offen) || d.now;
+      if (!id) return sag(T('Öffne zuerst einen Raum, dann kommt die Datei hinein.'));
+      try {
+        const r = await fetch('./raeume/datei?room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(f.name), {
+            method: 'POST',
+            body: f,
+          }),
+          j = await r.json().catch(() => null);
+        if (r.ok) {
+          if (j?.room && offen === id) offen = j.room;
+          if (ansicht === 'neu') wechsle('plan');
+        }
+        (an ? sag : api.aufHinweis)?.(r.ok ? T('„{0}“ liegt jetzt im Raum.', f.name) : j?.error || T('Das hat gerade nicht geklappt.'), 6);
+      } catch {
+        sag(T('Der Raum erreicht seinen Server nicht.'));
+      }
+    },
+    zeigWelt() {
+      for (const [o, v] of versteckt) o.visible = v;
+      versteckt.clear();
+    },
+    verbirgWelt(werk) {
+      if (da < 0.995 || !an) return;
+      for (const [n, t] of werk.teile)
+        if (!BLEIBT.has(n))
+          for (const o of t.dinge)
+            if (o.visible) {
+              versteckt.set(o, true);
+              o.visible = false;
+            }
+    },
+    // returns null, or how far away the thing is that is being pointed at
+    bediene(z) {
+      if (!an || da < 0.85) return null;
+      const i = z.seite === 'left' ? 0 : z.seite === 'right' ? 1 : -1,
+        ziel = (weit, was) => {
+          const frisch = was !== undefined && z.halleWar !== was;
+          z.halleWar = was;
+          if (i >= 0) {
+            const m = marken[i];
+            m.position.copy(z.ort).addScaledVector(z.richt, weit - 0.02);
+            m.lookAt(z.ort);
+            m.userData.soll = 1;
+          }
+          return { weit, neu: frisch };
+        };
+      // words first: they stand nearer than the doors
+      const n = flaeche.n,
+        t = _a.subVectors(flaeche.o, z.ort).dot(n) / z.richt.dot(n);
+      if (t > 0 && t < 9) {
+        _b.copy(z.ort).addScaledVector(z.richt, t).sub(flaeche.o);
+        const x = _b.dot(flaeche.x),
+          y = _b.y;
+        let best = null;
+        for (const w of worte.values()) {
+          if (!w.tat || !w.soll || w.s.u.da.value < 0.25 || w.anTuer) continue;
+          const rx = Math.max(0.13, w.s.weite / 2 + 0.06) + (w.portrait ? 0.16 : 0),
+            ry = Math.max(0.062, w.h * 0.62);
+          if (
+            Math.abs(x - w.x + (w.portrait ? 0.08 : 0)) < rx &&
+            Math.abs(y - w.y) < ry &&
+            (!best || Math.abs(y - w.y) < Math.abs(y - best.y))
+          )
+            best = w;
+        }
+        if (best) {
+          best.nahSoll = 1;
+          const amBild = best.portrait && x < best.x - best.s.weite / 2 - 0.015;
+          if (amBild) best.bildNah = 1;
+          if (z.start) {
+            klang?.waehlt?.();
+            if (amBild) {
+              const a = best.portrait,
+                naechste = GESTALT[(GESTALT.indexOf(a.shape) + 1) % GESTALT.length];
+              a.shape = naechste;
+              sende({ do: 'agent', room: offen, id: a.id, shape: naechste });
+            } else best.tat();
+          }
+          return ziel(t, best.key);
+        }
+      }
+      if (ansicht !== 'tueren' || gehtZu) {
+        z.halleWar = null;
+        return null;
+      }
+      for (const t of tueren) {
+        if (!t.id || t.da < 0.6) continue;
+        t.m.updateMatrixWorld();
+        _m.copy(t.m.matrixWorld).invert();
+        const o = _a.copy(z.ort).applyMatrix4(_m),
+          r = _b.copy(z.richt).transformDirection(_m);
+        if (r.z > -0.02) continue;
+        const s = -o.z / r.z,
+          x = o.x + r.x * s,
+          y = o.y + r.y * s;
+        if (s < 0 || Math.abs(x) > TUER.b / 2 + 0.04 || y < -TUER.h / 2 || y > TUER.h / 2 + (t.nah > 0.4 && t.raum ? 0.3 : 0.02)) continue;
+        t.nahSoll = 1;
+        if (y > TUER.h / 2 + 0.03) {
+          const k = x < 0 ? 'plan' : 'wie';
+          const w = worte.get(k + '-' + t.id);
+          if (w) {
+            w.nahSoll = 1;
+            if (z.start) {
+              klang?.waehlt?.();
+              if (k === 'plan') wechsle('plan', t.id);
+              else if (t.raum.guest) sende({ do: 'mine', room: t.id });
+              else neu(t.id);
+            }
+          }
+          return ziel(s * t.m.scale.x, k + t.id);
+        }
+        if (z.start) {
+          klang?.waehlt?.();
+          if (t.id === 'neu') neu(null);
+          else betritt(t.id);
+        }
+        return ziel(s * t.m.scale.x, t.id);
+      }
+      z.halleWar = null;
+      return null;
+    },
+    bild(dt, gast, blick, { vr = false, boden = 0, frei = true } = {}) {
+      imVR = vr;
+      da = klemm(da + (an ? dt / 1.5 : -dt / 2.1));
+      if (da <= 0 && !an) {
+        if (huelle.visible) {
+          huelle.visible = faden.visible = pille.visible = false;
+          for (const p of portraits) p.m.visible = false;
+          for (const m of marken) m.visible = false;
+          for (const t of tueren) {
+            t.m.visible = false;
+            t.titel.setz(0);
+            t.satz.setz(0);
+            t.da = 0;
+          }
+          for (const [k, w] of worte) {
+            w.s.setz(0);
+            vorrat.push(w.s);
+            worte.delete(k);
+          }
+          licht.forEach((l) => {
+            l.w = 0;
+          });
+        }
+        return;
+      }
+      uhr += dt;
+      meldeUhr -= dt;
+      const e = weich(da),
+        sicht = an ? weich((da - 0.5) / 0.5) : weich((da - 0.55) / 0.4);
+      huelle.visible = true;
+      huelle.renderOrder = e < 0.999 ? 17.4 : -29;
+      u.da.value = e;
+      huelle.position.set(gast.x, 0, gast.z);
+      u.boden.value = boden;
+      // where „in front“ is: decided once for each view, and again when he has walked off or turned away for good
+      const kopf = Math.atan2(-blick.x, -blick.z),
+        ab = Math.abs(Math.atan2(Math.sin(kopf - gier), Math.cos(kopf - gier))),
+        fern = Math.hypot(gast.x - fuss.x, gast.z - fuss.z);
+      if (an) {
+        abgewandt = fern > (ansicht === 'tueren' ? 5 : 1.5) || (ansicht !== 'tueren' && ab > 1.2) ? abgewandt + dt : 0;
+        if (!verankert || abgewandt > 2) {
+          verankert = true;
+          abgewandt = 0;
+          gier = kopf;
+          auge = Math.max(boden + 1.1, gast.y);
+          fuss.copy(gast);
+          u.vorn.value.set(-Math.sin(gier), -Math.cos(gier));
+          u.mitte.value.set(fuss.x, fuss.z);
+          if (!gehtZu) u.auf.value.copy(u.vorn.value);
+        }
+      }
+      vor(flaeche.o, 0, 0);
+      flaeche.n.set(Math.sin(gier), 0, Math.cos(gier));
+      flaeche.x.set(Math.cos(gier), 0, -Math.sin(gier));
+      // ---- the doors
+      const zeigt = ansicht === 'tueren',
+        R = vr ? 3.4 : 4.0,
+        schritt = vr ? 0.44 : 0.375;
+      sichtbar = 0;
+      for (const t of tueren) {
+        const da_ = t.soll && (zeigt || t.id === gehtZu);
+        if (da_ && da > 0.5) {
+          if ((t.warte -= dt) < 0) t.da = klemm(t.da + dt / 0.9);
+        } else if (!(!an && t.id === d.now)) t.da = klemm(t.da - dt / (an ? 0.45 : 0.28));
+        t.nah = zu(t.nah, t.nahSoll ? 1 : t.id === d.now ? 0.22 : 0, dt, 9);
+        t.nahSoll = 0; // the one he was in last stands ajar
+        // one can also simply walk through
+        if (an && zeigt && !gehtZu && t.da > 0.95 && verankert) {
+          const ex = gast.x - t.ort.x,
+            ez = gast.z - t.ort.z,
+            tief = ex * Math.sin(t.dreh) + ez * Math.cos(t.dreh),
+            quer = Math.abs(ex * Math.cos(t.dreh) - ez * Math.sin(t.dreh));
+          if (tief < 0.3 && tief > -0.6 && quer < TUER.b / 2) {
+            klang?.waehlt?.();
+            if (t.id === 'neu') neu(null);
+            else betritt(t.id);
+          }
+        }
+        const s = weich(t.da),
+          w = gier - platz(t.i) * schritt,
+          r = R - 0.22 * t.nah - (1 - s) * -0.5;
+        t.ort.set(fuss.x - Math.sin(w) * r, boden + TUER.h / 2 + 0.015, fuss.z - Math.cos(w) * r);
+        t.dreh = w;
+        t.m.position.copy(t.ort);
+        t.m.rotation.set(0, w, 0);
+        t.m.scale.set(1, 0.86 + 0.14 * s, 1);
+        t.m.position.y = boden + (TUER.h / 2) * t.m.scale.y + 0.015;
+        // stepping through: it comes towards him and around him, while the white opens from there
+        if (!an) {
+          const g = weich(1 - da) * (t.id === d.now ? 1 : 0);
+          t.m.position.lerp(_a.set(gast.x, t.m.position.y, gast.z), g * 0.72);
+          t.m.scale.multiplyScalar(1 + g * 1.6);
+        }
+        const v = s * (an ? sicht : t.id === d.now && api.welten[t.raum?.type] ? weich((da - 0.2) / 0.25) : weich((da - 0.35) / 0.5));
+        /* a door with a world behind it stays until it has gone round him */ t.w.da.value = v;
+        t.w.nah.value = t.nah;
+        t.m.visible = v > 0.004;
+        if (t.m.visible) {
+          sichtbar++;
+          t.m.updateMatrixWorld();
+          t.w.innen.value.copy(t.m.matrixWorld).invert();
+          t.w.weite.value = 1.7;
+        }
+        licht[t.i].set(t.ort.x, w, t.ort.z, t.id === 'neu' ? 0 : v);
+        if (t.raum) {
+          const f = t.w;
+          ton[t.i]
+            .set(f.f1.value.x + f.f3.value.x * 0.5, f.f1.value.y + f.f3.value.y * 0.5, f.f1.value.z + f.f2.value.z * 0.6)
+            .multiplyScalar(1 / Math.max(0.05, f.f1.value.x + f.f1.value.y + f.f1.value.z))
+            .addScalar(0.25);
+        }
+        const hell = t.id === 'neu' ? INK : [0.98, 0.96, 0.93],
+          tief = weich((t.nah - 0.15) / 0.6);
+        for (const [q, y, a] of [
+          [t.titel, -0.46 + 0.02 * t.nah, 1],
+          [t.satz, -0.84, t.wartet ? Math.max(0.85, tief) : tief],
+        ]) {
+          q.setz(v * a * (an ? 1 : 0));
+          if (!q.m.visible) continue;
+          q.u.tinte.value.setRGB(...hell);
+          q.m.position.set(0, y, 0.03).applyMatrix4(t.m.matrixWorld);
+          q.m.rotation.set(0, w, 0);
+        }
+      }
+      blicke(dt, gast, blick);
+      // ---- the words
+      const l = an && sicht > 0.2 && frei ? liste() : [];
+      if (zeigt && an && !gehtZu)
+        for (const t of tueren)
+          if (t.raum && t.nah > 0.35)
+            for (const [k, text, x] of [
+              ['plan', T('Bauplan'), t.raum.guest ? -0.42 : -0.32],
+              ['wie', t.raum.guest ? T('Zu meinem machen') : T('Als Variante'), t.raum.guest ? 0.24 : 0.32],
+            ])
+              l.push(wort(k + '-' + t.id, text, x, TUER.h / 2 + 0.16, 0.092, () => {}, { anTuer: t, breit: 1, zart: 0.1 }));
+      for (const w of worte.values()) w.soll = false;
+      for (const x of l) {
+        let w = worte.get(x.key);
+        const breit = x.breit ?? 1;
+        if (w && w.s.breit !== breit) {
+          w.s.setz(0);
+          vorrat.push(w.s);
+          worte.delete(x.key);
+          w = null;
+        }
+        if (!w) {
+          w = { s: nimmWort(breit), sicht: 0, nah: 0, x: x.x, y: x.y };
+          w.s.setz(0);
+          worte.set(x.key, w);
+        }
+        Object.assign(w, x, { x: zu(w.x, x.x, dt, 8), y: zu(w.y, x.y, dt, 8), soll: true });
+        if (!('portrait' in x)) w.portrait = null;
+        if (!('anTuer' in x)) w.anTuer = null;
+        w.pille = !!x.pille;
+        w.blau = !!x.blau;
+        w.farbe = x.farbe ?? null;
+        w.zart = x.zart ?? 0;
+      }
+      let pi = 0,
+        p1 = null;
+      for (const [k, w] of worte) {
+        w.sicht = klemm(w.sicht + (w.soll ? dt / 0.4 : -dt / 0.22));
+        if (!w.soll && w.sicht <= 0) {
+          w.s.setz(0);
+          vorrat.push(w.s);
+          worte.delete(k);
+          continue;
+        }
+        w.nah = zu(w.nah, w.nahSoll ? 1 : 0, dt, 12);
+        w.nahSoll = 0;
+        w.s.schreibe([{ text: w.text, h: w.h, dick: w.dick ?? 400 }], w.max ?? w.breit ?? 1);
+        const v = weich(w.sicht) * sicht * (w.tat || !w.zart ? 1 : 1);
+        w.s.setz(v * (1 - 0.55 * w.zart * (1 - w.nah)));
+        if (w.pille) w.s.u.tinte.value.setRGB(0.96, 0.97, 1);
+        else if (w.farbe) w.s.u.tinte.value.setRGB(...w.farbe);
+        else if (w.blau) w.s.u.tinte.value.setRGB(0.03, 0.09 + 0.05 * w.nah, 0.34 + 0.3 * w.nah);
+        else w.s.u.tinte.value.setRGB(INK[0], INK[1] + 0.05 * w.nah, INK[2] + (w.tat ? 0.28 : 0) * w.nah);
+        if (w.anTuer) {
+          w.s.m.position.set(w.x, w.y, 0.02).applyMatrix4(w.anTuer.m.matrixWorld);
+          w.s.m.rotation.set(0, w.anTuer.dreh, 0);
+          w.s.m.scale.setScalar(1 + 0.05 * w.nah);
+          continue;
+        }
+        vor(_a, w.x, w.y, weit() - 0.03 * w.nah);
+        w.s.m.position.copy(_a);
+        w.s.m.rotation.set(0, gier, 0);
+        w.s.m.scale.setScalar(1 + 0.04 * w.nah);
+        if (w.pille) {
+          p1 = w;
+        }
+        if (w.portrait && pi < portraits.length) {
+          const p = portraits[pi++],
+            i = Math.max(0, GESTALT.indexOf(w.portrait.shape));
+          p.u.b.value.set(i / 5, 0.75);
+          p.u.da.value = v;
+          p.u.nah.value = zu(p.u.nah.value, w.bildNah ? 1 : 0, dt, 12);
+          w.bildNah = 0;
+          p.u.wach.value = w.portrait.docked ? 1 : 0;
+          p.m.visible = v > 0.004;
+          vor(_a, w.x - w.s.weite / 2 - 0.115, w.y, weit() - 0.01);
+          p.m.position.copy(_a);
+          p.m.rotation.set(0, gier, 0);
+          p.m.scale.setScalar(0.185 * (1 + 0.12 * p.u.nah.value));
+        }
+      }
+      for (; pi < portraits.length; pi++) portraits[pi].m.visible = false;
+      pille.visible = !!p1 && p1.s.u.da.value > 0.004;
+      if (pille.visible) {
+        const b = p1.s.weite + 0.2,
+          h = p1.h * 1.72;
+        pille.position.copy(p1.s.m.position);
+        pille.rotation.set(0, gier, 0);
+        pille.scale.set(b, h, 1);
+        pille.material.uniforms.mass.value.set(b, h);
+        pille.material.uniforms.da.value = p1.s.u.da.value;
+        pille.material.uniforms.nah.value = p1.nah;
+      }
+      // ---- the threads
+      const r = ansicht === 'plan' ? raumVon(offen) : null;
+      faedenDa = klemm(faedenDa + (r && an ? dt / 1.2 : -dt / 0.3));
+      faden.material.uniforms.da.value = weich(faedenDa) * sicht;
+      faden.visible = faedenDa > 0.01 && !!r;
+      if (faden.visible) {
+        const paare = verbinde(r).slice(0, STRANG);
+        let n = 0;
+        const rand = (w, s) => w.x + s * (w.s.weite / 2 + 0.045) - (s < 0 && w.portrait ? 0.19 : 0);
+        for (const [a, b] of paare) {
+          const A = worte.get(a),
+            B = worte.get(b);
+          if (!A?.soll || !B?.soll) continue;
+          const gleich = a.startsWith('ag:') && b.startsWith('ag:'),
+            x0 = gleich ? rand(A, 1) : rand(A, 1),
+            x1 = gleich ? rand(B, 1) : rand(B, -1),
+            da_ = Math.min(A.sicht, B.sicht) * (spalte?.startsWith('ag:') ? (a === spalte || b === spalte ? 1 : 0.18) : 1);
+          for (let i = 0; i < TEILE; i++) {
+            const t = i / (TEILE - 1),
+              q = weich(t),
+              x = gleich ? x0 + (x1 - x0) * t + 0.13 * Math.sin(Math.PI * t) : x0 + (x1 - x0) * t,
+              y = A.y + (B.y - A.y) * (gleich ? t : q),
+              tx = gleich ? 0 : 1,
+              br = 0.0075;
+            for (const s of [0, 1]) {
+              const o = (n * TEILE + i) * 2 + s,
+                k = s ? 1 : -1;
+              vor(_a, x + (tx ? 0 : k * br), y + (tx ? k * br : 0), weit() + 0.02).toArray(fp, o * 3);
+              fu[o * 3] = t;
+              fu[o * 3 + 1] = k;
+              fu[o * 3 + 2] = da_;
+            }
+          }
+          n++;
+        }
+        for (let i = n * TEILE * 2 * 3 + 2; i < fu.length; i += 3) fu[i] = 0;
+        fg.attributes.position.needsUpdate = fg.attributes.l.needsUpdate = true;
+      }
+      for (const m of marken) {
+        const a = m.material.uniforms.da;
+        a.value = zu(a.value, m.userData.soll && an ? 1 : 0, dt, 18);
+        m.userData.soll = 0;
+        m.visible = a.value > 0.02;
+      }
+    },
+    uebernimm(alt) {
+      if (!alt?.daten) return;
+      d = alt.daten;
+      an = alt.an;
+      da = an ? 1 : 0;
+      male();
+    },
+    raus() {
+      tot = true;
+      quelle?.removeEventListener?.('raeume', hoert);
+    },
+  };
+  let tot = false;
+  const quelle = draht?.quelle,
+    hoert = (e) => {
+      try {
+        api.nimm(JSON.parse(e.data));
+      } catch (x) {
+        console.error('Halle', x);
+      }
+    };
+  api.geladen = Promise.resolve();
+  if (server) {
+    quelle?.addEventListener('raeume', hoert);
+    api.geladen = fetch('./raeume.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((x) => {
+        if (x && !tot && !d.rooms.length) api.nimm(x);
+      })
+      .catch(() => {});
+  }
+  male();
+  return api;
+}

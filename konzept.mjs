@@ -693,14 +693,17 @@ export function liesKarte(hier) {
       }
     };
   let l = [],
-    app = null;
+    app = null,
+    raum = null;
   try {
-    app = lese(fs.readFileSync(join(hier, 'stufe.json'), 'utf8'))?.app + '.jsonl';
+    const st = lese(fs.readFileSync(join(hier, 'stufe.json'), 'utf8'));
+    app = st?.app + '.jsonl';
+    raum = st?.raum; /* a saved room is open: only its own map counts */
   } catch {}
   try {
     l = fs
       .readdirSync(d)
-      .filter((f) => f.endsWith('.jsonl') && NAME.test(f.slice(0, -6)))
+      .filter((f) => f.endsWith('.jsonl') && NAME.test(f.slice(0, -6)) && (!raum || f === app))
       .map((f) => ({ f, t: Math.max(zeit(join(d, f)), zeit(join(hier, 'projekte', f.slice(0, -1)))) }))
       .sort((a, b) => (b.f === app) - (a.f === app) || b.t - a.t);
   } catch {}
@@ -923,7 +926,15 @@ export function konzept(hier) {
         warte = setTimeout(schau, 130);
       }).on('error', () => {});
     } catch {}
-  setInterval(schau, 3000).unref();
+  try {
+    fs.watch(hier, (_, f) => {
+      if (f === 'stufe.json') {
+        clearTimeout(warte);
+        warte = setTimeout(schau, 60);
+      }
+    }).on('error', () => {});
+  } catch {}
+  /* another room was opened */ setInterval(schau, 3000).unref();
   schau();
   const sende = (r, c, x) => {
     r.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });

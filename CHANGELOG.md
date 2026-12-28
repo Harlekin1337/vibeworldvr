@@ -2,6 +2,15 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.8.1
+- You start in a white room. Every door is a saved room, and a new one begins with a sentence. [Rooms](docs/rooms.md) can be handed on as a file.
+- One pause for all rooms: the face of the watch, a stick held in, a flat hand, or Esc. It shows the controls and leads back to the white room, even if a part of the room fails. [Controls](docs/controls.md).
+- New behind the doors: a universe from the atomic nucleus to the cosmic web, and [landscapes from data](docs/landscape.md).
+- You can talk to your AI inside a room. `node agent.mjs` lets Claude Code, Codex or OpenCode answer there, with very small rights.
+- [A text to paste into your agent](README.md#give-this-to-your-agent), and a table of what was checked with which agent.
+- Shorter README. The list of all controls moved into the room and into the guide.
+- The download has grown by about 50 MB, the points of the universe.
+
 ## 28 December 2026, 0.7.8
 - Security: other websites could read files from `portale/` if they knew the name, for example your last search. Closed. Please update.
 - The server now refuses every request that does not come from the room itself or from a program on this PC. The page runs scripts from this server only.

@@ -2,11 +2,24 @@
 
 Any AI agent can use the room if it can **read and write files in this folder**. If it can also run commands, it can wait for you. There is no API key, no SDK and no protocol to implement: the agent writes small JSON files, the server beside them notices and shows them in the room.
 
-So far only Claude has been used. If you connect another agent, please [tell us how it went](../CONTRIBUTING.md).
+The quickest way is [the text in the README](../README.md#give-this-to-your-agent): paste it into your agent and it sets everything up with you.
+
+## What was checked
+December 2026, on Linux, Codex 0.180.0 and OpenCode 1.19.6. "Made-up model" means: the real program ran, but a small script answered in place of the AI. That shows that the parts fit together, not how good the answers are.
+
+| | Claude Code | Codex | OpenCode | Others |
+|---|---|---|---|---|
+| Finds the instructions by itself | yes, `CLAUDE.md` | yes, `AGENTS.md` | yes, `AGENTS.md` | many read `AGENTS.md` |
+| Works in this folder: rooms, map, questions | yes, this project was built that way | one command ran in its sandbox, the rest is not tried | not tried | not tried |
+| Is woken when you do something in the room | yes, `runde.mjs warte` in the background | not tried | not tried | not tried |
+| Answers inside the room, `agent.mjs` | with a stand-in for the program | made-up model | made-up model | needs an entry |
+| In a real headset | up to version 6.5, from its own app | no | no | no |
+
+If you try one of the open ones, please [tell us how it went](../CONTRIBUTING.md), also when it failed.
 
 ## In five minutes
 1. Start the room: `node server.mjs`, open <http://localhost:4880> and press "View on screen". A headset is not needed.
-2. Open this folder with your agent. Claude Code reads `CLAUDE.md`, many others read `AGENTS.md`. If yours reads neither, say: "Read CLAUDE.md and docs/connect-an-agent.md."
+2. Open this folder with your agent. Claude Code reads `CLAUDE.md`, many others read `AGENTS.md`. Codex and OpenCode are among them. If yours reads neither, say: "Read CLAUDE.md and docs/connect-an-agent.md."
 3. Let it ask you something. It writes `question.json`:
    ```json
    { "frage": "What should we build first?", "varianten": [{ "titel": "The map", "satz": "You see everything at once" }, { "titel": "The list", "satz": "Faster to build" }] }
@@ -20,12 +33,42 @@ node runde.mjs warte 540        in the background: ends as soon as you do someth
 ```
 Handle what came, then start `warte` again. The room shows that an agent is listening only while this command runs.
 
+Not every program notices when a command in the background has ended. If yours does not, run `warte` in the foreground.
+
+**In a sandbox** such as the one of Codex, programs often may not use the network, not even inside this PC. Then the agent cannot start `server.mjs` (`listen EPERM`), so start it yourself. `frage.mjs` cannot see the room either and says "Niemand im Raum": write `fragen/<id>.json` directly and read `antworten/<id>.json`.
+
 An agent that cannot run commands reads new lines at the end of `eingang.jsonl` instead. The room then says, truthfully, that nobody is listening.
+
+## Answer inside the room
+```
+node agent.mjs probe       which programs are found and signed in
+node agent.mjs             listens in the open room until you close the window
+```
+When you say or type something in a room, this starts your AI program once, with the sign-in it already has, and puts the answer into the room. It counts towards your normal usage, at most 60 answers an hour. Without settings it takes the first program it finds: Claude Code, Codex, OpenCode. To choose, write `agent.json`:
+```json
+{ "program": "opencode", "model": "provider/model", "perHour": 60 }
+```
+Possible are also `effort` and `path`, if the program is not found. Leave out what you do not need. On Windows, an empty file `agent-an.txt` starts it together with the room.
+
+**What the AI may do here is little on purpose**, because a file that somebody puts into a room can contain anything. It gets the files of this one room and returns a text and points for the map. No commands, no writing, no internet.
+
+| | How that is enforced | Files it can take |
+|---|---|---|
+| Claude Code | three tools that only read | text, tables, pictures, PDF |
+| Codex | no tools for files or commands, sandbox set to read only. The room sends the text along | text, tables, pictures |
+| OpenCode | no tools. The room sends the text along and attaches the rest | text, tables, and pictures and PDF if the model can read them |
+
+Your own settings of Codex are not used here, so a model has to be named in `agent.json`. OpenCode does use yours, for example for a model on your own PC. Servers (MCP) you have set up there start, but cannot be used.
+
+**Another program** is one entry in `agenten.mjs`: how it is found, how it is asked once without a window, and how its answer is read. `test/agents.test.mjs` shows what it has to do. Please keep its rights as small as those of the others.
 
 ## What goes where
 
 | To … | write a file | or run | Format |
 |---|---|---|---|
+| make, open and fill a room, talk in it | | `node raeume.mjs` | [rooms](rooms.md) |
+| show numbers as a landscape | `landschaft/<name>.json` | `node landschaft.mjs` | [landscapes](landscape.md) |
+| trigger an action of the room, for example the way back | `stand/zeig.json` with `{ "tu": "back" }` | | [controls](controls.md#for-agents) |
 | ask a question with 2 to 4 answers | `fragen/<id>.json`, the answer arrives in `antworten/<id>.json` | `node frage.mjs` | above, more in [rounds](rounds.md#questions-with-consequences) |
 | take notes in the mind map | `konzept/eingang/<any>.json` | `node konzept.mjs` | [mind map](concept-map.md) |
 | lead a conversation, one question at a time | `stille/zug.json` | `node stille.mjs` | [quiet room](quiet-room.md) |

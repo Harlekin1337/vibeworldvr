@@ -1,0 +1,16 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Atlantik ohne Wasser",
+  "purpose": "Über den echten Meeresboden gehen und dazu eigene Quellen sammeln.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "landscape",
+  "sample": "ocean",
+  "look": { "place": "nebelsee", "mood": "polar", "shape": "rabe" },
+  "questions": ["Was willst du über das Meer verstehen?"],
+  "wants": { "in": ["speech", "document", "data", "link"], "out": ["map", "landscape"] },
+  "agents": [{ "id": "researcher" }, { "id": "companion" }],
+  "skills": [],
+  "connections": []
+}

@@ -1,0 +1,318 @@
+// Talking to the agent of the room one stands in. One thing at a time: the words of the visitor, then a quiet sign that somebody is working on it, then the answer.
+// It stands beside the being, never glides along with the head, and says honestly when nobody is listening. In the quiet room the words appear where the question stands (stille.statt).
+import { THREE } from '../vendor/iwsdk.js';
+import { AUSGABE } from './luft.js';
+import { baueSchrift } from './stille.js';
+import { deute } from './zuruf.js';
+import { T, SAETZE } from './sprache.js';
+const V = THREE.Vector3,
+  klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
+  zu = (a, b, dt, t) => a + (b - a) * (1 - Math.exp(-dt * t)),
+  weich = (x) => {
+    x = klemm(x);
+    return x * x * (3 - 2 * x);
+  };
+const WEIT = 1.9,
+  BREIT = 1.7,
+  HOCH = 1.0,
+  SEITE = 230,
+  lesezeit = (t) => 1.8 + 0.068 * t.length;
+// a long answer in parts that can be read at once, cut between sentences
+export const seiten = (text, max = SEITE) => {
+  const aus = [];
+  let s = '';
+  for (const satz of String(text)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?…:])\s+/)) {
+    if (s && (s + ' ' + satz).length > max) {
+      aus.push(s);
+      s = '';
+    }
+    let rest = s ? s + ' ' + satz : satz;
+    while (rest.length > max) {
+      const i = rest.lastIndexOf(' ', max),
+        n = i > max / 2 ? i : max;
+      aus.push(rest.slice(0, n).trim());
+      rest = rest.slice(n).trim();
+    }
+    s = rest;
+  }
+  if (s) aus.push(s);
+  return aus;
+};
+
+export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
+  const schrift = baueSchrift(szene, BREIT, HOCH, 620),
+    u = { da: { value: 0 }, puls: { value: 0 }, mass: { value: new THREE.Vector2(1, 0.4) } };
+  // behind the words a breath of darkness, so that they can be read before a bright sky; while an agent is working, a soft light that breathes in the middle of it
+  const hauch = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 1.7),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      uniforms: u,
+      vertexShader:
+        'varying vec2 p; void main(){ p=(uv-.5)*vec2(2.6,1.7); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec2 p; uniform float da,puls; uniform vec2 mass; void main(){ vec2 q=max(abs(p)-mass*.5,0.); float a=.86*exp(-dot(q,q)*30.)*smoothstep(1.3,1.0,abs(p.x))*smoothstep(.85,.62,abs(p.y)); float d=length(p-vec2(0.,.085)), l=(exp(-d*d*2600.)+.34*exp(-d*24.))*puls; gl_FragColor=vec4(mix(vec3(.005,.007,.018),vec3(.42,.62,1.),clamp(l*1.4,0.,1.)),clamp(a+l,0.,1.)*da); ${AUSGABE} }`,
+    }),
+  );
+  schrift.m.renderOrder = 24;
+  hauch.renderOrder = 23.9;
+  /* before the words of the map */ hauch.visible = false;
+  hauch.frustumCulled = false;
+  hauch.raycast = () => {};
+  szene.add(hauch);
+  const NICHTS = { art: '', teile: [], alter: 0, dauer: 0 };
+  let jetzt = NICHTS,
+    soll = NICHTS,
+    da = 0,
+    raum = null,
+    gesehen = 0,
+    meine = null,
+    hoert = false,
+    blatt = [],
+    uhr = 0,
+    abgewandt = 0,
+    zeigt = 0,
+    nah = 0;
+  const ort = new V(),
+    _a = new V(),
+    _b = new V(),
+    _q = new THREE.Quaternion();
+  const zeig = (art, text, dauer = 1e9, dazu = '') => {
+      if (soll.art === art && soll.text === text && soll.dazu === dazu) return;
+      soll = { art, text, dazu, alter: 0, dauer };
+    },
+    weg = () => {
+      soll = NICHTS;
+      blatt = [];
+    };
+  const rolle = (id) => T(halle.jetzt?.agents.find((a) => a.id === id)?.name ?? id ?? ''),
+    blaettere = () => {
+      if (blatt.length)
+        zeig(
+          'antwort',
+          blatt[0],
+          blatt.length > 1 ? lesezeit(blatt[0]) + 1.5 : lesezeit(blatt[0]) + 14,
+          blatt.length > 1 ? T('Weiter') : '',
+        );
+      else weg();
+    };
+  const nimm = () => {
+    const r = halle.jetzt,
+      t = r && halle.daten.talk;
+    if ((r?.id ?? null) !== raum) {
+      raum = r?.id ?? null;
+      weg();
+      meine = null;
+      const l = t?.lines.findLast((x) => x.by !== 'visitor');
+      gesehen = l && t.since && l.at > t.since && !t.state ? l.nr - 1 : (t?.lines.at(-1)?.nr ?? 0);
+    }
+    if (!t) return;
+    const neu = t.lines.filter((x) => x.by !== 'visitor' && x.nr > gesehen);
+    if (neu.length && !hoert && !halle.an) {
+      gesehen = neu.at(-1).nr;
+      meine = null;
+      klang?.tipp?.();
+      if (stille.an) {
+        weg();
+        return;
+      }
+      blatt = neu.flatMap((x) => seiten(x.text));
+      blaettere();
+      return;
+    }
+    if (!meine || t.last !== meine.nr || hoert) return;
+    const s = t.state;
+    if (soll.art === 'ich' && soll.alter < soll.dauer) return;
+    if (s === 'thinks' || (s === 'waits' && uhr - meine.seit < 40)) zeig('denkt', T('{0} denkt nach', rolle(meine.to)));
+    else if (s && uhr - meine.seit > 1.5) {
+      zeig('leer', s === 'nobody' ? T('Gerade hört hier niemand zu.') : T('Noch keine Antwort.'), 9, T('Dein Satz bleibt liegen.'));
+      meine = null;
+    }
+  };
+  const api = {
+    ort,
+    get moeglich() {
+      const r = halle.jetzt;
+      return !!r && !r.guest && !halle.an && halle.erreichbar;
+    },
+    get offen() {
+      return soll.art !== '';
+    },
+    get denkt() {
+      return soll.art === 'denkt';
+    },
+    get hoert() {
+      return hoert;
+    },
+    get text() {
+      return soll.text ?? '';
+    },
+    get art() {
+      return soll.art;
+    },
+    weg,
+    // a sentence for the agent of this room, spoken or typed
+    async sag(text) {
+      const r = halle.jetzt,
+        t = String(text ?? '').trim();
+      if (!t || !api.moeglich) return false;
+      zeig('ich', t, Math.min(5, lesezeit(t) * 0.7) + (stille.an ? 1.6 : 0));
+      const a = await halle.sende({ do: 'ask', room: r.id, text: t });
+      if (!a) {
+        zeig('leer', T('Das hat gerade nicht geklappt.'), 6);
+        return false;
+      }
+      if (halle.jetzt?.id === r.id) meine = { nr: a.nr, to: a.to, seit: uhr };
+      return true;
+    },
+    // one ear for everything: what is a command of the room is carried out, "such nach …" looks on the net, the rest is meant for the agent
+    sprich() {
+      if (hoert) {
+        zuruf.ende();
+        return;
+      }
+      hoert = true;
+      blatt = [];
+      zeig('hoert', T('Moment …'));
+      const aus = () => {
+        hoert = false;
+      };
+      zuruf.satz({
+        zeig: (w, echt) => zeig('hoert', echt ? `„${w}“` : w),
+        bereit: () => zeig('hoert', T('Ich höre zu'), 1e9, T('„Such nach …“ sieht im Netz nach.')),
+        leer: (w) => {
+          aus();
+          if (w) zeig('leer', w, 6);
+          else weg();
+        },
+        fertig: (satz) => {
+          aus();
+          const d = deute(satz, zuruf.gelernt);
+          if (!d || d.art === 'nichts') return weg();
+          if (d.art === 'zu') {
+            weg();
+            return portal.zu();
+          }
+          if (d.art === 'befehl') {
+            weg();
+            return d.tu();
+          }
+          if (d.art === 'seite' || SAETZE.suche.test(d.t)) {
+            weg();
+            return portal.oeffne(d.art === 'seite' ? { seite: d.seite } : { suche: d.suche });
+          }
+          api.sag(satz);
+        },
+      });
+    },
+    bediene(z) {
+      if (!['antwort', 'leer'].includes(jetzt.art) || soll !== jetzt || da < 0.6 || !schrift.m.visible) return null;
+      schrift.m.updateMatrixWorld();
+      _a.copy(z.ort);
+      schrift.m.worldToLocal(_a);
+      _b.copy(z.richt).applyQuaternion(_q.copy(schrift.m.quaternion).invert());
+      if (_b.z > -0.05) return null;
+      const t = -_a.z / _b.z,
+        x = _a.x + _b.x * t,
+        y = _a.y + _b.y * t;
+      if (t < 0 || Math.abs(x) > schrift.weite / 2 + 0.08 || Math.abs(y) > schrift.hoehe / 2 + 0.08) return null;
+      const neu = zeigt <= 0;
+      zeigt = 0.15;
+      if (z.start) {
+        klang?.waehlt?.();
+        if (jetzt.art === 'antwort') {
+          blatt.shift();
+          blaettere();
+        } else weg();
+      }
+      return { weit: t, neu };
+    },
+    bild(dt, gast, blick, { wesen = null, frei = true } = {}) {
+      uhr += dt;
+      zeigt -= dt;
+      nimm();
+      if (halle.an && soll.art) {
+        if (hoert) zuruf.ende();
+        weg();
+      }
+      if (stille.an) {
+        stille.statt =
+          soll.art && soll.art !== 'antwort' ? { text: soll.art === 'denkt' ? '' : soll.text, dazu: soll.dazu ? [soll.dazu] : [] } : null;
+      } else stille.statt = null;
+      if (soll.art && (frei || stille.an || hoert) && (soll.alter += dt) > soll.dauer) {
+        if (soll.art === 'antwort' && blatt.length > 1) {
+          blatt.shift();
+          blaettere();
+        } else if (soll.art !== 'ich' || !meine) weg();
+      }
+      const wechselt = jetzt !== soll,
+        an = !wechselt && jetzt.art !== '' && frei && !stille.an;
+      da = klemm(da + (an ? dt / 0.5 : -dt / 0.3));
+      if (wechselt && (da <= 0 || (jetzt.art === 'hoert' && soll.art === 'hoert'))) {
+        const vorher = jetzt.art;
+        jetzt = soll;
+        if (jetzt.art && !stille.an) {
+          const zart = jetzt.art === 'denkt' ? 0.7 : 1,
+            h = jetzt.art === 'denkt' ? 0.07 : jetzt.text.length > 150 ? 0.082 : 0.098;
+          schrift.schreibe(
+            [
+              ...(jetzt.art === 'denkt' ? [{ text: ' ', h: 0.17 }] : []),
+              { text: jetzt.text, h, dick: jetzt.art === 'ich' ? 400 : 500, zart: jetzt.art === 'ich' ? 0.8 : zart },
+              ...(jetzt.dazu ? [{ text: jetzt.dazu, h: 0.062, luft: 0.035, zart: 0.7 }] : []),
+            ],
+            BREIT,
+          );
+          if (!vorher || abgewandt > 0) stelle(gast, blick, wesen);
+        }
+      }
+      const sichtbar = da > 0.01 && !!jetzt.art;
+      schrift.setz(sichtbar ? weich(da) : 0, 1);
+      hauch.visible = sichtbar;
+      if (!sichtbar) return;
+      _a.subVectors(ort, gast);
+      const fern = Math.hypot(_a.x, _a.z),
+        seit = Math.acos(klemm((_a.x * blick.x + _a.z * blick.z) / Math.max(0.01, fern * Math.hypot(blick.x, blick.z)), -1, 1));
+      abgewandt = seit > 1.0 || fern > 3.4 || fern < 0.7 ? abgewandt + dt : 0;
+      if (abgewandt > 1.2) stelle(gast, blick, wesen);
+      nah = zu(nah, zeigt > 0 ? 1 : 0, dt, 10);
+      schrift.m.position.copy(ort);
+      schrift.m.lookAt(gast);
+      hauch.position.copy(ort);
+      hauch.quaternion.copy(schrift.m.quaternion);
+      u.da.value = weich(da);
+      u.mass.value.set(schrift.weite, schrift.hoehe);
+      u.puls.value = zu(u.puls.value, jetzt.art === 'denkt' ? 0.72 + 0.28 * Math.sin(uhr * 1.5) : 0, dt, 4);
+      schrift.u.tinte.value.setRGB(1, 0.93 + 0.05 * nah, 0.84 + 0.12 * nah);
+    },
+    // a live update: what stands there stays
+    stand: () => ({ raum, gesehen, meine: meine && { ...meine, seit: 0 } }),
+    uebernimm(alt) {
+      ({ raum, gesehen, meine } = alt.stand());
+    },
+    raus() {
+      if (hoert) zuruf.ende();
+      stille.statt = null;
+      schrift.raus();
+      szene.remove(hauch);
+      hauch.geometry.dispose();
+      hauch.material.dispose();
+    },
+  };
+  // in front of him, a little below the eyes, and towards the being if it is anywhere near where he looks
+  const stelle = (gast, blick, wesen) => {
+    let w = Math.atan2(blick.x, blick.z);
+    if (wesen) {
+      const g = Math.atan2(wesen.x - gast.x, wesen.z - gast.z),
+        d = Math.atan2(Math.sin(g - w), Math.cos(g - w));
+      if (Math.abs(d) < 1.1) w += klemm(d - Math.sign(d || 1) * 0.42, -0.45, 0.45);
+    }
+    ort.set(gast.x + Math.sin(w) * WEIT, gast.y - 0.4, gast.z + Math.cos(w) * WEIT);
+    abgewandt = 0;
+  };
+  return api;
+}

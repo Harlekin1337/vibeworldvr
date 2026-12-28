@@ -162,14 +162,15 @@ export const ARTEN = [
   'sonst',
 ];
 export function liesProjekt(hier, fragen, arbeiten) {
-  const app = lies(join(hier, 'stufe.json'))?.app + '.json';
+  const st = lies(join(hier, 'stufe.json')),
+    app = st?.app + '.json';
   const alle = namen(join(hier, 'projekte'))
     .map((f) => ({
       f,
       t: Math.max(zeit(join(hier, 'projekte', f)) ?? 0, zeit(join(hier, 'konzept', f + 'l')) ?? 0),
       d: lies(join(hier, 'projekte', f)),
     }))
-    .filter((x) => Array.isArray(x.d?.orte))
+    .filter((x) => Array.isArray(x.d?.orte) && (!st?.raum || x.f === app))
     .sort((a, b) => (b.f === app) - (a.f === app) || b.t - a.t); // the app that stufe.json names, otherwise the one whose map or places were touched last: the same one the map of thoughts shows
   const x = alle[0];
   if (!x) return null;

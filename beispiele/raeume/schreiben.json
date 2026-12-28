@@ -1,0 +1,15 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Etwas Langes schreiben",
+  "purpose": "Figuren, Quellen und Gedanken liegen als Karte da. Der Text entsteht daraus Stück für Stück.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "map",
+  "look": { "place": "nebelsee", "mood": "nebel", "shape": "schwarm" },
+  "questions": ["Was soll jemand nach der letzten Seite noch im Kopf haben?"],
+  "wants": { "in": ["speech", "text", "document"], "out": ["map", "document"] },
+  "agents": [{ "id": "companion" }, { "id": "writer" }, { "id": "checker" }],
+  "skills": [],
+  "connections": []
+}

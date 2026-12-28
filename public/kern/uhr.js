@@ -15,7 +15,7 @@ const SEITE = 'left',
   RING = 260,
   PLAETZE = 6,
   SPUR = 14,
-  TASTEN = 5,
+  TASTEN = 6,
   TF = 40,
   W = 1024,
   H = 640,
@@ -69,7 +69,7 @@ export function baueUhr(welt, szene) {
   bild.anisotropy = 8;
   bild.generateMipmaps = true;
   bild.minFilter = THREE.LinearMipmapLinearFilter;
-  const uw = { t: { value: bild }, da: { value: 0 }, hoch: { value: 0.5 } },
+  const uw = { t: { value: bild }, da: { value: 0 }, hoch: { value: 0.5 }, hell: { value: 0 } },
     worte = new THREE.Mesh(
       new THREE.PlaneGeometry(BREIT, (BREIT * H) / W),
       new THREE.ShaderMaterial({
@@ -79,7 +79,7 @@ export function baueUhr(welt, szene) {
         fog: false,
         uniforms: uw,
         vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: `varying vec2 u; uniform sampler2D t; uniform float da,hoch; void main(){ vec4 b=texture2D(t,u); vec2 q=vec2((u.x-.5)*2.,(u.y-hoch*.5)/max(hoch*.5,.12)); float dunst=.84*smoothstep(1.,.35,abs(q.x))*smoothstep(1.25,.45,abs(q.y)); float a=max(b.a,dunst); gl_FragColor=vec4(mix(vec3(.004,.005,.014),b.rgb/max(b.a,.001),b.a),a*da); ${AUSGABE} }`,
+        fragmentShader: `varying vec2 u; uniform sampler2D t; uniform float da,hoch,hell; void main(){ vec4 b=texture2D(t,u); vec2 q=vec2((u.x-.5)*2.,(u.y-hoch*.5)/max(hoch*.5,.12)); float dunst=mix(.84*smoothstep(1.,.35,abs(q.x))*smoothstep(1.25,.45,abs(q.y)),.90*smoothstep(1.,.90,abs(q.x))*smoothstep(1.25,.95,abs(q.y)),hell); float a=max(b.a,dunst); gl_FragColor=vec4(mix(vec3(.004,.005,.014),b.rgb/max(b.a,.001),b.a),a*da); ${AUSGABE} }`,
       }),
     );
   worte.renderOrder = 90;
@@ -168,17 +168,17 @@ export function baueUhr(welt, szene) {
   const FACH = 256,
     ENG = 0.046,
     tg = new THREE.BufferGeometry(),
-    tw = new Float32Array(TASTEN * TF * 4);
-  for (let i = 0; i < TASTEN * TF; i++) tw.set([Math.floor(i / TF), i % TF, z(), z()], i * 4);
+    tw = new Float32Array((TASTEN + 1) * TF * 4);
+  for (let i = 0; i < (TASTEN + 1) * TF; i++) tw.set([Math.floor(i / TF), i % TF, z(), z()], i * 4);
   tg.setAttribute('wer', new THREE.BufferAttribute(tw, 4));
-  tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TASTEN * TF * 3), 3));
-  const tp = Array.from({ length: TASTEN }, () => new V()),
+  tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TASTEN + 1) * TF * 3), 3));
+  const tp = Array.from({ length: TASTEN + 1 }, () => new V()),
     tu = {
       ...geteilt,
       uhr: u.uhr,
       da: u.da,
       platz: { value: tp },
-      art: { value: Array.from({ length: TASTEN }, () => new THREE.Vector3()) },
+      art: { value: Array.from({ length: TASTEN + 1 }, () => new THREE.Vector3()) },
     }; // art: there, near, on
   const tasten = new THREE.Points(
     tg,
@@ -189,7 +189,7 @@ export function baueUhr(welt, szene) {
       fog: false,
       blending: THREE.AdditiveBlending,
       uniforms: tu,
-      vertexShader: `attribute vec4 wer; uniform float pix,uhr,da; uniform vec3 platz[${TASTEN}],art[${TASTEN}]; varying vec3 f; void main(){ int i=int(wer.x+.5); vec3 k=art[i]; bool kern=wer.y<.5; float a=wer.z*6.28318+uhr*(.3+1.6*k.y)*(.5+wer.w), b=wer.w*6.28318+uhr*.4, r=(.0075+.0035*fract(wer.z*9.7))*(1.+.35*k.y); vec3 P=platz[i]+(kern?vec3(0.):vec3(cos(a)*cos(b),sin(b),sin(a)*cos(b))*r); vec4 e=viewMatrix*vec4(P,1.); gl_Position=projectionMatrix*e; gl_PointSize=clamp((kern?.013+.006*k.y:.0013)*projectionMatrix[1][1]*pix/max(-e.z,.08),1.5,64.); f=mix(mix(vec3(.62,.66,1.),vec3(1.,.72,.40),k.z),vec3(1.,.93,.80),k.y)*(kern?.9+.8*k.y:.5+.4*k.y)*da*k.x; if(da*k.x<.01) gl_Position=vec4(0.,0.,9.,1.); }`,
+      vertexShader: `attribute vec4 wer; uniform float pix,uhr,da; uniform vec3 platz[${TASTEN + 1}],art[${TASTEN + 1}]; varying vec3 f; void main(){ int i=int(wer.x+.5); vec3 k=art[i]; bool kern=wer.y<.5; float a=wer.z*6.28318+uhr*(.3+1.6*k.y)*(.5+wer.w), b=wer.w*6.28318+uhr*.4, r=(.0075+.0035*fract(wer.z*9.7))*(1.+.35*k.y); vec3 P=platz[i]+(kern?vec3(0.):vec3(cos(a)*cos(b),sin(b),sin(a)*cos(b))*r); vec4 e=viewMatrix*vec4(P,1.); gl_Position=projectionMatrix*e; gl_PointSize=clamp((kern?.013+.006*k.y:.0013)*projectionMatrix[1][1]*pix/max(-e.z,.08),1.5,64.); f=mix(mix(vec3(.62,.66,1.),vec3(1.,.72,.40),k.z),vec3(1.,.93,.80),k.y)*(kern?.9+.8*k.y:.5+.4*k.y)*da*k.x; if(da*k.x<.01) gl_Position=vec4(0.,0.,9.,1.); }`,
       fragmentShader: `varying vec3 f; void main(){ vec2 p=gl_PointCoord-.5; float d=dot(p,p); if(d>.25) discard; gl_FragColor=vec4(f*(exp(-d*22.)*.7+exp(-d*110.)),1.); ${AUSGABE} }`,
     }),
   );
@@ -225,6 +225,62 @@ export function baueUhr(welt, szene) {
   schild.visible = false;
   schild.raycast = () => {};
   szene.add(schild);
+  const grund = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      uniforms: { da: u.da },
+      vertexShader: worte.material.vertexShader,
+      fragmentShader: `varying vec2 u; uniform float da; void main(){ vec2 q=abs(u-.5)*2.; gl_FragColor=vec4(.010,.012,.026,.90*da*smoothstep(1.,.86,q.x)*smoothstep(1.,.62,q.y)); ${AUSGABE} }`,
+    }),
+  );
+  grund.renderOrder = 89;
+  grund.frustumCulled = false;
+  grund.visible = false;
+  grund.raycast = () => {};
+  szene.add(grund);
+  // the face of the watch is a point of its own, the same one in every room: the pause. It never moves, whatever stands in the row below
+  const mc = document.createElement('canvas');
+  mc.width = 256;
+  mc.height = 80;
+  const ms = mc.getContext('2d'),
+    mb = new THREE.CanvasTexture(mc);
+  mb.colorSpace = THREE.SRGBColorSpace;
+  mb.anisotropy = 8;
+  const mitteWort = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.05, (0.05 * 80) / 256),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      uniforms: { t: { value: mb }, da: u.da },
+      vertexShader: worte.material.vertexShader,
+      fragmentShader: schild.material.fragmentShader,
+    }),
+  );
+  mitteWort.renderOrder = 90;
+  mitteWort.frustumCulled = false;
+  mitteWort.visible = false;
+  mitteWort.raycast = () => {};
+  szene.add(mitteWort);
+  let mSteht = '';
+  const benenne = (n) => {
+    if (n === mSteht) return;
+    mSteht = n;
+    ms.clearRect(0, 0, 256, 80);
+    ms.font = '600 50px "Segoe UI", system-ui, sans-serif';
+    ms.textAlign = 'center';
+    ms.textBaseline = 'middle';
+    ms.fillStyle = '#ffcf9a';
+    ms.shadowColor = '#04030c';
+    ms.shadowBlur = 12;
+    for (let k = 0; k < 2; k++) ms.fillText(n, 128, 40, 250);
+    mb.needsUpdate = true;
+  };
   const beschrifte = (l) => {
     const j = l.join('|');
     if (j === tSteht) return;
@@ -275,7 +331,8 @@ export function baueUhr(welt, szene) {
     mitte,
     still: false,
     leise: false,
-    echt: { gelenk: null, finger: null }, // echt: the real joints of bare hands, once somebody knows them: gelenk { ort, aussen, arm } of the wearing hand, finger = tip of the other one
+    hell: false,
+    /* hell: he stands in the white room */ echt: { gelenk: null, finger: null }, // echt: the real joints of bare hands, once somebody knows them: gelenk { ort, aussen, arm } of the wearing hand, finger = tip of the other one
     get offen() {
       return offen;
     },
@@ -287,7 +344,7 @@ export function baueUhr(welt, szene) {
     },
     orte: tp,
     // hand = the hand or controller that wears the watch, puls = lets it hum, ruht = nothing may open now (the panel is open, something is held), kopf = { text, wartet } the first line, tipper = the other hand, punkte = the quick reach [{ id, name, an, tu }]
-    bild(dt, kamera, gast, blick, lage, imVR, hand, puls, ruht = false, kopf = null, tipper = null, punkte = []) {
+    bild(dt, kamera, gast, blick, lage, imVR, hand, puls, ruht = false, kopf = null, tipper = null, punkte = [], haupt = null) {
       u.uhr.value = (u.uhr.value + dt) % 6283.18;
       const da = imVR && hand.da,
         frisch = lage.arbeiten.filter((a) => a.zustand === 'braucht').map((a) => a.id + '|' + a.was);
@@ -307,7 +364,7 @@ export function baueUhr(welt, szene) {
         brummt = 0;
         u.da.value = zu(u.da.value, 0, dt, 12);
         u.ruf.value = 0;
-        ring.visible = worte.visible = tasten.visible = schild.visible = nimmt = false;
+        ring.visible = worte.visible = tasten.visible = schild.visible = grund.visible = mitteWort.visible = nimmt = false;
         return;
       }
       if (brummt > 0 && ruf < 5 - (2 - brummt) * 0.28) {
@@ -369,7 +426,11 @@ export function baueUhr(welt, szene) {
       // the row of sparks, upright for the eyes like the words
       const da2 = u.da.value > 0.01,
         n2 = Math.min(TASTEN, punkte.length);
-      tasten.visible = schild.visible = da2 && n2 > 0;
+      tasten.visible = da2 && (n2 > 0 || !!haupt);
+      schild.visible = da2 && n2 > 0;
+      mitteWort.visible = da2 && !!haupt;
+      grund.visible = tasten.visible && this.hell;
+      uw.hell.value = this.hell ? 1 : 0;
       nimmt = false;
       if (!tasten.visible) {
         war = -1;
@@ -386,6 +447,12 @@ export function baueUhr(welt, szene) {
         .copy(mitte)
         .addScaledVector(hin, 0.03)
         .addScaledVector(oben, -0.092 * g2);
+      grund.quaternion.copy(seite);
+      grund.scale.set((ENG * n2 + 0.03) * g2, 0.07 * g2, 1);
+      grund.position
+        .copy(mitte)
+        .addScaledVector(hin, 0.029)
+        .addScaledVector(oben, -0.08 * g2);
       let wahl = -1,
         best = 1,
         beruehrt = false;
@@ -420,6 +487,32 @@ export function baueUhr(welt, szene) {
           }
         }
       }
+      if (haupt) {
+        const p = tp[TASTEN].copy(mitte).addScaledVector(hin, 0.03);
+        benenne(haupt.name);
+        mitteWort.quaternion.copy(seite);
+        mitteWort.scale.setScalar(g2);
+        mitteWort.position.copy(p).addScaledVector(oben, -0.03 * g2);
+        if (frei) {
+          const nah = finger.distanceTo(p);
+          if (nah < 0.026 && nah < best) {
+            best = nah;
+            wahl = TASTEN;
+            beruehrt = true;
+          }
+          if (!beruehrt) {
+            _t.subVectors(p, tipper.ort);
+            const v = _t.dot(tipper.richt);
+            if (v > 0.05 && v < 0.9) {
+              const d = _t.addScaledVector(tipper.richt, -v).length();
+              if (d < 0.024 && d < best) {
+                best = d;
+                wahl = TASTEN;
+              }
+            }
+          }
+        }
+      }
       nimmt = wahl >= 0 || (frei && finger.distanceTo(mitte) < 0.13);
       wartet = Math.max(0, wartet - dt);
       if (wahl !== war && wahl >= 0) puls(tipper, 0.12, 15);
@@ -429,13 +522,13 @@ export function baueUhr(welt, szene) {
         wartet = 0.6;
         tippt = beruehrt;
         puls(tipper, 0.45, 35);
-        punkte[wahl].tu();
+        (wahl === TASTEN ? haupt : punkte[wahl]).tu();
       }
       war = wahl;
-      for (let i = 0; i < TASTEN; i++) {
+      for (let i = 0; i <= TASTEN; i++) {
         const a = tu.art.value[i],
-          p = punkte[i];
-        a.x = i < n2 ? 1 : 0;
+          p = i === TASTEN ? haupt : punkte[i];
+        a.x = i < n2 || (i === TASTEN && haupt) ? 1 : 0;
         a.y = zu(a.y, i === wahl ? 1 : 0, dt, 14);
         a.z = zu(a.z, p?.an?.() ? 1 : 0, dt, 8);
       }

@@ -4,11 +4,11 @@
 
 Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er fragt dich nach deinem Projekt, schreibt deine Antworten in eine Mindmap um dich herum und zeigt dir Ergebnisse, die du markieren und zurückgeben kannst. Frühe Tech-Demo.
 
-Das Projekt öffnet sich an einem See unter einem Nebel, wie im Trailer. In den stillen Raum kommst du direkt mit „Mit der Stille beginnen“ auf der Startseite oder über <http://localhost:4880/?stille>.
+![Ein weißer Raum mit vier Türen: ein See unter einem Nebel, eine Galaxie, ein Sonnenuntergang und eine leere Tür für einen neuen Raum](docs/white-room.jpg)
 
-[![Du redest und dein KI-Agent hält die Idee als Lichtpunkte fest. Er fragt nach und zeigt, was jede Antwort ändern würde. Du markierst eine Stelle am ersten Ergebnis und sagst, was anders werden soll. Die nächste Runde hängt neben der letzten.](docs/trailer-loop.webp)](docs/trailer.mp4)
+Du beginnst in einem weißen Raum. Jede Tür ist eines deiner Vorhaben, die leere ist für etwas Neues. Mit der Pause kommst du von überall hierher zurück: in der Brille mit einem Tipp auf das Zifferblatt deiner Uhr, am Bildschirm mit Esc.
 
-**[Trailer ansehen](docs/trailer.mp4)** (100 Sekunden, mit Ton, englische Untertitel) oder [in 4K auf YouTube](https://youtu.be/bcrTLWctf5w). Er wurde Bild für Bild im laufenden Raum mit einer simulierten Quest 3 aufgenommen, sagt also nichts über die Geschwindigkeit in der echten Brille. Bedienung, Darstellung und die Beispielseite sind echt. Das Projekt ist erfunden, und es arbeitet keine KI live: Karteneinträge, Rückfrage, Ergebnisse und die Antwort auf die Marke sind vorbereitet, die Bemerkung ist eingegeben statt gesprochen, die Wartezeit ist herausgeschnitten.
+**[Trailer ansehen](docs/trailer.mp4)** (100 Sekunden, mit Ton, englische Untertitel) oder [in 4K auf YouTube](https://youtu.be/bcrTLWctf5w). Er zeigt den See hinter der ersten Tür und ist älter als der weiße Raum. Er wurde Bild für Bild im laufenden Raum mit einer simulierten Quest 3 aufgenommen, sagt also nichts über die Geschwindigkeit in der echten Brille. Bedienung, Darstellung und die Beispielseite sind echt. Das Projekt ist erfunden, und es arbeitet keine KI live: Karteneinträge, Rückfrage, Ergebnisse und die Antwort auf die Marke sind vorbereitet, die Bemerkung ist eingegeben statt gesprochen, die Wartezeit ist herausgeschnitten.
 
 Ich habe das mit Claude gebaut, das meiste davon in einer Nacht (27. Dezember 2026). Ich habe beschrieben, was ich haben will, Claude hat den Code geschrieben. Erwarte bitte eine Tech-Demo: Die Steuerung ist noch ungelenk, nichts ist fertig, und ein guter Teil lief bisher nur in einer simulierten Quest. Ich veröffentliche es, weil ich hoffe, dass es andere auf Ideen bringt.
 
@@ -16,9 +16,11 @@ Die [englische README](README.md) ist ausführlicher. Roadmap und Anleitungen gi
 
 ## Die KI ist nicht dabei
 
-VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arbeitest. Mit der KI redest du in ihrer eigenen App, außerhalb des Raums. Sie verändert den Raum, indem sie kleine Dateien in diesen Ordner schreibt.
+VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arbeitest. Mit der KI redest du in ihrer eigenen App, oder du lässt sie im Raum antworten (`node agent.mjs`). Sie verändert den Raum, indem sie kleine Dateien in diesen Ordner schreibt.
 
-- **Mit KI:** Du brauchst einen eigenen Agenten mit eigenem Konto, und er braucht Zugriff auf diesen Ordner. Ich habe bisher nur Claude benutzt. Die Nutzung rechnet der Anbieter deiner KI ab. So [dockt ein Agent an](docs/connect-an-agent.md) (englisch).
+Am schnellsten geht es so: Gib Claude Code, Codex, OpenCode oder einem anderen Agenten [diesen Text](README.md#give-this-to-your-agent). Dann weiß er, worum es geht, und richtet den Raum mit dir ein. Er spricht deutsch mit dir, obwohl der Text englisch ist.
+
+- **Mit KI:** Du brauchst einen eigenen Agenten mit eigenem Konto, und er braucht Zugriff auf diesen Ordner. Ich habe bisher nur Claude benutzt. Codex und OpenCode laufen im Raum, bisher aber nur mit einem nachgestellten Modell dahinter ([was geprüft ist](docs/connect-an-agent.md#what-was-checked), englisch). Die Nutzung rechnet der Anbieter deiner KI ab. So [dockt ein Agent an](docs/connect-an-agent.md) (englisch).
 - **Ohne KI:** Der Raum läuft. Du kannst dich bewegen, die eingebauten Objekte erschaffen, Musik hören und die Umgebung wechseln. Für Mindmap, Rückfragen und alles, was auf Zuruf gebaut wird, brauchst du einen Agenten.
 
 Mit deiner KI redest du in jeder Sprache, die sie versteht. Die Texte im Raum sind deutsch oder englisch, und „Suchen“ an der Uhr hört in derselben Sprache zu.
@@ -31,6 +33,7 @@ Mit deiner KI redest du in jeder Sprache, die sie versteht. Die Texte im Raum si
 - **Stiller Raum:** Alles andere verschwindet, nur deine Hände oder Controller bleiben. Vor dir steht eine einzige Frage. Du antwortest laut im Gespräch mit deiner KI, und dein Satz wird zu einem kleinen Licht am Horizont. Die KI soll immer nur eine Frage stellen, deine Worte benutzen, nichts ungefragt vorschlagen und aufhören, sobald du genug hast. [Diese Regeln](docs/ask-me.md) (englisch) kannst du in jede KI kopieren, auch ohne Brille. Bisher nur in einer simulierten Quest 3 und an Gesprächen geprüft, in denen eine KI den Menschen gespielt hat.
 - **Rückfragen:** Der Agent stellt dir zwei bis vier Antworten als leuchtende Kugeln hin. Du zeigst auf eine und hältst den Trigger eine Sekunde. Beim Zeigen siehst du auf der Mindmap, was die Wahl leichter, schwerer oder überflüssig macht.
 - **Runden:** Du hältst eine geplante Aufgabe eine Sekunde und gibst sie damit dem Agenten. Das Ergebnis öffnet sich als Fenster. Du markierst die Stellen, die anders werden sollen, sagst zu jeder einen Satz und gibst es zurück. Die nächste Fassung hängt dann neben der alten. Bisher nur in einer simulierten Quest 3 geprüft ([Anleitung für den Agenten](docs/rounds.md), englisch).
+- **Universum und Landschaften:** Hinter einer Tür reist du vom Atomkern bis zu den größten Strukturen, die wir kennen. Aus einer Tabelle macht dein Agent Hügel, um die du herumgehen kannst. Beides lief bisher nur in einer simulierten Quest 3.
 - **Portale:** Bilder, Zeichnungen und Websites öffnen sich als schwebende Fenster. Klicken und Scrollen geht, Tippen nicht.
 - **Bereiche eines Projekts:** Jeder Teil bekommt eine Form am Horizont, zu der du fliegen kannst. Dort siehst du auch, woran der Agent gerade arbeitet.
 - **Objekte:** Acht eingebaute Dinge kannst du erschaffen, greifen, werfen, vergrößern und löschen. Dein Agent kann neue ergänzen, während du im Raum bist.
@@ -67,7 +70,7 @@ Meta Quest Link, Steam Link und SteamVR habe ich nicht ausprobiert. Mit dem Hers
 
 ### Steuerung
 
-Zeig auf die Gestalt und drück den Trigger, dann öffnet sich das Bedienfeld. Wähl dort unter „Erschaffen“ ein Objekt und halte den Trigger, während du ins Leere zeigst. A oder X halten fliegt, B oder Y löscht das gehaltene Objekt. Die Uhr siehst du auf dem linken Handrücken. Die [vollständige Tabelle](README.md#controls) steht in der englischen README. Es gibt keinen Schutz gegen Motion Sickness. Wenn dir in VR leicht schlecht wird, fang langsam an.
+Zeig auf die Gestalt und drück den Trigger, dann öffnet sich das Bedienfeld. Wähl dort unter „Erschaffen“ ein Objekt und halte den Trigger, während du ins Leere zeigst. A oder X halten fliegt, B oder Y löscht das gehaltene Objekt. Die Uhr siehst du auf dem linken Handrücken. Was in einem Raum geht, zeigt er dir beim Betreten und in der Pause unter „Steuerung“. Es gibt keinen Schutz gegen Motion Sickness. Wenn dir in VR leicht schlecht wird, fang langsam an.
 
 ## Mitmachen
 

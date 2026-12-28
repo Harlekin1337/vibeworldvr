@@ -15,11 +15,22 @@ before(async () => {
 });
 after(() => raum?.zu());
 
-const LESEN = ['/', '/stand.json', '/threads', '/werkstatt/da', '/portale', '/stille.json', '/eigene.json', '/kern/raum.js'];
-const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille'];
+const LESEN = [
+  '/',
+  '/stand.json',
+  '/threads',
+  '/werkstatt/da',
+  '/portale',
+  '/stille.json',
+  '/eigene.json',
+  '/kern/raum.js',
+  '/landschaft.json',
+  '/raeume.json',
+];
+const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille', '/landschaft', '/raeume'];
 const SCHREIBEN = [
   ...['/leistung', '/fehler', '/werkstatt/da', '/werkstatt/wo', '/werkstatt/stufe', '/werkstatt/antwort', '/runde/los', '/runde/entwurf'],
-  ...['/runde/zurueck', '/portale/tu', '/portale/zu', '/portale/auf', '/portale/sprache', '/konzept', '/stille'],
+  ...['/runde/zurueck', '/portale/tu', '/portale/zu', '/portale/auf', '/portale/sprache', '/konzept', '/stille', '/landschaft', '/raeume'],
 ];
 const status = async (...a) => (await frag(...a)).status;
 
@@ -119,7 +130,7 @@ test('too much, unreadable or odd input gets an answer and the server goes on', 
   for (const weg of SCHREIBEN) {
     for (const body of ['', 'x', '5', 'null', '[]', '"x"'])
       assert.equal(await status(weg, { method: 'POST', body }), 400, `${weg} ${body}`);
-    assert.equal(await status(weg, { method: 'POST', body: JSON.stringify({ x: 'x'.repeat(20000) }) }), 413, weg);
+    assert.equal(await status(weg, { method: 'POST', body: JSON.stringify({ x: 'x'.repeat(70000) }) }), 413, weg);
     for (const f of felder) assert.ok((await status(weg, { method: 'POST', body: JSON.stringify({ [f]: krumm }) })) < 500, `${weg} ${f}`);
   }
   assert.ok(raum.lebt(), raum.klage());

@@ -37,7 +37,8 @@ export async function pruefstand() {
   const ordner = fs.mkdtempSync(join(os.tmpdir(), 'room tést ')),
     port = await freierPort();
   for (const f of fs.readdirSync(HIER))
-    if (/\.(mjs|ps1)$/.test(f) || ['public', 'projekte'].includes(f)) fs.cpSync(join(HIER, f), join(ordner, f), { recursive: true });
+    if (/\.(mjs|ps1)$/.test(f) || ['public', 'projekte', 'beispiele'].includes(f))
+      fs.cpSync(join(HIER, f), join(ordner, f), { recursive: true });
   let klage = '';
   const server = spawn(process.execPath, [join(ordner, 'server.mjs')], {
     env: { ...process.env, PORT: String(port) },

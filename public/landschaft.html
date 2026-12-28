@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The floor of the Atlantic</title>
+    <meta
+      name="claude:search"
+      content="The sea floor of the Atlantic as a landscape in three dimensions, from real height data: turn it, come closer, point at a place to read its depth, or drop your own CSV table to see it as hills. Dark and glowing, made of contour lines and sparks."
+    />
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #05080e;
+        overflow: hidden;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        color: #f3ead9;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      #unten {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        padding: 0 16px max(18px, env(safe-area-inset-bottom));
+        pointer-events: none;
+      }
+      #unten > * {
+        pointer-events: auto;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        width: min(620px, 100%);
+      }
+      input[type='text'] {
+        flex: 1;
+        min-width: 0;
+        font: 400 17px/1.2 inherit;
+        font-family: inherit;
+        color: #fff6ea;
+        background: #0b121ddd;
+        border: 1px solid #ffb87055;
+        border-radius: 999px;
+        padding: 14px 20px;
+        outline: none;
+      }
+      input[type='text']:focus {
+        border-color: #ffc48a;
+      }
+      input::placeholder {
+        color: #b9ad9c;
+      }
+      button,
+      label.knopf {
+        font-family: inherit;
+        font-weight: 500;
+        font-size: 14px;
+        line-height: 1;
+        color: #f7ead9;
+        background: #0d1522d9;
+        border: 1px solid #ffb87044;
+        border-radius: 999px;
+        padding: 12px 18px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover,
+      label.knopf:hover,
+      button:focus-visible,
+      label.knopf:focus-within {
+        background: #2a2118e6;
+        border-color: #ffc48a;
+        outline: none;
+      }
+      .reihe {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      #sag {
+        min-height: 1.4em;
+        font-size: 16px;
+        line-height: 1.4;
+        text-align: center;
+        max-width: 40em;
+        margin: 0;
+        text-shadow:
+          0 1px 8px #000,
+          0 0 3px #000;
+      }
+      input[type='file'] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      #fall {
+        position: fixed;
+        inset: 16px;
+        border: 2px dashed #ffc48a;
+        border-radius: 20px;
+        display: none;
+        place-items: center;
+        font-size: 26px;
+        background: #05080ecc;
+        pointer-events: none;
+      }
+      #fall.da {
+        display: grid;
+      }
+      @media (max-width: 600px) {
+        button,
+        label.knopf {
+          padding: 11px 14px;
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="fall"></div>
+    <div id="unten">
+      <p id="sag" role="status"></p>
+      <form id="f"><input id="satz" type="text" maxlength="300" autocomplete="off" /><button id="los"></button></form>
+      <div class="reihe" id="wahl"></div>
+    </div>
+    <script type="module">
+      // The landscape without a headset: any browser, no account, no AI needed. A table dropped here stays on this computer.
+      // Beside the little server of the room it also hears what an AI changes, and passes on what the plain sentences do not cover.
+      if (/[?&]lang=(de|en)/.test(location.search)) globalThis.HAUSSPRACHE = RegExp.$1;
+      else globalThis.HAUSSPRACHE ??= (navigator.language ?? 'en').slice(0, 2);
+      const DE = globalThis.HAUSSPRACHE === 'de',
+        W = DE
+          ? {
+              los: 'Zeig es',
+              ein: 'Sag, was du sehen willst: zeig Island',
+              datei: 'Eigene Tabelle (CSV)',
+              ozean: 'Atlantik',
+              zeit: 'Zeit laufen lassen',
+              zurueck: 'Annahmen zurück',
+              fall: 'Tabelle hier loslassen',
+              start: 'Ziehen dreht, Mausrad holt näher, Zeigen nennt die Tiefe.',
+              unklar:
+                'Das versteht die Seite allein nicht. Sie kennt zum Beispiel „zeig Island“, bei einer Tabelle auch „2024“, „Berlin auf 80“, „abspielen“, „zurück“. Im Raum antwortet dein KI-Agent.',
+              gefragt: 'An deine KI weitergegeben.',
+              wartet: 'Notiert. Gerade hört keine KI zu.',
+              bleibt: 'Die Tabelle bleibt auf diesem Rechner. Zieh einen Hügel nach oben: Was wäre, wenn?',
+            }
+          : {
+              los: 'Show it',
+              ein: 'Say what you want to see: show Iceland',
+              datei: 'Your own table (CSV)',
+              ozean: 'Atlantic',
+              zeit: 'Let time run',
+              zurueck: 'Undo assumptions',
+              fall: 'Drop your table here',
+              start: 'Drag to turn, mouse wheel to come closer, point to read the depth.',
+              unklar:
+                'This page alone does not understand that. It knows things like “show Iceland”, and with a table “2024”, “Berlin to 80”, “play”, “reset”. In the room your AI agent answers.',
+              gefragt: 'Passed on to your AI.',
+              wartet: 'Noted. No AI is listening right now.',
+              bleibt: 'The table stays on this computer. Pull a hill upwards: what if?',
+            };
+      document.documentElement.lang = DE ? 'de' : 'en';
+      const $ = (i) => document.getElementById(i),
+        sag = (t) => {
+          $('sag').textContent = t;
+        };
+      $('los').textContent = W.los;
+      $('satz').placeholder = W.ein;
+      $('satz').setAttribute('aria-label', W.ein);
+      $('fall').textContent = W.fall;
+      try {
+        if (!localStorage.getItem('sprache')) localStorage.setItem('sprache', DE ? 'de' : 'en');
+      } catch {}
+      const { THREE } = await import('./vendor/iwsdk.js'),
+        { geteilt, backeRausch } = await import('./kern/luft.js'),
+        { baueOrt } = await import('./kern/umgebung/nebelsee.js'),
+        { baueLandschaft } = await import('./kern/landschaft.js'),
+        { fromCsv, check } = await import('./kern/landschaft-daten.js');
+      const maler = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }),
+        szene = new THREE.Scene(),
+        kam = new THREE.PerspectiveCamera(46, 1, 0.05, 2000);
+      document.body.prepend(maler.domElement);
+      backeRausch(maler);
+      const ort = await baueOrt(maler, szene);
+      ort.stimme('nacht', true);
+      geteilt.orb.value.set(0, -50, 0);
+      let dichte = Math.min(devicePixelRatio, 2);
+      const passe = () => {
+        maler.setPixelRatio(dichte);
+        maler.setSize(innerWidth, innerHeight, false);
+        kam.aspect = innerWidth / innerHeight;
+        kam.fov = kam.aspect < 1 ? 62 : 46;
+        kam.updateProjectionMatrix();
+        geteilt.pix.value = (innerHeight * dichte) / 2;
+      };
+      addEventListener('resize', passe);
+      passe();
+      // the same line to the server as in the room, where there is one
+      const am = await fetch('./landschaft.json', { cache: 'no-store' }).then(
+          (r) => r.ok && /json/.test(r.headers.get('content-type') ?? ''),
+          () => false,
+        ),
+        leitung = am ? { quelle: new EventSource('./landschaft') } : null;
+      const L = (window.landschaft = baueLandschaft(szene, null, leitung, { server: am }));
+      L.radAus = true;
+      L.bogenHoehe = -0.6;
+      L.bogenMass = 0.7;
+      const auge = new THREE.Vector3(0, 1.75, 0),
+        blick = new THREE.Vector3(),
+        feld = { ort: new THREE.Vector3(0, 0.72, -2.75), gross: 0.15 };
+      let nah = 1,
+        zielNah = 1;
+      const hole = async (n) => {
+        sag('');
+        if (am) {
+          const r = await fetch('./landschaft', { method: 'POST', body: JSON.stringify({ open: n }) }).then(
+            (r) => r.ok,
+            () => false,
+          );
+          if (r) return;
+        }
+        L.nimm(await fetch(`./landschaften/${n}.json`).then((r) => r.json()), { id: n });
+      };
+      L.aufOeffne = (n) => {
+        if (!am) hole(n);
+      };
+      const knopf = (t, tu) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = t;
+        b.onclick = tu;
+        $('wahl').append(b);
+        return b;
+      };
+      knopf(W.ozean, () => hole('ocean'));
+      {
+        const l = document.createElement('label');
+        l.className = 'knopf';
+        l.textContent = W.datei;
+        const i = document.createElement('input');
+        i.type = 'file';
+        i.accept = '.csv,.tsv,.txt,.json';
+        i.onchange = () => {
+          if (i.files[0]) nimmDatei(i.files[0]);
+          i.value = '';
+        };
+        l.append(i);
+        $('wahl').append(l);
+      }
+      const zeitKnopf = knopf(W.zeit, () => L.satz('play')),
+        zurueck = knopf(W.zurueck, () => L.satz('reset'));
+      async function nimmDatei(f) {
+        try {
+          if (f.size > 1048576) throw new Error(DE ? 'Höchstens 1 MB.' : 'At most 1 MB.');
+          const t = await f.text(),
+            roh = /\.json$/i.test(f.name) ? JSON.parse(t) : fromCsv(t, f.name);
+          const n = L.nimm(roh, { id: null });
+          sag([W.bleibt, ...n].join(' '));
+        } catch (e) {
+          sag(e.message);
+        }
+      }
+      for (const n of ['dragenter', 'dragover'])
+        addEventListener(n, (e) => {
+          e.preventDefault();
+          $('fall').classList.add('da');
+        });
+      addEventListener('dragleave', (e) => {
+        if (!e.relatedTarget) $('fall').classList.remove('da');
+      });
+      addEventListener('drop', (e) => {
+        e.preventDefault();
+        $('fall').classList.remove('da');
+        if (e.dataTransfer.files[0]) nimmDatei(e.dataTransfer.files[0]);
+      });
+      $('f').onsubmit = async (e) => {
+        e.preventDefault();
+        const s = $('satz').value.trim();
+        if (!s) return;
+        if (L.satz(s)) {
+          $('satz').value = '';
+          sag('');
+          return;
+        }
+        if (!am) return sag(W.unklar);
+        const r = await L.frage(L.wahl, s);
+        $('satz').value = '';
+        sag(r?.listens ? W.gefragt : W.wartet);
+      };
+      // the mouse or a finger as a pointer of the room
+      const c = maler.domElement,
+        ray = new THREE.Raycaster(),
+        m = new THREE.Vector2(),
+        z = (window.zeiger = {
+          seite: 'maus',
+          da: true,
+          ort: new THREE.Vector3(),
+          richt: new THREE.Vector3(),
+          start: false,
+          ende: false,
+          druck: false,
+          fasst: false,
+        }),
+        finger = new Map();
+      let unten = false,
+        spreiz = 0;
+      const setz = (e) => {
+        m.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+      };
+      c.addEventListener('pointerdown', (e) => {
+        c.setPointerCapture?.(e.pointerId);
+        finger.set(e.pointerId, [e.clientX, e.clientY]);
+        setz(e);
+        unten = finger.size === 1;
+      });
+      c.addEventListener('pointermove', (e) => {
+        if (finger.has(e.pointerId)) finger.set(e.pointerId, [e.clientX, e.clientY]);
+        if (finger.size === 2) {
+          const [a, b] = [...finger.values()],
+            w = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (spreiz) zielNah = Math.max(0.35, Math.min(2.2, (zielNah * spreiz) / w));
+          spreiz = w;
+        } else setz(e);
+      });
+      for (const n of ['pointerup', 'pointercancel'])
+        c.addEventListener(n, (e) => {
+          finger.delete(e.pointerId);
+          spreiz = 0;
+          unten = false;
+        });
+      c.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          zielNah = Math.max(0.35, Math.min(2.2, zielNah * Math.exp(e.deltaY * 0.001)));
+        },
+        { passive: false },
+      );
+      let vorher = performance.now();
+      window.schritt = (dt) => {
+        nah += (zielNah - nah) * (1 - Math.exp(-dt * 8));
+        const w = Math.min(1.85, Math.max(1, 1.25 / kam.aspect));
+        auge.set(0, 0.72 + 0.92 * nah * w, -2.75 + 2.45 * nah * w);
+        kam.position.copy(auge);
+        kam.lookAt(0, 0.72 + 0.1 * nah, -2.75 + 0.3);
+        kam.updateMatrixWorld();
+        kam.getWorldDirection(blick);
+        ort.folge(dt, auge, 0);
+        ray.setFromCamera(m, kam);
+        z.ort.copy(ray.ray.origin);
+        z.richt.copy(ray.ray.direction);
+        z.start = unten && !z.druck;
+        z.ende = !unten && z.druck;
+        z.druck = unten;
+        L.bediene(z, dt);
+        L.bild(dt, auge, blick, { boden: 0, fest: feld });
+        zeitKnopf.hidden = !L.daten?.time;
+        zurueck.hidden = !L.annahmen.size;
+      };
+      window.landschaftKam = kam;
+      window.zeigeAuf = (id, dx = 0, dy = 0, druck = false) => {
+        const p = typeof id === 'number' ? L.wohinZeit(id) : L.wo(id);
+        p.project(kam);
+        m.set(p.x + dx, p.y + dy);
+        unten = druck;
+      };
+      window.male = () => maler.render(szene, kam);
+      let langsam = 0,
+        zahl = 0;
+      maler.setAnimationLoop((jetzt) => {
+        if (window.handbetrieb) return;
+        const dt = Math.min(0.1, (jetzt - vorher) / 1000);
+        vorher = jetzt;
+        schritt(dt);
+        male();
+        if (++zahl > 60 && zahl < 240) {
+          langsam += dt;
+          if (zahl === 239 && langsam / 178 > 0.024 && dichte > 0.8) {
+            dichte = Math.max(0.75, dichte * 0.7);
+            passe();
+          }
+        }
+      });
+      sag(W.start);
+      const wer = new URLSearchParams(location.search).get('show');
+      if (!am || wer) hole(wer ?? 'ocean');
+      else
+        setTimeout(() => {
+          if (!L.offen) hole('ocean');
+        }, 1200);
+      window.fertig = true;
+    </script>
+  </body>
+</html>

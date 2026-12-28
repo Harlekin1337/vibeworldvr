@@ -44,7 +44,7 @@ export function draht(hier, { windows = process.platform === 'win32', quelle = n
     ruhe = null,
     letzte = null,
     pausen = 0;
-  // stand/zeig.json { "auf": "<place>" } or { "geste": "<name>" } or { "fuehre": ["<place>", ...] } (a walk round; [] = it chooses, null = end) or { "hole": "<portal>" } (it flies off and brings that portal's answer; null = back): whoever works on this PC lets the being point or gesture once, for instance because the visitor asked for it in the talk. Old files say nothing
+  // stand/zeig.json { "auf": "<place>" } or { "geste": "<name>" } or { "fuehre": ["<place>", ...] } (a walk round; [] = it chooses, null = end) or { "hole": "<portal>" } (it flies off and brings that portal's answer; null = back) or { "tu": "<action>" } (an action of this room by its name, or pause, continue, controls, back): whoever works on this PC lets the being point or gesture once, for instance because the visitor asked for it in the talk. Old files say nothing
   let gezeigt = Date.now();
   const zeig = () => {
     try {
@@ -57,11 +57,13 @@ export function draht(hier, { windows = process.platform === 'win32', quelle = n
       sende(
         'zeig',
         JSON.stringify(
-          'hole' in d
-            ? { hole: d.hole === null ? null : kurz(d.hole, 60) }
-            : 'fuehre' in d
-              ? { fuehre: Array.isArray(d.fuehre) ? d.fuehre.slice(0, 9).map((x) => kurz(x, 40)) : d.fuehre === null ? null : [] }
-              : { auf: kurz(d.auf, 40), geste: kurz(d.geste, 20) },
+          'tu' in d
+            ? { tu: kurz(d.tu, 24) }
+            : 'hole' in d
+              ? { hole: d.hole === null ? null : kurz(d.hole, 60) }
+              : 'fuehre' in d
+                ? { fuehre: Array.isArray(d.fuehre) ? d.fuehre.slice(0, 9).map((x) => kurz(x, 40)) : d.fuehre === null ? null : [] }
+                : { auf: kurz(d.auf, 40), geste: kurz(d.geste, 20) },
         ),
       );
     } catch {}

@@ -21,6 +21,11 @@ import { baueHinweis } from './hinweis.js';
 import { baueUhr } from './uhr.js';
 import { baueThreads } from './threads.js';
 import { baueStille } from './stille.js';
+import { baueLandschaft } from './landschaft.js';
+import { baueHalle } from './halle.js';
+import { baueGespraech } from './gespraech.js';
+import { baueWelten } from './welten.js';
+import { baueKern } from './kern.js';
 import { baueFlug } from './flug.js';
 import { baueOrte } from './orte.js';
 import { baueFuehrung } from './fuehrung.js';
@@ -118,6 +123,13 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     uhr = await werk.teil('uhr', baueUhr, [], (s) => baueUhr(welt, s)),
     threads = await werk.teil('threads', baueThreads, [], (s) => baueThreads(s)),
     stille = await werk.teil('stille', baueStille, [draht], (s) => baueStille(s, klang, draht)),
+    halle = await werk.teil('halle', baueHalle, [draht, ort], (s) => baueHalle(s, klang, draht, ort.nebel)),
+    gespraech = await werk.teil('gespraech', baueGespraech, [halle, stille, zuruf, portal], (s) =>
+      baueGespraech(s, klang, { halle, stille, zuruf, portal }),
+    ),
+    welten = await werk.teil('welten', baueWelten, [halle], (s) => baueWelten(maler, s, { klang, halle })),
+    landschaft = await werk.teil('landschaft', baueLandschaft, [draht], (s) => baueLandschaft(s, klang, draht)),
+    kern = await werk.teil('kern', baueKern, [haende], (s) => baueKern(welt, s, { zeiger, haende, klang })),
     fuehrung = await werk.teil('fuehrung', baueFuehrung, [orte, flug, ki, hinweis], () =>
       baueFuehrung(
         { orte, flug, ki, hinweis },
@@ -170,11 +182,23 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   if (!ort.stimmungen.includes(stimmung)) stimmung = ort.stimmungen[0];
   if (!erbe || werk.ist('ort')) ort.stimme(stimmung, true);
   const wahl = await baueMusikwahl(musik),
+    inRaum = (x) => {
+      const r = halle.jetzt;
+      if (r) halle.sende({ do: 'look', room: r.id, ...x });
+      return !!r;
+    } /* what he chooses while a saved room is open belongs to that room */,
     tun = {
       gestalt: (n) => {
         ki.wechsle(n);
-        merke('gestalt', n);
+        if (!inRaum({ shape: n })) merke('gestalt', n);
         freude = 1;
+      },
+      raeume: {
+        name: () => (halle.jetzt ? T('Du bist in: {0}', halle.jetzt.title) : T('Alle Räume')),
+        tu: () => {
+          menue.schliesse();
+          halle.setze(true);
+        },
       },
       ist: (n) => ki.gestalt === n,
       sorte: (s) => {
@@ -210,8 +234,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       wahl,
       stimmung: (s) => {
         if (s) {
-          stimmung = s;
-          merke('stimmung', s);
+          stimmung = halle.stimmung = s;
+          if (!inRaum({ mood: s })) merke('stimmung', s);
           ort.stimme(s);
         }
         return stimmung;
@@ -329,27 +353,34 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       umfeld: { dinge: dinge.liste, haende: [zeiger.z.left, zeiger.z.right] },
       puls: (z, kraft, ms) => zeiger.puls(z, kraft, ms),
     };
-  const trifftKi = (z) => {
+  const trifftKi = (z, eng = 1.05) => {
     _a.subVectors(ki.treffer.position, z.ort);
     const t = _a.dot(z.richt),
       r = ki.treffer.scale.x;
     if (t < 0) return null;
     const q = _a.addScaledVector(z.richt, -t).length();
-    return q < r * 1.05 + t * 0.01 ? Math.max(0.05, t - r) : null;
+    return q < r * eng + t * 0.01 ? Math.max(0.05, t - r) : null;
   };
-  // the quick reach on the watch, touched with the right hand. Only what really does something belongs here; at most five, the rare things stay in the panel
-  const schnell = [
-    {
-      id: 'suchen',
-      get name() {
-        return portal.offen.length && !portal.offen.some((p) => p.id === 'zuruf') ? T('Schließen') : T('Suchen');
-      },
-      an: () => zuruf.lauscht,
-      tu: () => {
-        if (portal.offen.length && !zuruf.lauscht) portal.zu();
-        else zuruf.sprich();
-      },
+  // the quick reach on the watch, touched with the right hand. Only what really does something belongs here; at most six, the rare things stay in the panel
+  // one ear: in a room with an agent he talks to it (and "such nach …" still looks on the net), everywhere else it is the search as before
+  const sprechen = {
+    id: 'suchen',
+    get name() {
+      return portal.offen.length && !portal.offen.some((p) => p.id === 'zuruf')
+        ? T('Schließen')
+        : gespraech.moeglich
+          ? T('Sprechen')
+          : T('Suchen');
     },
+    an: () => zuruf.lauscht,
+    tu: () => {
+      if (portal.offen.length && !zuruf.lauscht) portal.zu();
+      else if (gespraech.hoert || (gespraech.moeglich && !zuruf.lauscht)) gespraech.sprich();
+      else zuruf.sprich();
+    },
+  };
+  const schnell = [
+    sprechen,
     {
       id: 'threads',
       name: 'Threads',
@@ -438,6 +469,64 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       sorte = null;
     }
   };
+  // a landscape grows in front of the visitor: whatever else stood there closes first. In the concept stage the map steps back, and comes again when the landscape is gone
+  let karteWar = false;
+  landschaft.aufWechsel = (an) => {
+    if (an) {
+      if (menue.offen) menue.schliesse();
+      threads.schliesse();
+      if (orte.offen) orte.schliesse();
+      sorte = null;
+      if (werkstatt.stufen?.stufe === 'konzept') {
+        karteWar = true;
+        werkstatt.stufen.setze('entwickeln');
+      }
+    } else if (karteWar) {
+      karteWar = false;
+      werkstatt.stufen?.setze('konzept');
+    }
+  };
+  // the white room with the doors: whatever is open comes to an end first. Through a door the room behind it takes on its own look
+  halle.stimmung = stimmung;
+  halle.aufWechsel = (an) => {
+    if (!an) return;
+    for (const f of [
+      () => menue.offen && menue.schliesse(),
+      () => threads.schliesse(),
+      () => fuehrung.laeuft && fuehrung.ende(),
+      () => orte.offen && orte.schliesse(),
+      () => werkstatt.zuZu && werkstatt.schliesse(),
+      () => portal.offen.length && portal.zu(),
+    ])
+      try {
+        f();
+      } catch (e) {
+        console.error('Weißer Raum', e);
+      }
+    sorte = null;
+  };
+  halle.aufBetreten = (r) => {
+    if (!r) return;
+    const s = ort.stimmungen.includes(r.look?.mood) ? r.look.mood : lies('stimmung', 'nacht'),
+      g = NAMEN.includes(r.look?.shape) ? r.look.shape : lies('gestalt', 'orb');
+    if (ort.stimmungen.includes(s) && s !== stimmung) {
+      stimmung = halle.stimmung = s;
+      ort.stimme(s);
+    }
+    if (NAMEN.includes(g) && g !== ki.gestalt) ki.wechsle(g);
+  };
+  halle.aufHinweis = (t) =>
+    hinweis.zeige(
+      'halle',
+      t,
+      (p) => {
+        p.copy(gast).addScaledVector(blick, 1.2);
+        p.y -= 0.26; /* below what stands in front of him, the question of the quiet room for one */
+      },
+      { mal: 1e9, sek: 5 },
+    );
+  halle.sprich = (f) => zuruf.satz(f);
+  halle.schweig = () => zuruf.ende();
   const imBauen = (f) => {
     if (werkstatt.stufen.stufe !== 'konzept') return f();
     werkstatt.stufen.setze('entwickeln');
@@ -448,21 +537,104 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   }; // the places are there to be walked, not the map: first back from it, then the walk begins
   zuruf.gelernt.unshift((t) => (SAETZE.stille?.test(t) ? () => stille.setze(true) : null));
   zuruf.gelernt.unshift((t) => {
+    if (SAETZE.raeume?.test(t)) return () => halle.setze(true);
+    if (SAETZE.neuerRaum?.test(t))
+      return () => {
+        halle.setze(true);
+        halle.neu();
+      };
+    const w = SAETZE.raum?.exec(t)?.[1]?.toLowerCase().trim(),
+      r = w && halle.daten.rooms.find((r) => r.title.toLowerCase() === w || (w.length > 3 && r.title.toLowerCase().includes(w)));
+    return r ? () => halle.betritt(r.id) : null;
+  });
+  // while a landscape stands there, its own sentences come first ("Jahr 7", "Strom auf 80"); a question that is said there goes to the AI together with what is being pointed at
+  zuruf.gelernt.unshift((t) =>
+    !landschaft.offen || stille.an
+      ? null
+      : SAETZE.landschaftZu?.test(t)
+        ? () => landschaft.zu()
+        : SAETZE.landschaftFrage?.test(t)
+          ? () => landschaft.frage(landschaft.wahl, t)
+          : landschaft.satz(t)
+            ? () => {}
+            : null,
+  );
+  zuruf.gelernt.unshift((t) => {
     const f = fuehrung.befehl(t);
     return f && (() => (SAETZE.ende.test(t.toLowerCase()) || SAETZE.nein.test(t.toLowerCase()) ? f() : imBauen(f)));
   }); // "führ mich herum", "weiter", "stopp"
   // what the flat right hand (or B, Y) stops or closes: the first entry that can be stopped now. New ones go in front.
   // nurHand: the controller keeps B and Y there for what they did before (sinking, closing the portal it points at)
   const halte = [
+    { id: 'halle', geht: () => halle.an && halle.ansicht !== 'tueren', tu: () => halle.zurueck() },
+    {
+      id: 'gespraech',
+      geht: () => gespraech.offen && !menue.offen && !portal.offen.length,
+      tu: () => {
+        if (gespraech.hoert) gespraech.sprich();
+        else gespraech.weg();
+      },
+    },
     { id: 'portal', nurHand: true, geht: () => portal.offen.length > 0, tu: () => portal.zu() },
     { id: 'werkstatt', geht: () => werkstatt.zuZu, tu: () => werkstatt.schliesse() },
     { id: 'menue', geht: () => menue.offen, tu: () => menue.schliesse() },
     { id: 'threads', geht: () => threads.offen, tu: () => threads.schliesse() },
+    { id: 'landschaft', geht: () => landschaft.offen && !stille.an, tu: () => landschaft.zu() },
     { id: 'orte', geht: () => orte.offen && !haende.karte, tu: () => orte.schliesse() },
     { id: 'karte', nurHand: true, geht: () => karte.offen && karte.weitWeg, tu: () => karte.zeig(null) },
     { id: 'rundgang', geht: () => fuehrung.fragt, tu: () => fuehrung.nein('hand') },
     { id: 'flug', geht: () => !!flug.fliegt, tu: () => flug.halt() },
   ];
+  halte.unshift(kern.haltZu);
+  halte.push(kern.halt);
+  Object.assign(kern.haken, {
+    weiss: () => {
+      stille.an && stille.setze(false);
+      halle.setze(true);
+    },
+    imWeiss: () => halle.an,
+    aktiv: () => api.kern === kern,
+    uhr: () => uhr.offen,
+    raeume: () => {
+      for (const f of [
+        () => menue.offen && menue.schliesse(),
+        () => threads.schliesse(),
+        () => orte.offen && orte.schliesse(),
+        () => flug.halt(),
+        () => gehen.v.set(0, 0, 0),
+      ])
+        try {
+          f();
+        } catch (e) {
+          console.error('Pause', e);
+        }
+    },
+  });
+  const huete = () => {
+    halle.kern = kern;
+    kern.schuetze(
+      {
+        welten,
+        werkstatt,
+        karte,
+        landschaft,
+        stille,
+        portal,
+        dinge,
+        funken,
+        orte,
+        fuehrung,
+        erinnern,
+        holen,
+        spielen,
+        threads,
+        hinweis,
+        musik,
+      },
+      () => !!api.schritt?.echt,
+    );
+  };
+  if (!erbe) huete(); // in a live update only once this room really takes over
   const bediene = (z, dt) => {
     if (z.schafft && z.schafft.zustand !== 'funken') z.schafft = null;
     if (z.haelt && z.haelt.zustand !== 'da') z.haelt = null;
@@ -473,6 +645,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         z.schafft = null;
       }
       if (z.haelt) dinge.lasse(z);
+      landschaft.bediene(z, dt);
       z.zieht = false;
       zeiger.zeige(z, 0, dt);
       return null;
@@ -580,6 +753,17 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       return true;
     };
     if (threads.haelt(z) && inThreads()) return null; // the list of threads that is being pulled
+    const inLand = () => {
+      const q = landschaft.bediene(
+        z.hand && haende.redet && (z.start || z.fasstStart) ? { ...z, start: false, fasstStart: false } : z,
+        dt,
+        { puls: (h, k, ms) => zeiger.puls(h, k, ms) },
+      );
+      if (!q) return false;
+      zeiger.zeige(z, q.weit, dt);
+      return true;
+    };
+    if (landschaft.haelt(z) && inLand()) return null; // a hill that is being pulled, the time that is being turned
     const m = menue.triff(z.ort, z.richt);
     if (m) {
       if (m.knopf && m.knopf !== z.war) {
@@ -599,12 +783,43 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       return m;
     }
     z.war = null;
+    if (halle.offen) {
+      const q = menue.offen ? null : halle.bediene(z);
+      if (q?.neu) {
+        zeiger.puls(z, 0.15, 10);
+        klang.tipp();
+      }
+      if (q && z.start) zeiger.puls(z, 0.5, 30);
+      zeiger.zeige(z, q?.weit ?? 0, dt);
+      z.linie.visible = false;
+      return null;
+    }
+    if (welten.drin && !portal.offen.length && !threads.offen) {
+      if (menue.offen && z.start) menue.schliesse();
+      const q = menue.offen || (z.hand && haende.redet) ? null : welten.bediene(z);
+      if (q?.gewaehlt) zeiger.puls(z, 0.5, 30);
+      zeiger.zeige(z, q?.weit ?? 0, dt);
+      if (!q) z.linie.visible = false;
+      return null;
+    }
     if (stille.offen && !portal.offen.length) {
       if (menue.offen && z.start) menue.schliesse();
       const q = menue.offen ? null : stille.bediene(z);
       zeiger.zeige(z, q?.weit ?? 0, dt);
       if (!q) z.linie.visible = false;
       return null;
+    }
+    {
+      const q = menue.offen || portal.offen.length ? null : gespraech.bediene(z);
+      if (q) {
+        if (q.neu) {
+          zeiger.puls(z, 0.15, 10);
+          klang.tipp();
+        }
+        if (z.start) zeiger.puls(z, 0.5, 30);
+        zeiger.zeige(z, q.weit, dt);
+        return null;
+      }
     }
     if (!menue.offen && werkstatt.offen && inWerkstatt()) return null;
     if (threads.offen && !menue.offen && !(z.start && z.hand && haende.redet) && inThreads()) return null;
@@ -627,6 +842,15 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         return null;
       }
     } // an open portal hides the map and the places behind it
+    if (
+      landschaft.offen &&
+      !menue.offen &&
+      !sorte &&
+      trifftKi(z, 0.45) === null &&
+      !dinge.suche(z.ort, z.richt, z.seite !== 'maus') &&
+      inLand()
+    )
+      return null; // before the places behind it; the space around a bird that waits beside it does not cover the land
     if (!menue.offen && !werkstatt.offen && inWerkstatt()) return null;
     if (
       !menue.offen &&
@@ -731,18 +955,50 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     zeiger.zeige(z, d && (k === null || d.weit < k) ? Math.max(0.05, d.weit) : (k ?? 0), dt);
     return null;
   };
-  const raus = [
-    { id: 'modus', name: T('Verlassen'), tu: () => stille.setze(false) },
-    {
-      id: 'menue',
-      name: T('Menü'),
-      an: () => menue.offen,
-      tu: () => {
-        if (menue.offen) menue.schliesse();
-        else menue.oeffne(gast, _a.copy(gast).add(blick));
+  const vorTueren = [
+      { id: 'raeume', name: T('Räume'), an: () => halle.ansicht === 'liste', tu: () => halle.liste() },
+      { id: 'ruft', name: T('Öffnen'), da: () => halle.wartende.length > 0, tu: () => halle.betritt(halle.wartende[0].id) },
+      { id: 'neu', name: T('Neu'), an: () => halle.ansicht === 'neu', tu: () => halle.neu() },
+      {
+        id: 'menue',
+        name: T('Menü'),
+        an: () => menue.offen,
+        tu: () => {
+          if (menue.offen) menue.schliesse();
+          else menue.oeffne(gast, _a.copy(gast).add(blick));
+        },
       },
+    ],
+    uhrLage = (lage) => ({
+      ...lage,
+      arbeiten: halle.wartende.map((r) => ({
+        id: 'raum-' + r.id,
+        titel: r.title,
+        zustand: r.needs.kind === 'answer' ? 'braucht' : 'fertig',
+        was: r.needs.text,
+        seit: 0,
+      })),
+    }),
+    uhrKopf = () => {
+      const n = halle.wartende.filter((r) => r.needs.kind === 'answer').length;
+      return {
+        text: n ? T(n === 1 ? '1 Raum wartet auf dich' : '{0} Räume warten auf dich', n) : T('Gerade wartet kein Raum auf dich'),
+        wartet: n > 0,
+      };
     },
-  ]; // on the watch while the quiet room is closed around him
+    /* in the white room the watch speaks of the rooms, not of the threads */ raus = [
+      sprechen,
+      { id: 'modus', name: T('Verlassen'), tu: () => stille.setze(false) },
+      {
+        id: 'menue',
+        name: T('Menü'),
+        an: () => menue.offen,
+        tu: () => {
+          if (menue.offen) menue.schliesse();
+          else menue.oeffne(gast, _a.copy(gast).add(blick));
+        },
+      },
+    ]; // on the watch while the quiet room is closed around him
   const ordne = () => {
     const s = [...NAMEN];
     return s[(s.indexOf(ki.gestalt) + 1) % s.length];
@@ -782,20 +1038,26 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     try {
       const d = JSON.parse(e.data),
         geht =
-          'hole' in d
-            ? d.hole
-              ? holen.hole(d.hole)
-              : holen.heim()
-            : 'fuehre' in d
-              ? d.fuehre === null
-                ? fuehrung.ende()
-                : imBauen(() => fuehrung.beginne(d.fuehre))
-              : d.geste
-                ? ki.geste?.(d.geste) !== false && !!ki.geste
-                : zeigeOrt(d.auf);
+          'tu' in d
+            ? kern.tu(d.tu)
+            : 'hole' in d
+              ? d.hole
+                ? holen.hole(d.hole)
+                : holen.heim()
+              : 'fuehre' in d
+                ? d.fuehre === null
+                  ? fuehrung.ende()
+                  : imBauen(() => fuehrung.beginne(d.fuehre))
+                : d.geste
+                  ? ki.geste?.(d.geste) !== false && !!ki.geste
+                  : zeigeOrt(d.auf);
       fetch('./leistung', {
         method: 'POST',
-        body: JSON.stringify({ zeig: 'hole' in d ? 'holen' : 'fuehre' in d ? 'rundgang' : d.auf || d.geste, geht, gestalt: ki.gestalt }),
+        body: JSON.stringify({
+          zeig: 'tu' in d ? 'tu ' + d.tu : 'hole' in d ? 'holen' : 'fuehre' in d ? 'rundgang' : d.auf || d.geste,
+          geht,
+          gestalt: ki.gestalt,
+        }),
       }).catch(() => {});
     } catch (f) {
       console.error('Zeigen', f);
@@ -872,6 +1134,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
             stimmung,
             stimme: draht.lage.bericht(ohr),
             portal: portal.bericht?.() ?? undefined,
+            landschaft: landschaft.offen ? (landschaft.name ?? true) : undefined,
           }),
         }).catch(() => {});
       }
@@ -890,10 +1153,15 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       draht,
       karte,
       stille,
+      landschaft,
       menue,
       hinweis,
+      halle,
+      kern,
+      welten,
       portal,
       zuruf,
+      gespraech,
       werkstatt,
       flug,
       orte,
@@ -927,203 +1195,251 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         return d;
       }, // a thing that Claude brings in
       schritt(dt) {
-        // one picture
-        stille.zeigWelt();
-        messe(dt);
-        dt = Math.min(dt, 0.05);
-        zeit += dt;
-        const imVR = maler.xr.isPresenting;
-        geteilt.pix.value = imVR
-          ? (maler.xr.getBaseLayer?.()?.framebufferHeight ?? maler.xr.getBaseLayer?.()?.textureHeight ?? 2000) / 2
-          : maler.domElement.height / 2;
-        if (szene.environment !== licht) szene.environment = licht;
-        if (imVR && !gewaermt && maler.xr.isMultiview) {
-          gewaermt = true;
-          waerme();
-        } // drawing both eyes together needs its own version of every program
-        zeiger.lies(dt, imVR);
-        meldeEingabe(dt);
-        karte.haende = haende;
-        haende.zoomFrei = karte.offen && !karte.haeltPunkt && !menue.offen && !portal.haelt(zeiger.z.left) && !portal.haelt(zeiger.z.right);
-        haende.bild(dt, zeiger.z, { imVR, redet: hoer.hoert > 0.3, halte });
-        _m.copy(gehen.rig.matrixWorld).invert();
-        flug.bild(dt, zeiger.z, imVR, kamera.getWorldDirection(blick));
-        gehen.bild(dt, zeiger.z, imVR);
-        flug.nach();
-        haende.nach(zeiger.z);
-        if (imVR) {
-          _q.setFromRotationMatrix(_m.premultiply(gehen.rig.matrixWorld));
-          for (const h of [zeiger.z.left, zeiger.z.right])
-            if (h.da) {
-              h.ort.applyMatrix4(_m);
-              h.spitze.applyMatrix4(_m);
-              h.richt.transformDirection(_m);
-              h.dreh.premultiply(_q);
-              h.strahlDreh.premultiply(_q);
-              const d = h.schafft ?? (h.haelt?.halter[0] === h ? h.haelt : null);
-              if (d) {
-                d.g.position.applyMatrix4(_m);
-                d.g.quaternion.premultiply(_q);
-              }
-            }
-        }
-        gast.copy(gehen.kopf);
-        haende.zeichne(dt);
-        uhr.echt.gelenk = haende.left?.gelenk ?? null;
-        uhr.echt.finger = haende.right?.finger ?? null;
-        kamera.getWorldDirection(blick);
-        ohr.bild(dt);
-        let treffer = null;
-        orteZiel = null;
-        hoer.gezielt = false;
-        for (const z of [zeiger.z.right, zeiger.z.left, zeiger.z.maus]) {
-          if (z === zeiger.z.right && uhr.nimmt && !z.haelt && !z.schafft && !werkstatt.haelt) {
-            zeiger.zeige(z, 0, dt);
-            continue;
-          }
-          const t = bediene(z, dt);
-          if (t && !treffer?.knopf) treffer = t;
-        }
-        for (const z of [zeiger.z.right, zeiger.z.left])
-          if (z.stickKlick) {
-            if (z.seite === 'left') {
-              if (menue.offen) menue.schliesse();
-              else {
-                menue.oeffne(gast, _a.copy(gast).add(blick));
-                klang.auf();
-              }
-            } else {
-              const n = ordne();
-              ki.wechsle(n);
-              merke('gestalt', n);
-            }
-          }
-        freude = Math.max(0, freude - dt * 0.25);
-        const lage = draht.bild(dt, gast, blick, ki.ki.mitte, Math.max(0.36, ki.treffer.scale.x * 1.05), ohr);
-        uhr.leise = !!hoer.anlass || stille.an;
-        uhr.bild(
-          dt,
-          kamera,
-          gast,
-          blick,
-          threads.fuer(lage),
-          imVR,
-          zeiger.z.left,
-          zeiger.puls,
-          menue.offen || !!zeiger.z.left.haelt || !!zeiger.z.left.schafft,
-          threads.kopf(lage),
-          zeiger.z.right,
-          stille.an ? raus : schnell.filter((p) => !p.da || p.da()),
-        );
-        threads.bild(dt, kamera, gast, blick, uhr, menue.offen);
-        if (lage.fertig > 0.95) freude = 1;
-        hoer.rede = api.fremd?.rede ?? lage.rede;
-        hoer.hoert = api.fremd?.hoert ?? lage.hoert;
-        hoer.eifer = Math.max(ohr.eifer, 0.3 + 0.4 * lage.rede);
-        hoer.freude = freude;
-        hoer.denkt = api.fremd?.denkt ?? lage.denkt;
-        hoer.ansprache = api.fremd ? api.fremd.ansprache : lage.ansprache;
-        hoer.gezielt ||= menue.offen;
-        const neben = menue.offen && { orb: -0.76, galaxie: -1.25, schwarm: -1.5 }[ki.gestalt];
-        hoer.fest = neben
-          ? menue.wurzel.localToWorld((hoer.platz ??= new V()).set(neben, 0.1, -0.1))
-          : (portal.neben(ki.gestalt, (hoer.platz ??= new V())) ??
-            karte.neben(ki.gestalt, hoer.platz) ??
-            werkstatt.neben({ orb: 0.98, galaxie: 1.45, schwarm: 1.7 }[ki.gestalt])); // beside the open panel, not behind it
-        fuehrung.neu = erinnern.neu;
-        erinnern.bild(dt, {
-          gast,
-          arbeiten: werkstatt.daten.arbeiten,
-          rede: hoer.rede,
-          hoert: hoer.hoert,
-          brille: imVR || !!tor?.classList.contains('weg'),
-          gesperrt:
-            stille.an || menue.offen || werkstatt.offen || threads.offen || portal.offen.length > 0 || werkstatt.stufen.stufe === 'konzept',
-          belegt: fuehrung.laeuft || holen.laeuft || spielen.laeuft || werkstatt.anlass.phase !== 'nichts',
-        });
-        fuehrung.bild(dt, {
-          gast,
-          blick,
-          rede: hoer.rede,
-          hoert: hoer.hoert,
-          gesperrt:
-            stille.an ||
-            menue.offen ||
-            werkstatt.offen ||
-            threads.offen ||
-            portal.offen.length > 0 ||
-            holen.unterwegs ||
-            spielen.laeuft ||
-            werkstatt.stufen.stufe === 'konzept',
-        });
-        hoer.blick = blick;
-        hoer.reise = flug.reise;
-        lebe(dt);
-        holen.bild(dt, {
-          gast,
-          blick,
-          rede: hoer.rede,
-          hoert: hoer.hoert,
-          reist: !!flug.reise,
-          fuehrt: ['antwortet', 'voraus', 'fliegt'].includes(fuehrung.phase),
-        });
-        spielen.bild(dt, {
-          gast,
-          haende: [zeiger.z.left, zeiger.z.right, zeiger.z.maus],
-          rede: hoer.rede,
-          hoert: hoer.hoert,
-          reist: !!flug.reise,
-          belegt: holen.laeuft || (fuehrung.laeuft && !['ruht', 'dort'].includes(fuehrung.phase)),
-          gesperrt: menue.offen || werkstatt.offen || threads.offen,
-        });
-        maler.initTexture(ki.F.u.knochen.value); // the bones go to the card now: with multiview three would send them only after the picture, and the body would trail its place by one frame
-        const drin = imVR || !!tor?.classList.contains('weg');
-        werkstatt.brille(drin, dt);
-        werkstatt.bild(dt, gast, blick, ki.ki.mitte, {
-          drin: drin && !stille.an,
-          belegt: stille.an || menue.offen || [zeiger.z.left, zeiger.z.right, zeiger.z.maus].some((z) => z.schafft || z.haelt),
-          spricht: hoer.hoert > 0.4,
-          rede: hoer.rede > 0.1,
-          tempo: gehen.v?.length() ?? 0,
-          gezielt: hoer.gezielt,
-          angekommen: ki.ki.angekommen,
-          portal,
-        });
-        hoer.anlass = werkstatt.anlass.phase === 'nichts' ? null : { phase: werkstatt.anlass.phase, grund: werkstatt.anlass.grund };
-        karte.bild(dt, zeit, gast, blick, ki.ki.mitte, hoer.rede);
-        musik.still = stille.an;
-        stille.bild(dt, gast, blick, { rede: hoer.rede, hoert: hoer.hoert, boden: gehen.rig.position.y, frei: !menue.offen });
-        portal.darf = !menue.offen && !werkstatt.offen;
-        portal.bild(dt, gast, blick, ki.ki.mitte);
-        xTaste = false;
-        hinweis.bild(dt, gast);
-        dinge.bild(dt, zeit, gast);
-        funken.bild(dt, zeit, ki.ki.mitte, hoer.rede, ki.F.u.mass?.value);
-        menue.vorschau(dt, sorte, [zeiger.z.left, zeiger.z.right], gast);
-        menue.bild(
-          dt,
-          treffer,
-          gast,
-          () =>
-            (api.neu ? T('Neue Fassung beim nächsten Öffnen') : wahl.kurz()) +
-            (api.takt.bilder ? ' · ' + T('{0} Bilder/s', api.takt.bilder) : ''),
-        );
-        let feuer = null;
-        for (const d of dinge.liste)
-          if (
-            d.sorte === 'feuer' &&
-            d.zustand !== 'geht' &&
-            (!feuer || d.g.position.distanceToSquared(gast) < feuer.distanceToSquared(gast))
-          )
-            feuer = d.g.position;
-        musik.bild(dt, kamera, hoer.rede, feuer);
-        orte.ziele(orteZiel);
-        orte.bild(dt, gast, { zeiger, blick, vr: imVR, see: ort.see, klang, karteOrt: api.karteOrt });
-        ort.folge(dt, gast, gehen.rig.position.y);
-        stille.verbirgWelt(api.werk);
-        // the room never takes fineness away by itself: The visitor would rather have a few dropped pictures (27 Dec 2026)
+        kern.um(dt, bildInnen);
       },
-    };
+    }; // the core runs around the room, not inside it: the way out works even when the room does not
+  const bildInnen = (dt) => {
+    // one picture
+    welten.zeigWelt();
+    halle.zeigWelt();
+    stille.zeigWelt();
+    messe(dt);
+    dt = Math.min(dt, 0.05);
+    zeit += dt;
+    const imVR = maler.xr.isPresenting;
+    geteilt.pix.value = imVR
+      ? (maler.xr.getBaseLayer?.()?.framebufferHeight ?? maler.xr.getBaseLayer?.()?.textureHeight ?? 2000) / 2
+      : maler.domElement.height / 2;
+    if (szene.environment !== licht) szene.environment = licht;
+    if (imVR && !gewaermt && maler.xr.isMultiview) {
+      gewaermt = true;
+      waerme();
+    } // drawing both eyes together needs its own version of every program
+    zeiger.lies(dt, imVR);
+    meldeEingabe(dt);
+    karte.haende = haende;
+    haende.zoomFrei =
+      kern.zweiHaende ||
+      (karte.offen && !karte.haeltPunkt && !menue.offen && !portal.haelt(zeiger.z.left) && !portal.haelt(zeiger.z.right));
+    haende.bild(dt, zeiger.z, { imVR, redet: hoer.hoert > 0.3, halte });
+    kern.vor(dt);
+    const gdt = kern.offen ? 0 : dt;
+    /* nobody walks while the pause stands there */ _m.copy(gehen.rig.matrixWorld).invert();
+    flug.bild(gdt, zeiger.z, imVR, kamera.getWorldDirection(blick));
+    gehen.bild(gdt, zeiger.z, imVR);
+    flug.nach();
+    haende.nach(zeiger.z);
+    if (imVR) {
+      _q.setFromRotationMatrix(_m.premultiply(gehen.rig.matrixWorld));
+      for (const h of [zeiger.z.left, zeiger.z.right])
+        if (h.da) {
+          h.ort.applyMatrix4(_m);
+          h.spitze.applyMatrix4(_m);
+          h.richt.transformDirection(_m);
+          h.dreh.premultiply(_q);
+          h.strahlDreh.premultiply(_q);
+          const d = h.schafft ?? (h.haelt?.halter[0] === h ? h.haelt : null);
+          if (d) {
+            d.g.position.applyMatrix4(_m);
+            d.g.quaternion.premultiply(_q);
+          }
+        }
+    }
+    gast.copy(gehen.kopf);
+    haende.zeichne(dt);
+    uhr.echt.gelenk = haende.left?.gelenk ?? null;
+    uhr.echt.finger = haende.right?.finger ?? null;
+    kamera.getWorldDirection(blick);
+    ohr.bild(dt);
+    let treffer = null;
+    orteZiel = null;
+    hoer.gezielt = false;
+    if (!kern.sperrt)
+      for (const z of [zeiger.z.right, zeiger.z.left, zeiger.z.maus]) {
+        if (z === zeiger.z.right && uhr.nimmt && !z.haelt && !z.schafft && !werkstatt.haelt) {
+          zeiger.zeige(z, 0, dt);
+          continue;
+        }
+        const t = bediene(z, dt);
+        if (t && !treffer?.knopf) treffer = t;
+      }
+    for (const z of [zeiger.z.right, zeiger.z.left])
+      if (z.stickKlick) {
+        if (z.seite === 'left') {
+          if (menue.offen) menue.schliesse();
+          else {
+            menue.oeffne(gast, _a.copy(gast).add(blick));
+            klang.auf();
+          }
+        } else if (!halle.an) {
+          const n = ordne();
+          ki.wechsle(n);
+          if (!inRaum({ shape: n })) merke('gestalt', n);
+        }
+      }
+    freude = Math.max(0, freude - dt * 0.25);
+    const lage = draht.bild(dt, gast, blick, ki.ki.mitte, Math.max(0.36, ki.treffer.scale.x * 1.05), ohr);
+    uhr.leise = !!hoer.anlass || stille.an || halle.an;
+    uhr.hell = halle.an;
+    uhr.bild(
+      dt,
+      kamera,
+      gast,
+      blick,
+      halle.an ? uhrLage(threads.fuer(lage)) : threads.fuer(lage),
+      imVR,
+      zeiger.z.left,
+      zeiger.puls,
+      menue.offen || !!zeiger.z.left.haelt || !!zeiger.z.left.schafft,
+      halle.an ? uhrKopf() : threads.kopf(lage),
+      zeiger.z.right,
+      halle.an
+        ? vorTueren.filter((p) => !p.da || p.da())
+        : stille.an
+          ? raus
+          : [
+              ...kern.funken,
+              ...(welten.drin ? schnell.filter((p) => ['suchen', 'threads', 'menue'].includes(p.id)) : schnell).filter(
+                (p) => !p.da || p.da(),
+              ),
+            ].slice(0, 6),
+      kern.uhr,
+    );
+    threads.bild(dt, kamera, gast, blick, uhr, menue.offen);
+    if (lage.fertig > 0.95) freude = 1;
+    hoer.rede = api.fremd?.rede ?? lage.rede;
+    hoer.hoert = api.fremd?.hoert ?? lage.hoert;
+    hoer.eifer = Math.max(ohr.eifer, 0.3 + 0.4 * lage.rede);
+    hoer.freude = freude;
+    hoer.denkt = api.fremd?.denkt ?? (gespraech.denkt ? 1 : lage.denkt);
+    hoer.ansprache = api.fremd ? api.fremd.ansprache : lage.ansprache;
+    hoer.gezielt ||= menue.offen;
+    const neben = menue.offen && { orb: -0.76, galaxie: -1.25, schwarm: -1.5 }[ki.gestalt];
+    hoer.fest = neben
+      ? menue.wurzel.localToWorld((hoer.platz ??= new V()).set(neben, 0.1, -0.1))
+      : (portal.neben(ki.gestalt, (hoer.platz ??= new V())) ??
+        karte.neben(ki.gestalt, hoer.platz) ??
+        landschaft.neben(ki.gestalt, hoer.platz) ??
+        werkstatt.neben({ orb: 0.98, galaxie: 1.45, schwarm: 1.7 }[ki.gestalt])); // beside the open panel, not behind it
+    fuehrung.neu = erinnern.neu;
+    erinnern.bild(dt, {
+      gast,
+      arbeiten: werkstatt.daten.arbeiten,
+      rede: hoer.rede,
+      hoert: hoer.hoert,
+      brille: imVR || !!tor?.classList.contains('weg'),
+      gesperrt:
+        halle.an ||
+        welten.drin ||
+        stille.an ||
+        menue.offen ||
+        werkstatt.offen ||
+        threads.offen ||
+        portal.offen.length > 0 ||
+        werkstatt.stufen.stufe === 'konzept',
+      belegt: fuehrung.laeuft || holen.laeuft || spielen.laeuft || werkstatt.anlass.phase !== 'nichts',
+    });
+    fuehrung.bild(dt, {
+      gast,
+      blick,
+      rede: hoer.rede,
+      hoert: hoer.hoert,
+      gesperrt:
+        halle.an ||
+        welten.drin ||
+        stille.an ||
+        menue.offen ||
+        werkstatt.offen ||
+        threads.offen ||
+        portal.offen.length > 0 ||
+        holen.unterwegs ||
+        spielen.laeuft ||
+        werkstatt.stufen.stufe === 'konzept',
+    });
+    hoer.blick = blick;
+    hoer.reise = flug.reise;
+    lebe(dt);
+    holen.bild(dt, {
+      gast,
+      blick,
+      rede: hoer.rede,
+      hoert: hoer.hoert,
+      reist: !!flug.reise,
+      fuehrt: ['antwortet', 'voraus', 'fliegt'].includes(fuehrung.phase),
+    });
+    spielen.bild(dt, {
+      gast,
+      haende: [zeiger.z.left, zeiger.z.right, zeiger.z.maus],
+      rede: hoer.rede,
+      hoert: hoer.hoert,
+      reist: !!flug.reise,
+      belegt: holen.laeuft || (fuehrung.laeuft && !['ruht', 'dort'].includes(fuehrung.phase)),
+      gesperrt: menue.offen || werkstatt.offen || threads.offen,
+    });
+    maler.initTexture(ki.F.u.knochen.value); // the bones go to the card now: with multiview three would send them only after the picture, and the body would trail its place by one frame
+    const drin = imVR || !!tor?.classList.contains('weg');
+    werkstatt.brille(drin, dt);
+    werkstatt.bild(dt, gast, blick, ki.ki.mitte, {
+      drin: drin && !stille.an && !halle.an && !welten.drin,
+      belegt:
+        halle.an ||
+        welten.drin ||
+        stille.an ||
+        menue.offen ||
+        [zeiger.z.left, zeiger.z.right, zeiger.z.maus].some((z) => z.schafft || z.haelt || landschaft.haelt(z)),
+      spricht: hoer.hoert > 0.4,
+      rede: hoer.rede > 0.1,
+      tempo: gehen.v?.length() ?? 0,
+      gezielt: hoer.gezielt,
+      angekommen: ki.ki.angekommen,
+      portal,
+    });
+    hoer.anlass = werkstatt.anlass.phase === 'nichts' ? null : { phase: werkstatt.anlass.phase, grund: werkstatt.anlass.grund };
+    karte.bild(dt, zeit, gast, blick, ki.ki.mitte, hoer.rede);
+    musik.still = stille.an;
+    gespraech.bild(dt, gast, blick, { wesen: ki.ki.mitte, frei: !menue.offen && !portal.offen.length && !threads.offen });
+    stille.bild(dt, gast, blick, {
+      rede: Math.max(hoer.rede, gespraech.denkt ? 0.14 + 0.1 * Math.sin(zeit * 1.5) : 0),
+      hoert: hoer.hoert,
+      boden: gehen.rig.position.y,
+      frei: !menue.offen,
+    });
+    halle.bild(dt, gast, blick, { vr: imVR, boden: gehen.rig.position.y, frei: !menue.offen });
+    welten.bild(kern.offen ? 0 : dt, { gast, blick, boden: gehen.rig.position.y, zoom: haende.zoom, tun: kern.tun });
+    landschaft.bild(dt, gast, blick, {
+      boden: gehen.rig.position.y,
+      vr: imVR,
+      warte: !!flug.fliegt,
+      darf: !stille.an && !welten.drin && !menue.offen && !werkstatt.offen && !threads.offen,
+    });
+    portal.darf = !menue.offen && !werkstatt.offen;
+    portal.bild(dt, gast, blick, ki.ki.mitte);
+    xTaste = false;
+    hinweis.bild(dt, gast);
+    dinge.bild(dt, zeit, gast);
+    funken.bild(dt, zeit, ki.ki.mitte, hoer.rede, ki.F.u.mass?.value);
+    menue.vorschau(dt, sorte, [zeiger.z.left, zeiger.z.right], gast);
+    menue.bild(
+      dt,
+      treffer,
+      gast,
+      () =>
+        (api.neu ? T('Neue Fassung beim nächsten Öffnen') : wahl.kurz()) +
+        (api.takt.bilder ? ' · ' + T('{0} Bilder/s', api.takt.bilder) : ''),
+    );
+    let feuer = null;
+    for (const d of dinge.liste)
+      if (d.sorte === 'feuer' && d.zustand !== 'geht' && (!feuer || d.g.position.distanceToSquared(gast) < feuer.distanceToSquared(gast)))
+        feuer = d.g.position;
+    musik.bild(dt, kamera, hoer.rede, feuer);
+    orte.ziele(orteZiel);
+    orte.bild(dt, gast, { zeiger, blick, vr: imVR, see: ort.see, klang, karteOrt: api.karteOrt });
+    ort.folge(dt, gast, gehen.rig.position.y);
+    stille.verbirgWelt(api.werk);
+    halle.verbirgWelt(api.werk);
+    welten.verbirgWelt(api.werk);
+    // the room never takes fineness away by itself: The visitor would rather have a few dropped pictures (27 Dec 2026)
+  };
   // a live update: hand over what this room needs, and how it takes the place of the running one
   if (erbe) {
     if (werk.ist('dinge')) dinge.waerme(null);
@@ -1141,9 +1457,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         if (werk.ist('ki')) ki.sofort('orb');
       },
       ruhig: (r) =>
+        !r.kern?.offen &&
         !r.menue.offen &&
+        !r.halle?.belegt &&
         !r.zuruf?.lauscht &&
-        Object.values(r.zeiger.z).every((z) => !r.portal?.haelt(z)) &&
+        Object.values(r.zeiger.z).every((z) => !r.portal?.haelt(z) && !r.landschaft?.haelt(z)) &&
         !r.karte?.greift &&
         !r.werkstatt?.haelt &&
         !r.werkstatt?.runde?.offen &&
@@ -1151,8 +1469,14 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         Object.values(r.zeiger.z).every((z) => !z.schafft && !z.haelt && !z.regler) &&
         (!(werk.ist('dinge') || werk.ist('funken')) || r.dinge.liste.every((d) => d.zustand === 'da')),
       uebernimm(r) {
+        kern.uebernimm(r.kern);
+        huete();
         if (r.karte && r.karte !== karte) karte.uebernimm(r.karte);
         if (r.stille !== stille) stille.uebernimm(r.stille);
+        if (r.halle && r.halle !== halle) halle.uebernimm(r.halle);
+        if (r.gespraech && r.gespraech !== gespraech) gespraech.uebernimm(r.gespraech);
+        if (r.welten && r.welten !== welten) welten.uebernimm(r.welten);
+        if (r.landschaft && r.landschaft !== landschaft) landschaft.uebernimm(r.landschaft);
         fuehrung.uebernimm(r.fuehrung);
         erinnern.uebernimm(r.erinnern);
         holen.uebernimm(r.holen);

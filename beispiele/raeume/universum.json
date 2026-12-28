@@ -1,0 +1,14 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Universum",
+  "purpose": "Vom Atomkern bis zu allem, was es gibt, ohne einen Schnitt dazwischen.",
+  "by": "VibeWorldVR",
+  "type": "universe",
+  "look": { "place": "nebelsee", "mood": "nacht", "shape": "orb", "world": { "kind": "universe", "s": 21, "turn": 0 } },
+  "questions": ["Welche Größe willst du dir ansehen?"],
+  "wants": { "in": ["speech", "document", "link"], "out": ["map"] },
+  "agents": [{ "id": "companion" }],
+  "skills": [],
+  "connections": []
+}

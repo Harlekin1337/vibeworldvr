@@ -1,0 +1,15 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Website oder App bauen",
+  "purpose": "Aus Gedanken eine Karte, aus der Karte ein Bauplan, aus dem Bauplan etwas, das läuft.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "workshop",
+  "look": { "place": "nebelsee", "mood": "nacht", "shape": "loewe" },
+  "questions": ["Wer soll das benutzen, und was kann die Person danach, was sie vorher nicht konnte?"],
+  "wants": { "in": ["speech", "image", "link"], "out": ["map", "places", "page"] },
+  "agents": [{ "id": "companion" }, { "id": "builder" }, { "id": "checker" }],
+  "skills": [],
+  "connections": []
+}

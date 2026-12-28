@@ -1,0 +1,15 @@
+{
+  "format": "room/1",
+  "kind": "room-template",
+  "title": "Studieren mit eigenen Quellen",
+  "purpose": "Eigene Unterlagen hineinlegen. Aus ihnen wächst eine Karte, und jede Aussage zeigt, woher sie kommt.",
+  "by": "VibeWorldVR",
+  "license": "MIT",
+  "type": "map",
+  "look": { "place": "nebelsee", "mood": "polar", "shape": "rabe" },
+  "questions": ["Welche Frage willst du mit diesen Quellen beantworten können?"],
+  "wants": { "in": ["speech", "document", "link"], "out": ["map", "document"] },
+  "agents": [{ "id": "researcher" }, { "id": "companion" }, { "id": "writer" }],
+  "skills": [],
+  "connections": []
+}

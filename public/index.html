@@ -117,6 +117,103 @@
         opacity: 0;
         pointer-events: none;
       }
+      /* in the white room: ink instead of light */
+      body.weiss #tor {
+        background: none;
+      }
+      body.weiss #sag {
+        color: #1d2130;
+        text-shadow: none;
+        position: fixed;
+        top: 84px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: min(46em, 86vw);
+      }
+      #hallo.still {
+        opacity: 0.3;
+        transition: opacity 0.4s;
+      }
+      #hallo.still:hover,
+      #hallo.still:focus-within {
+        opacity: 1;
+      }
+      body.weiss button {
+        background: #fffffff2;
+        color: #1d2130;
+        border-color: #1d213033;
+      }
+      body.weiss button:hover,
+      body.weiss button:focus-visible {
+        background: #fff;
+        border-color: #1d2130;
+      }
+      body.weiss button.haupt {
+        background: #161a26;
+        color: #f4f5f8;
+        border-color: #161a26;
+      }
+      body.weiss button.haupt:hover {
+        background: #2a3044;
+      }
+      body.weiss #sprachen button {
+        background: none;
+        border-color: transparent;
+      }
+      body.weiss #sprachen button.an {
+        border-color: #1d213055;
+        color: #1d2130;
+      }
+      #hallo {
+        position: fixed;
+        left: 50%;
+        bottom: 34px;
+        transform: translateX(-50%);
+        display: none;
+        gap: 10px;
+        align-items: center;
+        width: min(780px, 92vw);
+      }
+      #hallo.da {
+        display: flex;
+      }
+      body:has(#tor:not(.weg)) #hallo {
+        bottom: calc(7vh + 92px);
+      }
+      #hallo input[type='text'] {
+        flex: 1;
+        min-width: 0;
+        font:
+          400 19px/1.2 'Segoe UI',
+          system-ui,
+          sans-serif;
+        padding: 15px 22px;
+        border-radius: 999px;
+        border: 1px solid #1d213040;
+        background: #fffffff2;
+        color: #1d2130;
+      }
+      #hallo input[type='text']:focus {
+        outline: 2px solid #3a62d8;
+        outline-offset: 1px;
+      }
+      #hallo button {
+        padding: 15px 22px;
+        font-size: 17px;
+        white-space: nowrap;
+      }
+      #hallo [hidden] {
+        display: none;
+      }
+      body.zieht::after {
+        content: '';
+        position: fixed;
+        inset: 14px;
+        border: 3px dashed #3a62d8;
+        border-radius: 22px;
+        pointer-events: none;
+      }
       #wofuer {
         font-size: 26px;
         line-height: 1.35;
@@ -161,6 +258,42 @@
       #tor.weg #ort {
         pointer-events: none;
       }
+      body.weiss #wofuer,
+      body.weiss #mitki {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 86vw;
+        margin: 0;
+        color: #1d2130;
+        text-shadow: none;
+      }
+      body.weiss #wofuer {
+        top: 58px;
+        font-size: 22px;
+        max-width: min(40em, 86vw);
+      }
+      body.weiss #mitki {
+        top: 128px;
+        opacity: 0.75;
+        font-size: 16px;
+      }
+      body.weiss #tor #sag {
+        top: 156px;
+        opacity: 0.75;
+      }
+      body.weiss #ort {
+        position: fixed;
+        top: 20px;
+        left: 24px;
+        color: #1d2130;
+      }
+      body.weiss #place {
+        color: #1d2130;
+        background: #fff;
+        border-color: #00000033;
+      }
       #place {
         font: inherit;
         color: inherit;
@@ -174,6 +307,11 @@
   </head>
   <body>
     <div id="platz"></div>
+    <form id="hallo">
+      <input type="text" id="satz" maxlength="4000" autocomplete="off" /><button id="ab" class="haupt" data-wort="Los"></button
+      ><button type="button" id="datei"></button><button type="button" id="gib" data-wort="Als Datei weitergeben"></button
+      ><input type="file" id="wahl" hidden multiple />
+    </form>
     <div id="sprachen"></div>
     <div id="tor">
       <p
@@ -190,7 +328,8 @@
         <button id="brille" class="haupt" disabled data-wort="In die Brille"></button
         ><button id="stimme" disabled data-wort="Stimme koppeln"></button
         ><button id="schirm" disabled data-wort="Am Bildschirm ansehen"></button
-        ><button id="leise" disabled data-wort="Mit der Stille beginnen"></button>
+        ><button id="leise" disabled data-wort="Mit der Stille beginnen"></button
+        ><button id="raeume" disabled data-wort="Alle Räume"></button>
       </div>
     </div>
     <script type="module">
@@ -214,7 +353,7 @@
       // Without the little server (GitHub Pages, any web host) the room runs by itself. What needs the server stays silent instead of asking in vain.
       if (!stand) {
         const alt = window.fetch,
-          nurMitServer = /\/(leistung|fehler|threads|portale|werkstatt|konzept|stille(?:\.json)?)(\/[\w/-]*)?$/;
+          nurMitServer = /\/(leistung|fehler|threads|portale|werkstatt|konzept|(?:stille|raeume|landschaft)(?:\.json)?)(\/[\w/-]*)?$/;
         window.fetch = (u, o) =>
           typeof u === 'string' && nurMitServer.test(new URL(u, location.href).pathname)
             ? Promise.resolve(new Response('null', { status: 404 }))
@@ -287,7 +426,7 @@
         const raum = (window.raum = (sag('Der Raum wird gebaut …'), await baueRaum($('platz'), sag))),
           xr = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(() => false);
         $('stimme').disabled = $('schirm').disabled = false;
-        $('stimme').hidden = !stand;
+        $('stimme').hidden = $('raeume').hidden = !stand;
         $('leise').disabled = false;
         const leise = () => $('leise').classList.toggle('an', raum.stille.an);
         $('leise').onclick = () => {
@@ -304,6 +443,80 @@
               ? 'Der Raum ist bereit. Noch keine Brille gefunden: Brille verbinden (zum Beispiel mit Virtual Desktop), dann diese Seite neu laden.'
               : 'Der Raum ist bereit. Für VR diese Seite im Browser der Brille öffnen.',
         );
+        // the white room at the screen: a sentence can be typed there, files are dropped onto the page. A room file becomes a door, everything else goes into the room
+        const inHalle = () => {
+          const h = raum.halle,
+            a = h.an ? h.ansicht : '',
+            drin = $('tor').classList.contains('weg');
+          document.body.classList.toggle('weiss', h.offen && h.an);
+          $('raeume').hidden = h.an || !stand;
+          $('leise').hidden = h.an;
+          const redet = !h.an && raum.gespraech.moeglich;
+          $('hallo').classList.toggle('da', !raum.welt.session && (h.an ? drin || a !== 'tueren' : drin && redet));
+          $('hallo').classList.toggle('still', raum.stille.an && !h.an);
+          const s = redet || a === 'neu' || a === 'plan';
+          $('satz').hidden = $('ab').hidden = !s;
+          $('gib').hidden = a !== 'plan';
+          $('datei').hidden = a === 'neu';
+          $('datei').textContent = T(redet || a === 'plan' ? 'Datei hineingeben' : 'Raum aus Datei hinzufügen');
+          $('satz').placeholder = T(
+            redet ? 'Sag deinem Agenten etwas' : a === 'neu' ? 'Was soll hier entstehen?' : 'Etwas hineingeben: Gedanke oder Link',
+          );
+        };
+        setInterval(inHalle, 200);
+        $('raeume').disabled = false;
+        $('raeume').onclick = () => raum.halle.setze(true);
+        $('hallo').style.justifyContent = 'center';
+        $('hallo').onsubmit = async (e) => {
+          e.preventDefault();
+          const t = $('satz').value.trim();
+          if (t && (await (raum.halle.an ? raum.halle.sagt(t) : raum.gespraech.sag(t)))) $('satz').value = '';
+        };
+        for (const n of ['keydown', 'keyup'])
+          $('satz').addEventListener(n, (e) => {
+            if (e.code !== 'Escape') e.stopPropagation();
+          }); // the keys that move him through the room must not do so while he types
+        const nimmDateien = async (l) => {
+          for (const f of [...l].slice(0, 12)) await raum.halle.nimmDatei(f);
+        };
+        $('datei').onclick = () => $('wahl').click();
+        $('wahl').onchange = () => {
+          nimmDateien($('wahl').files);
+          $('wahl').value = '';
+        };
+        $('gib').onclick = () => {
+          const r = raum.halle.raum;
+          if (!r) return;
+          const a = document.createElement('a');
+          a.href = './raeume/datei?room=' + encodeURIComponent(r.id);
+          a.download = '';
+          a.click();
+          raum.halle.sag(T('Darin steht, wie der Raum arbeitet. Karte, Dateien und Ergebnisse bleiben bei dir.'), 8);
+        };
+        let zieht = null;
+        addEventListener('dragover', (e) => {
+          if (![...(e.dataTransfer?.types ?? [])].includes('Files')) return;
+          e.preventDefault();
+          document.body.classList.add('zieht');
+          clearTimeout(zieht);
+          zieht = setTimeout(() => document.body.classList.remove('zieht'), 300);
+        });
+        addEventListener('drop', (e) => {
+          if (!e.dataTransfer?.files.length) return;
+          e.preventDefault();
+          document.body.classList.remove('zieht');
+          nimmDateien(e.dataTransfer.files);
+        });
+        // the doors come first. ?raum leaves them out, ?raum=<name> goes straight into that room
+        {
+          const w = new URLSearchParams(location.search),
+            g = w.get('raum');
+          await raum.halle.geladen;
+          if (!w.has('stille') && !w.has('raum') && raum.halle.erreichbar) raum.halle.setze(true, true);
+          else if (g) raum.halle.betritt(g);
+          else if (raum.halle.jetzt) raum.halle.aufBetreten(raum.halle.jetzt);
+          inHalle();
+        }
         // another language, chosen here or in the panel of the room: the room exchanges its words live, like a new version
         if (tausch)
           globalThis.erneuern = async () => {

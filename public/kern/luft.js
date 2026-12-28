@@ -11,6 +11,7 @@ export const geteilt = {
   orbLicht: { value: 1 },
   orbFarbe: { value: new THREE.Color(1, 0.6, 0.28) },
   gast: { value: new Vector3() },
+  ruhe: { value: 1 }, // how bright the place around is; goes down while a landscape stands in the room, so that the eye stays there
   polar: { value: 0 }, // northern lights
   lampen: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -99, 0, 0)) },
   lampenFarbe: { value: [0, 1, 2].map(() => new THREE.Color()) }, // the created things that shine, for the grass

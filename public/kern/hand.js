@@ -451,7 +451,10 @@ export function baueHaende(welt, szene, klang) {
         const h = H.right;
         if (!fr) h.haltAus = false;
         const los = fr && !fl && !h.haltAus && !!api.haltbar;
-        h.halt = klemm(h.halt + dt / (los ? (redet ? MASS.haltZeitRede : MASS.haltZeit) : -0.18));
+        h.halt = klemm(
+          h.halt +
+            dt / (los ? (api.haltbar.zeit ? api.haltbar.zeit * (redet ? 1.5 : 1) : redet ? MASS.haltZeitRede : MASS.haltZeit) : -0.18),
+        );
         if (h.halt >= 1 && los) {
           h.halt = 0;
           h.haltAus = true;

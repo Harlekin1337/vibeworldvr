@@ -21,7 +21,7 @@ const MOND = F(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.c
 if (MY.y < 0) MY.negate();
 
 // gas, cold gas, light of the young stars, what lies behind, light in the water, moon; then: strength, northern lights, haze, shooting stars
-const STIMMUNGEN = {
+export const STIMMUNGEN = {
   nacht: [
     [0.205, 0.052, 0.46],
     [0.035, 0.115, 0.52],
@@ -243,7 +243,7 @@ export async function baueOrt(maler, szene) {
         fog: false,
         uniforms: u,
         vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: `precision highp float; varying vec3 r; ${HIMMEL_VOLL} void main(){ gl_FragColor=vec4(himmel(normalize(r),0.),1.); ${AUSGABE} }`,
+        fragmentShader: `precision highp float; varying vec3 r; ${HIMMEL_VOLL} uniform float ruhe; void main(){ gl_FragColor=vec4(himmel(normalize(r),0.)*ruhe,1.); ${AUSGABE} }`,
       }),
     ),
   );
@@ -261,7 +261,7 @@ export async function baueOrt(maler, szene) {
         fog: false,
         uniforms: u,
         vertexShader: `varying vec3 r; void main(){ vec4 q=modelMatrix*vec4(position,1.); r=q.xyz-${AUGE}; gl_Position=projectionMatrix*viewMatrix*q; }`,
-        fragmentShader: `precision highp float; varying vec3 r; vec3 w; uniform float orbLicht; uniform vec3 orb,orbFarbe,meer; uniform vec4 ringe[${RINGE}]; uniform vec4 lampen[3]; uniform vec3 lampenFarbe[3]; ${HIMMEL_VOLL} ${WELLE.replace('textureLod(wellen,p,0.)', 'texture2D(wellen,p)')}
+        fragmentShader: `precision highp float; varying vec3 r; vec3 w; uniform float orbLicht,ruhe; uniform vec3 orb,orbFarbe,meer; uniform vec4 ringe[${RINGE}]; uniform vec4 lampen[3]; uniform vec3 lampenFarbe[3]; ${HIMMEL_VOLL} ${WELLE.replace('textureLod(wellen,p,0.)', 'texture2D(wellen,p)')}
     vec3 lampe(vec3 l,vec3 f,vec3 R,float eng){ vec3 d=l-w; float a=length(d); d/=a; float s=max(dot(R,d),0.); return f*(pow(s,eng)*1.5+pow(s,eng*.10)*.14)/(1.+a*a*.018); }
     void main(){ vec3 auge=${AUGE}, v=normalize(r); v.y=min(v.y,-1e-5); float weit=min(max(auge.y,.03)/-v.y,6000.); w=auge+v*weit; vec2 p=w.xz, s=neigung(p,zeit); float glut=0.;
       for(int i=0;i<${RINGE};i++){ vec2 q=p-ringe[i].xy; float l=length(q), t=zeit-ringe[i].z; if(t>=0.&&t<7.&&l<9.){ float k=l-t*.95, a=exp(-t*.65)*ringe[i].w; s+=q/max(l,.05)*sin(k*13.)*exp(-k*k*3.2)*a*.16/(1.+l*.6); glut+=(exp(-k*k*16.)*.55+exp(-l*l*5.)*exp(-t*1.4))*exp(-t*.75)*ringe[i].w/(1.+l*.5); } }
@@ -269,7 +269,7 @@ export async function baueOrt(maler, szene) {
       vec3 hz=saum(v), c=himmel(R,clamp(log2(1.+weit*.045),.6,3.2))*f*.94+f4*.0045;
       c+=smoothstep(.1,1.1,orb.y)*(lampe(orb,orbFarbe*orbLicht,R,190.)+orbFarbe*orbLicht*.05/(1.+dot(orb-w,orb-w)))*(.35+f); for(int i=0;i<3;i++) if(lampen[i].w>0.) c+=(lampe(lampen[i].xyz,lampenFarbe[i]*lampen[i].w*.5,R,120.)+lampenFarbe[i]*lampen[i].w*.05/(.4+dot(lampen[i].xyz-w,lampen[i].xyz-w)))*(.35+f);
       if(glut>.004){ vec2 z=p*34., i=floor(z), e=fract(z)-.5; float h=hs(i); e+=(vec2(hs(i+7.3),hs(i+19.1))-.5)*.62; float k=exp(-dot(e,e)*70.)*step(.45,h)*(.55+.45*sin(zeit*(3.+h*5.)+h*60.)); vec2 z2=p*11.+4.; float h2=hs(floor(z2)); vec2 e2=fract(z2)-.5+(vec2(hs(floor(z2)+3.7),hs(floor(z2)+11.9))-.5)*.7; k+=exp(-dot(e2,e2)*170.)*step(.66,h2)*1.6; c+=meer*glut*(.10+.30*rs(p*5.+zeit*.3)+2.2*k); }
-      gl_FragColor=vec4(mix(c,hz,1.-exp(-weit*.0032*dunst)),1.); ${AUSGABE} }`,
+      gl_FragColor=vec4(mix(c,hz,1.-exp(-weit*.0032*dunst))*ruhe,1.); ${AUSGABE} }`,
       }),
     ),
   );
@@ -346,7 +346,7 @@ export async function baueOrt(maler, szene) {
           blendDst: THREE.OneMinusSrcAlphaFactor,
           uniforms: u,
           vertexShader: `attribute vec3 ort; attribute vec4 art; uniform float zeit; uniform vec3 gast; varying vec2 u; varying vec3 w; varying vec4 a; void main(){ u=uv; a=art; vec3 p=ort; p.x+=zeit*(.12+.16*art.x); p.xz=mod(p.xz-gast.xz,240.)-120.+gast.xz; vec3 d=normalize(vec3(gast.x-p.x,0.,gast.z-p.z)+1e-4); vec3 s=vec3(d.z,0.,-d.x); p+=s*position.x*art.y+vec3(0.,(position.y+.42)*art.z,0.); w=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-          fragmentShader: `varying vec2 u; varying vec3 w; varying vec4 a; ${HIMMEL_VOLL} void main(){ vec2 p=(u-.5)*2.; float r=(1.-p.x*p.x)*smoothstep(-1.,-.35,p.y)*smoothstep(1.,-.6,p.y); if(r<=.003) discard; vec3 v=w-${AUGE}; float l=length(v); v/=l; float n=fb(vec2((w.x+w.z)*.065-zeit*.018,w.y*.38+a.w*9.+zeit*.025)+a.x*7.); float k=r*smoothstep(.30,.82,n)*.46*min(1.6,dunst)*smoothstep(7.,24.,l)*smoothstep(120.,85.,l); if(k<.003) discard; vec3 c=saum(v)*1.25; gl_FragColor=vec4(c,1.); ${AUSGABE} gl_FragColor=vec4(gl_FragColor.rgb*k,k); }`,
+          fragmentShader: `varying vec2 u; varying vec3 w; varying vec4 a; uniform float ruhe; ${HIMMEL_VOLL} void main(){ vec2 p=(u-.5)*2.; float r=(1.-p.x*p.x)*smoothstep(-1.,-.35,p.y)*smoothstep(1.,-.6,p.y); if(r<=.003) discard; vec3 v=w-${AUGE}; float l=length(v); v/=l; float n=fb(vec2((w.x+w.z)*.065-zeit*.018,w.y*.38+a.w*9.+zeit*.025)+a.x*7.); float k=r*smoothstep(.30,.82,n)*.46*min(1.6,dunst)*smoothstep(7.,24.,l)*smoothstep(120.,85.,l); if(k<.003) discard; vec3 c=saum(v)*1.25*ruhe; gl_FragColor=vec4(c,1.); ${AUSGABE} gl_FragColor=vec4(gl_FragColor.rgb*k,k); }`,
         }),
       ),
     );
@@ -444,6 +444,7 @@ export async function baueOrt(maler, szene) {
       u.ringe.value[(n = (n + 1) % RINGE)].set(x, z, geteilt.zeit.value, k);
     };
   return {
+    nebel: neb,
     see: { ring },
     stimmungen: Object.keys(STIMMUNGEN),
     stimme(s, sofort) {

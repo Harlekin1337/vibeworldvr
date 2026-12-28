@@ -25,7 +25,18 @@ export const saetze = {
     /^zeig(?:e|st)?(?: du)?(?: (?:mal|bitte|mir|mit dem flügel|mit deinem flügel))* (?:auf|zu[mr]?) (?:(?:den|der|die|das|dem) )?(?:ort )?(.+)$/i,
   reise:
     /^(?:bring(?:e)? mich|reise|flieg(?:e)?|geh(?:e)?|zeig(?:e)? mir)\s+(?:mal )?(?:zu[mr]?|nach|in|ins|auf)\s+(?:(?:den|der|die|das|dem)\s+)?(?:ort |bereich )?(.+)$/i,
+  // while a landscape stands there: let it sink back · a question for the AI
+  landschaftZu:
+    /^(?:landschaft|daten)?\s*(?:schließen?|zumachen|zu|weg|fertig)(?:\s+(?:die\s+)?landschaft)?$|^(?:mach|schließe?|lass)\s+(?:die\s+)?landschaft(?:\s+(?:zu|weg|los))?$/i,
+  landschaftFrage:
+    /^(?:warum|wieso|weshalb|woher|was|wie|welche[rsn]?|wer|wann|ist|sind|kann|erklär(?:e)?)(?=\s)(?!.*\b(?:auf|bei|wäre)\s+-?\d)/i,
   stille: /^(?:(?:geh(?:e)?|bring mich|wechsle?)\s+)?(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die)\s+)?(?:stille[nr]?(?:\s+raum)?|ruhe|frag mich)$/i,
+  // back to all the rooms · begin a new one · into a room by its name (group 1)
+  raeume:
+    /^(?:(?:geh(?:e)?|bring mich|zeig(?:e)?(?: mir)?|zurück|öffne)\s+)?(?:(?:zu|in|zu den|in den|ins)\s+)?(?:(?:alle|meine|die|den|das)\s+)?(?:n\s+)?(?:räume[n]?|hauptmenü|weiße[nr]? raum)$/i,
+  neuerRaum:
+    /^(?:(?:mach(?:e)?|öffne|starte|ich will|bau(?:e)?)\s+)?(?:mir\s+)?(?:einen?\s+)?(?:neue[nr]?|leere[nr]?)\s+(?:leeren\s+)?raum$/i,
+  raum: /^(?:(?:geh(?:e)?|bring mich|öffne|betrete|wechsle?)\s+)(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die|das|dem)\s+)?raum\s+(.+)$/i,
   konzept: /^(?:(?:wechsle?|geh(?:e)?|schalte?)\s+)?(?:(?:in|zu[mr]?|auf)\s+)?(?:(?:den|die)\s+)?konzept(?:modus|-modus| modus|stufe)?$/i,
   entwickeln:
     /^(?:(?:wechsle?|geh(?:e)?|schalte?)\s+)?(?:(?:in|zu[mr]?|auf)\s+)?(?:(?:den|die)\s+)?(?:entwickl(?:er|ungs)|entwickeln|bauen|werkstatt)(?:modus|-modus| modus|stufe)?$/i,
