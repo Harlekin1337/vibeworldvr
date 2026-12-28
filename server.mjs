@@ -1,8 +1,13 @@
 // The small server of the VibeWorldVR room. It answers only this computer (127.0.0.1) and only hands out files from `public` and `musik`.
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream';
 import fs from 'node:fs';
 import { join, normalize, extname, sep } from 'node:path';
+if (!import.meta.dirname) {
+  console.error(`This needs Node.js 20.11 or newer, here it is ${process.version}. https://nodejs.org`);
+  process.exit(1);
+}
 const HIER = import.meta.dirname,
   PORT = Number(process.env.PORT ?? 4880),
   OEFFENTLICH = join(HIER, 'public'),
@@ -16,6 +21,9 @@ const ART = {
     '.glb': 'model/gltf-binary',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+    '.css': 'text/css; charset=utf-8',
     '.txt': 'text/plain; charset=utf-8',
     '.mp3': 'audio/mpeg',
     '.m4a': 'audio/mp4',
@@ -25,6 +33,7 @@ const ART = {
     '.flac': 'audio/flac',
   },
   TOENE = /\.(mp3|m4a|ogg|opus|wav|flac)$/i;
+import { darf, eigen, nimm } from './tuer.mjs';
 import { tauschlager } from './tausch.mjs';
 const tausch = tauschlager(OEFFENTLICH);
 import { draht } from './draht.mjs';
@@ -79,13 +88,30 @@ fs.watch(OEFFENTLICH, (_, f) => {
     for (const r of hoerer) r.write('event: fassung\ndata: {}\n\n');
   }, 400);
 }).on('error', (e) => console.error('fassung', e.message));
+// The pages of the room run only their own code: what they load as a script comes from this server, nobody can put them into a frame, and the radio learns nothing about the page
+const seite = (datei, q, r, nein) =>
+  fs.readFile(datei, 'utf8', (e, t) => {
+    if (e) return nein(404);
+    const eigene = [...t.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+      .map((m) => ` 'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`)
+      .join('');
+    r.writeHead(200, {
+      'content-type': ART['.html'],
+      'cache-control': 'no-cache',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${eigene}; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob: https:; media-src 'self' data: blob: http: https:; font-src 'self' data:; connect-src 'self' data: blob: https: http://localhost:${PORT} http://127.0.0.1:${PORT}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    });
+    r.end(q.method === 'HEAD' ? '' : t);
+  });
 http
   .createServer((q, r) => {
     const nein = (c) => {
       r.writeHead(c);
       r.end();
     };
-    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.host ?? '')) return nein(403);
+    if (!darf(q)) return nein(403);
+    if (!q.url.startsWith('/portale/datei/')) r.setHeader('cross-origin-resource-policy', 'same-origin');
+    r.setHeader('x-content-type-options', 'nosniff');
     let weg;
     try {
       weg = decodeURIComponent(q.url.split('?')[0]);
@@ -95,29 +121,14 @@ http
     if (weg.includes('\0')) return nein(400);
     if (q.method === 'POST' && (weg === '/leistung' || weg === '/fehler')) {
       // the room reports its frame rate and its errors, Claude reads the two files
-      if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) return nein(403);
-      let t = '';
-      q.on('data', (d) => {
-        t += d;
-        if (t.length > 4096) q.destroy();
-      });
-      q.on('end', () => {
-        try {
-          fs.appendFile(
-            join(HIER, weg.slice(1) + '.log'),
-            JSON.stringify({ zeit: new Date().toISOString(), ...JSON.parse(t) }) + '\n',
-            () => {},
-          );
-          nein(204);
-        } catch {
-          nein(400);
-        }
+      nimm(q, r, 8192, (d) => {
+        fs.appendFile(join(HIER, weg.slice(1) + '.log'), JSON.stringify({ zeit: new Date().toISOString(), ...d }) + '\n', () => {});
+        nein(204);
       });
       return;
     }
     // the lines that stay open come in under this PC's second name (see index.html), so the page needs leave to read them
-    if ((weg === '/draht' || weg === '/ereignisse') && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin ?? ''))
-      r.setHeader('access-control-allow-origin', q.headers.origin);
+    if ((weg === '/draht' || weg === '/ereignisse') && eigen(q)) r.setHeader('access-control-allow-origin', q.headers.origin);
     if (inThreads(weg, q, r)) return;
     if (inWerkstatt(weg, q, r)) return;
     if (inRunde(weg, q, r)) return;
@@ -154,6 +165,7 @@ http
     if (!datei.startsWith(wurzel + sep)) return nein(403);
     fs.stat(datei, (e, s) => {
       if (e || !s.isFile()) return nein(404);
+      if (extname(datei) === '.html') return seite(datei, q, r, nein);
       const kopf = {
         'content-type': ART[extname(datei).toLowerCase()] ?? 'application/octet-stream',
         'accept-ranges': 'bytes',
@@ -185,6 +197,10 @@ http
   })
   .listen(PORT, '127.0.0.1', () => console.log(`VibeWorldVR: http://localhost:${PORT}`))
   .on('error', (e) => {
-    console.error(e.code === 'EADDRINUSE' ? `Der Raum läuft schon auf http://localhost:${PORT}` : e.message);
+    console.error(
+      e.code === 'EADDRINUSE'
+        ? `Port ${PORT} is taken. Either the room is already running, then open http://localhost:${PORT}, or another program uses it.`
+        : e.message,
+    );
     process.exit(1);
   });

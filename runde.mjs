@@ -12,6 +12,7 @@
 //   node runde.mjs stand <work>                 all rounds as text
 import fs from 'node:fs';
 import { join, extname, resolve } from 'node:path';
+import { lese, nimm } from './tuer.mjs';
 const kurz = (s, n) =>
     String(s ?? '')
       .replace(/\s+/g, ' ')
@@ -23,7 +24,7 @@ const kurz = (s, n) =>
   schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 const lies = (p) => {
   try {
-    return fs.statSync(p).size > 262144 ? null : JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+    return fs.statSync(p).size > 262144 ? null : lese(fs.readFileSync(p, 'utf8'));
   } catch {
     return null;
   }
@@ -54,7 +55,7 @@ export function liesEingang(hier) {
   for (const z of fs.readFileSync(P.log(hier), 'utf8').split('\n'))
     if (z.trim())
       try {
-        l.push(JSON.parse(z));
+        l.push(lese(z));
       } catch {}
   merker = { t: s.mtimeMs, g: s.size, h: hier, l };
   return l;
@@ -232,22 +233,7 @@ export function runde(hier, { trage = null, nachher = () => {} } = {}) {
   };
   return (weg, q, r) => {
     if (!weg.startsWith('/runde/') || q.method !== 'POST') return false;
-    if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) {
-      sende(r, 403, {});
-      return true;
-    }
-    let t = '';
-    q.on('data', (x) => {
-      t += x;
-      if (t.length > 8192) q.destroy();
-    });
-    q.on('end', () => {
-      let v;
-      try {
-        v = JSON.parse(t) ?? {};
-      } catch {
-        return sende(r, 400, {});
-      }
+    nimm(q, r, 8192, (v) => {
       try {
         if (weg === '/runde/los') {
           if (!NAME.test(v.aufgabe ?? '')) return sende(r, 400, {});

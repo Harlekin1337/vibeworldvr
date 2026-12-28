@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { lese } from './tuer.mjs';
 const ZUSTAND = new Set(['arbeitet', 'fertig', 'braucht']),
   kurz = (s, n) =>
     String(s ?? '')
@@ -26,7 +27,7 @@ export function liesStand(ordner, jetzt = Date.now()) {
       const p = join(ordner, f),
         s = fs.statSync(p);
       if (s.size > 2048) continue;
-      const d = JSON.parse(fs.readFileSync(p, 'utf8')),
+      const d = lese(fs.readFileSync(p, 'utf8')),
         alt = Math.max(0, (jetzt - s.mtimeMs) / 60000);
       if (!ZUSTAND.has(d.zustand) || !kurz(d.titel, 30) || alt > GILT[d.zustand]) continue;
       aus.push({ id: f.slice(0, -5), titel: kurz(d.titel, 30), was: kurz(d.was, 60), zustand: d.zustand, seit: Math.round(s.mtimeMs) });
@@ -50,7 +51,7 @@ export function draht(hier, { windows = process.platform === 'win32', quelle = n
       const p = join(ordner, 'zeig.json'),
         s = fs.statSync(p, { throwIfNoEntry: false });
       if (!s || s.mtimeMs <= gezeigt || s.size > 2048) return;
-      const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const d = lese(fs.readFileSync(p, 'utf8'));
       gezeigt = s.mtimeMs;
       if (Date.now() - s.mtimeMs > 20000) return;
       sende(
@@ -122,10 +123,11 @@ export function draht(hier, { windows = process.platform === 'win32', quelle = n
     if (kind || (!windows && !quelle)) return;
     kind = quelle
       ? quelle()
-      : spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(hier, 'draht.ps1'), '-Vater', String(process.pid)], {
-          windowsHide: true,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        });
+      : spawn(
+          join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(hier, 'draht.ps1'), '-Vater', String(process.pid)],
+          { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+        );
     const dieses = kind;
     let rest = '',
       fehler = '';

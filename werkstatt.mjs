@@ -8,6 +8,8 @@
 // Pictures that belong to a question or a result lie in fragen/bilder. It is for choices only: no permission for a tool and nothing that cannot be undone goes this way.
 import fs from 'node:fs';
 import { join } from 'node:path';
+import * as tuer from './tuer.mjs';
+const { lese } = tuer;
 import { fuerRaum, auftragVon, melde, hoertZu } from './runde.mjs';
 const kurz = (s, n) =>
     String(s ?? '')
@@ -30,7 +32,7 @@ const zeit = (p) => fs.statSync(p, { throwIfNoEntry: false })?.mtimeMs,
   };
 const lies = (p) => {
   try {
-    return fs.statSync(p).size > 16384 ? null : JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+    return fs.statSync(p).size > 16384 ? null : lese(fs.readFileSync(p, 'utf8'));
   } catch {
     return null;
   }
@@ -40,91 +42,107 @@ const schreibe = (p, d) => {
   fs.renameSync(p + '.neu', p);
 }; // whoever waits for the file never reads half of it
 
+// one slip in one file costs that file, not the whole workshop; said once in the window of the server
+const gemeldet = new Set(),
+  klage = (f, e) => {
+    const t = `${f}: ${e.message}`;
+    if (!gemeldet.has(t)) {
+      gemeldet.add(t);
+      console.error('Werkstatt', t);
+    }
+  };
+
 export function liesFragen(hier, jetzt = Date.now()) {
   const aus = [];
-  for (const f of namen(join(hier, 'fragen'))) {
-    const id = f.slice(0, -5),
-      p = join(hier, 'fragen', f),
-      t = zeit(p),
-      a = zeit(join(hier, 'antworten', f));
-    if (!t || jetzt - t > FRAGE_GILT) continue;
-    const beantwortet = a !== undefined && a >= t;
-    if (beantwortet && jetzt - a > 15000) continue; // just answered: still told for a moment, so that the room can show which one it was
-    const d = lies(p),
-      v = Array.isArray(d?.varianten)
-        ? d.varianten
-            .slice(0, 4)
-            .map((x) => (typeof x === 'string' ? { titel: x } : (x ?? {})))
-            .map((x) => ({
-              titel: kurz(x.titel, 34),
-              satz: kurz(x.satz, 110),
-              farbe: /^#[0-9a-f]{6}$/i.test(x.farbe) ? x.farbe : null,
-              bild: BILD.test(x.bild) ? x.bild : null,
-              folgen: (Array.isArray(x.folgen) ? x.folgen : [])
-                .slice(0, 4)
-                .map((f) => ({
-                  id: NAME.test(f?.id) ? f.id : null,
-                  was: kurz(f?.was, 28),
-                  wie: ['leichter', 'schwerer', 'neu', 'faellt'].includes(f?.wie) ? f.wie : 'neu',
-                  satz: kurz(f?.satz, 80),
-                }))
-                .filter((f) => f.id || f.was),
-            }))
-            .filter((x) => x.titel)
-        : []; /* folgen = what this choice changes elsewhere: shown while the visitor points at it */
-    if (!kurz(d?.frage, 110) || v.length < 2) continue;
-    const wahl = beantwortet ? lies(join(hier, 'antworten', f))?.wahl : undefined;
-    aus.push({
-      id,
-      frage: kurz(d.frage, 110),
-      von: kurz(d.von, 30),
-      ort: NAME.test(d.ort) ? d.ort : null,
-      punkt: NAME.test(d.punkt) ? d.punkt : null,
-      steht: d.steht === true,
-      empfohlen: Number.isInteger(d.empfohlen) && d.empfohlen >= 0 && d.empfohlen < v.length ? d.empfohlen : -1,
-      varianten: v,
-      seit: Math.round(t),
-      wahl: Number.isInteger(wahl) ? wahl : beantwortet ? -1 : null,
-    });
-  }
+  for (const f of namen(join(hier, 'fragen')))
+    try {
+      const id = f.slice(0, -5),
+        p = join(hier, 'fragen', f),
+        t = zeit(p),
+        a = zeit(join(hier, 'antworten', f));
+      if (!t || jetzt - t > FRAGE_GILT) continue;
+      const beantwortet = a !== undefined && a >= t;
+      if (beantwortet && jetzt - a > 15000) continue; // just answered: still told for a moment, so that the room can show which one it was
+      const d = lies(p),
+        v = Array.isArray(d?.varianten)
+          ? d.varianten
+              .slice(0, 4)
+              .map((x) => (typeof x === 'string' ? { titel: x } : (x ?? {})))
+              .map((x) => ({
+                titel: kurz(x.titel, 34),
+                satz: kurz(x.satz, 110),
+                farbe: /^#[0-9a-f]{6}$/i.test(x.farbe) ? x.farbe : null,
+                bild: BILD.test(x.bild) ? x.bild : null,
+                folgen: (Array.isArray(x.folgen) ? x.folgen : [])
+                  .slice(0, 4)
+                  .map((f) => ({
+                    id: NAME.test(f?.id ?? '') ? f.id : null,
+                    was: kurz(f?.was, 28),
+                    wie: ['leichter', 'schwerer', 'neu', 'faellt'].includes(f?.wie) ? f.wie : 'neu',
+                    satz: kurz(f?.satz, 80),
+                  }))
+                  .filter((f) => f.id || f.was),
+              }))
+              .filter((x) => x.titel)
+          : []; /* folgen = what this choice changes elsewhere: shown while the visitor points at it */
+      if (!kurz(d?.frage, 110) || v.length < 2) continue;
+      const wahl = beantwortet ? lies(join(hier, 'antworten', f))?.wahl : undefined;
+      aus.push({
+        id,
+        frage: kurz(d.frage, 110),
+        von: kurz(d.von, 30),
+        ort: NAME.test(d.ort) ? d.ort : null,
+        punkt: NAME.test(d.punkt) ? d.punkt : null,
+        steht: d.steht === true,
+        empfohlen: Number.isInteger(d.empfohlen) && d.empfohlen >= 0 && d.empfohlen < v.length ? d.empfohlen : -1,
+        varianten: v,
+        seit: Math.round(t),
+        wahl: Number.isInteger(wahl) ? wahl : beantwortet ? -1 : null,
+      });
+    } catch (e) {
+      klage('fragen/' + f, e);
+    }
   return aus.sort((a, b) => a.seit - b.seit).slice(0, 5); // the oldest first, one after the other
 }
 // the same small files that already feed the lights around the being, with two more things: the real steps and the result
 export function liesArbeiten(hier, jetzt = Date.now()) {
   const aus = [];
-  for (const f of namen(join(hier, 'stand'))) {
-    const p = join(hier, 'stand', f),
-      t = zeit(p),
-      d = lies(p);
-    if (!d || !STAND_GILT[d.zustand] || !kurz(d.titel, 30) || jetzt - t > STAND_GILT[d.zustand]) continue;
-    const s = Array.isArray(d.schritte)
-        ? d.schritte
-            .slice(0, 12)
-            .map((x) => ({ was: kurz(x?.was ?? x, 48), fertig: x?.fertig === true }))
-            .filter((x) => x.was)
-        : [],
-      e = d.ergebnis ?? {};
-    aus.push({
-      id: f.slice(0, -5),
-      titel: kurz(d.titel, 30),
-      was: kurz(d.was, 60),
-      ort: NAME.test(d.ort) ? d.ort : null,
-      aufgabe: NAME.test(d.aufgabe) ? d.aufgabe : null,
-      zustand: d.zustand,
-      schritte: s,
-      ergebnis: d.ergebnis
-        ? {
-            satz: kurz(e.satz, 140),
-            bild: BILD.test(e.bild) ? e.bild : null,
-            adresse: /^https?:\/\/[^\s"'<>]{3,300}$/.test(e.adresse ?? '') ? e.adresse : null,
-            geprueft: e.geprueft === true,
-            offen: kurz(e.offen, 110),
-          }
-        : null,
-      runde: d.zustand === 'fertig' ? fuerRaum(hier, f.slice(0, -5)) : null,
-      seit: Math.round(t),
-    });
-  }
+  for (const f of namen(join(hier, 'stand')))
+    try {
+      const p = join(hier, 'stand', f),
+        t = zeit(p),
+        d = lies(p);
+      if (!d || !STAND_GILT[d.zustand] || !kurz(d.titel, 30) || jetzt - t > STAND_GILT[d.zustand]) continue;
+      const s = Array.isArray(d.schritte)
+          ? d.schritte
+              .slice(0, 12)
+              .map((x) => ({ was: kurz(x?.was ?? x, 48), fertig: x?.fertig === true }))
+              .filter((x) => x.was)
+          : [],
+        e = d.ergebnis ?? {};
+      aus.push({
+        id: f.slice(0, -5),
+        titel: kurz(d.titel, 30),
+        was: kurz(d.was, 60),
+        ort: NAME.test(d.ort) ? d.ort : null,
+        aufgabe: NAME.test(d.aufgabe) ? d.aufgabe : null,
+        zustand: d.zustand,
+        schritte: s,
+        ergebnis: d.ergebnis
+          ? {
+              satz: kurz(e.satz, 140),
+              bild: BILD.test(e.bild) ? e.bild : null,
+              adresse: /^https?:\/\/[^\s"'<>]{3,300}$/.test(e.adresse ?? '') ? e.adresse : null,
+              geprueft: e.geprueft === true,
+              offen: kurz(e.offen, 110),
+            }
+          : null,
+        runde: d.zustand === 'fertig' ? fuerRaum(hier, f.slice(0, -5)) : null,
+        seit: Math.round(t),
+      });
+    } catch (e) {
+      klage('stand/' + f, e);
+    }
   return aus.sort((a, b) => b.seit - a.seit).slice(0, 8);
 }
 // kinds of places: known ones get a look of their own, every other one is `sonst`
@@ -215,19 +233,21 @@ export const STUFEN = ['konzept', 'entwickeln'],
 // trage = writes steps of thinking into the map (konzept.mjs): a choice may bring its own along, then the map knows of the decision at once
 export function werkstatt(hier, { trage = null } = {}) {
   for (const o of ['projekte', 'fragen', 'fragen/bilder', 'antworten', 'stand', 'runden']) fs.mkdirSync(join(hier, o), { recursive: true });
-  const hoerer = new Set();
+  const hoerer = new Set(),
+    projekt = (f, a) => {
+      try {
+        return liesProjekt(hier, f, a);
+      } catch (e) {
+        klage('projekte', e);
+        return null;
+      }
+    };
   let steht = '',
     brille = false;
   const jetzt = () => {
       const fragen = liesFragen(hier),
         arbeiten = liesArbeiten(hier);
-      return JSON.stringify({
-        stufe: liesStufe(hier),
-        projekt: liesProjekt(hier, fragen, arbeiten),
-        fragen,
-        arbeiten,
-        hoert: hoertZu(hier),
-      });
+      return JSON.stringify({ stufe: liesStufe(hier), projekt: projekt(fragen, arbeiten), fragen, arbeiten, hoert: hoertZu(hier) });
     },
     schau = () => {
       if (!hoerer.size) return;
@@ -257,23 +277,7 @@ export function werkstatt(hier, { trage = null } = {}) {
     r.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     r.end(JSON.stringify(d));
   };
-  const nimm = (q, r, tu) => {
-    if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) return sende(r, 403, {});
-    let t = '';
-    q.on('data', (d) => {
-      t += d;
-      if (t.length > 4096) q.destroy();
-    });
-    q.on('end', () => {
-      let d;
-      try {
-        d = JSON.parse(t);
-      } catch {
-        return sende(r, 400, {});
-      }
-      tu(d ?? {});
-    });
-  };
+  const nimm = (q, r, tu) => tuer.nimm(q, r, 4096, tu);
   // gast.json: where the visitor is in the room, what he looks at, what is open before him. Only here on his PC, always just the present, no diary. null = he took the headset off or closed the room
   let hierSeit = null,
     ortWar;

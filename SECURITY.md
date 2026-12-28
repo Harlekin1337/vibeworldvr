@@ -1,0 +1,23 @@
+# Security
+
+## Report a problem
+Please do not open a public issue. Use [Report a vulnerability](https://github.com/Harlekin1337/vibeworldvr/security/advisories/new). If that page does not open for you, open an issue that only says you found something, without any details. This is a hobby project, so an answer can take a few days. Only the newest version is maintained.
+
+## What is protected, and how
+The room is a small web server on your own PC, and an agent that writes files beside it.
+
+- **Only this PC.** The server listens on `127.0.0.1` and refuses requests under any other name (DNS rebinding).
+- **Only the room.** Other websites in your browser, and other programs' pages on the same PC, can neither read nor change anything. [`tuer.mjs`](tuer.mjs) checks every request before anything else sees it.
+- **No foreign scripts.** A Content-Security-Policy allows scripts from this server only, and nobody can embed the page.
+- **Portals** run in a second Chrome with an empty profile and its normal sandbox. It opens no port and refuses downloads. Drawings of the agent are sealed off from the room.
+- **Texts from an agent** are shortened and drawn, never treated as HTML or code. A broken file is skipped.
+- **No dependencies to install.** What comes from others is in `public/vendor` and listed in [CREDITS.md](CREDITS.md).
+
+`test/door.test.mjs` checks most of this on every change.
+
+## What is not protected
+- **Your agent can do what you allow it to do.** It runs outside the room. Files in `public/dinge` and `public/kern` are code that runs in the page, so let only an agent write there that you would let write code.
+- **Other programs on your PC** can talk to the server and read the folder, like any of your files.
+- **Websites in a portal** are ordinary websites. An agent that looks at them can be misled by what they say.
+- **Do not make the server reachable from outside**, for example with a tunnel or by changing the address it listens on. It has no login.
+- **Live radio and portals** contact the servers of the stations and websites. "Search" sends the recognised text to DuckDuckGo.

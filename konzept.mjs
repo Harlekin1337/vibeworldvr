@@ -6,6 +6,7 @@
 //   node konzept.mjs <map> entschieden|offen|weg-damit|hier|zeig|baue "Point"      node konzept.mjs <map>   (prints the map as text)
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { lese, nimm } from './tuer.mjs';
 export const ARTEN = ['thema', 'idee', 'frage', 'entscheidung', 'huerde'],
   WIE = ['braucht', 'passt', 'widerspricht'],
   GRENZE = 90,
@@ -202,7 +203,7 @@ export function falte(zeilen, name = 'konzept') {
     if (typeof roh === 'string') {
       if (!roh.trim()) continue;
       try {
-        v = JSON.parse(roh.replace(/^\uFEFF/, ''));
+        v = lese(roh);
       } catch {
         hinweise.push(`Zeile ${nr} ist nicht lesbar`);
         continue;
@@ -694,7 +695,7 @@ export function liesKarte(hier) {
   let l = [],
     app = null;
   try {
-    app = JSON.parse(fs.readFileSync(join(hier, 'stufe.json'), 'utf8').replace(/^\uFEFF/, ''))?.app + '.jsonl';
+    app = lese(fs.readFileSync(join(hier, 'stufe.json'), 'utf8'))?.app + '.jsonl';
   } catch {}
   try {
     l = fs
@@ -770,7 +771,7 @@ export function trage(hier, karte, schritte, { quelle = null, probe = false } = 
     quelle &&
     alt.some((z) => {
       try {
-        return JSON.parse(z).quelle === quelle;
+        return lese(z).quelle === quelle;
       } catch {
         return false;
       }
@@ -788,7 +789,7 @@ export function trage(hier, karte, schritte, { quelle = null, probe = false } = 
   }
   for (const z of alt)
     try {
-      const v = JSON.parse(z);
+      const v = lese(z);
       if (v.eins) namen.add(kennung(v.eins[1]));
     } catch {}
   const gibt = (s) => typeof s === 'string' && namen.has(kennung(s)),
@@ -868,7 +869,7 @@ export function konzept(hier) {
     } catch {}
     for (const { f } of l)
       try {
-        const v = JSON.parse(fs.readFileSync(join(ein, f), 'utf8').replace(/^\uFEFF/, ''));
+        const v = lese(fs.readFileSync(join(ein, f), 'utf8'));
         const n = NAME.test(v.karte) ? v.karte : liesKarte(hier)?.id;
         if (!n || !Array.isArray(v.schritte)) throw new Error('karte oder schritte fehlt');
         fs.renameSync(join(ein, f), join(d, 'eingang-alt', Date.now() + '-' + f));
@@ -897,7 +898,7 @@ export function konzept(hier) {
           const p = join(hier, 'projekte', k.id + '.json');
           let alt = null;
           try {
-            alt = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+            alt = lese(fs.readFileSync(p, 'utf8'));
           } catch (e) {
             if (e.code !== 'ENOENT') throw e;
           }
@@ -937,22 +938,7 @@ export function konzept(hier) {
       return true;
     }
     if (weg === '/konzept' && q.method === 'POST') {
-      if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) {
-        sende(r, 403, {});
-        return true;
-      }
-      let t = '';
-      q.on('data', (x) => {
-        t += x;
-        if (t.length > 16384) q.destroy();
-      });
-      q.on('end', () => {
-        let v;
-        try {
-          v = JSON.parse(t);
-        } catch {
-          return sende(r, 400, {});
-        }
+      nimm(q, r, 16384, (v) => {
         const k = liesKarte(hier);
         if (!k) return sende(r, 404, {});
         const gibt = (id) => k.punkte.some((p) => p.id === id);

@@ -1,0 +1,62 @@
+// Does the room really open in Chrome, and does a portal show a drawing? Skipped where there is no Chrome. PORTAL_CHROME=<path> names another one.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { bis, pruefstand, schlaf, weg } from '../werkzeug/pruefstand.mjs';
+import { chromePfad } from '../portal.mjs';
+
+const chrome = chromePfad(),
+  skip = chrome ? false : 'no Chrome found';
+let raum, browser, profil;
+before(async () => {
+  if (!skip) raum = await pruefstand();
+});
+after(async () => {
+  if (browser && browser.exitCode === null) await new Promise((r) => (browser.once('exit', r), browser.kill()));
+  await raum?.zu();
+  if (profil) await weg(profil);
+});
+const hole = async (weg) => JSON.parse((await raum.frag(weg)).text);
+
+test('the room opens and reports no error', { skip, timeout: 120000 }, async () => {
+  profil = fs.mkdtempSync(join(os.tmpdir(), 'room-chrome-'));
+  // drawn by the processor, because test machines have no graphics card
+  const schalter = [
+    '--headless=new',
+    '--no-first-run',
+    '--mute-audio',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--window-size=320,200',
+  ];
+  browser = spawn(chrome, [...schalter, `--user-data-dir=${profil}`, `http://localhost:${raum.port}/`], { stdio: 'ignore' });
+  assert.ok(await bis(async () => (await hole('/werkstatt/da')).raum, 90), 'the room does not open its line to the server');
+  await schlaf(3000);
+  const log = join(raum.ordner, 'fehler.log');
+  assert.equal(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', '');
+});
+test('a portal shows a drawing of the agent, with the files that belong to it', { skip, timeout: 60000 }, async () => {
+  const lege = (f, t) => fs.writeFileSync(join(raum.ordner, 'portale', f), t);
+  lege('plan-data.json', '{"n":1}');
+  lege(
+    'plan.html',
+    `<title>wait</title><script>fetch('plan-data.json').then((r) => r.json()).then((d) => (document.title = 'ready ' + d.n))</script>`,
+  );
+  lege('plan.json', '{"seite":"plan.html"}');
+  const p = await bis(async () => (await hole('/portale')).find((x) => x.id === 'plan' && x.titel === 'ready 1'), 40);
+  assert.ok(p, JSON.stringify(await hole('/portale')));
+  assert.equal((await raum.frag('/portale/bild/plan?n=0')).status, 200);
+});
+test('Windows: the level meter starts and reports', { skip: process.platform !== 'win32' && 'Windows only', timeout: 60000 }, async () => {
+  let text = '';
+  const r = await fetch(`http://127.0.0.1:${raum.port}/draht`, { signal: AbortSignal.timeout(50000) });
+  for await (const d of r.body) {
+    text += Buffer.from(d).toString('utf8');
+    if (/event: pegel\ndata: \[[01],/.test(text)) break;
+  }
+  assert.match(text, /event: pegel/);
+  assert.doesNotMatch(raum.klage(), /Draht:/);
+});

@@ -1,47 +1,14 @@
-// Does the little server start, hand out the room, and keep strangers out?
+// Does the little server start, hand out the room, and carry news between room and agent? Who is kept out: door.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { HIER, pruefstand } from '../werkzeug/pruefstand.mjs';
 
-const HIER = join(import.meta.dirname, '..');
-const PORT = 45880;
-let server, ordner;
-// node:http instead of fetch, because the test also has to send a foreign Host
-const frag = (weg, { method = 'GET', headers = {}, body } = {}) =>
-  new Promise((ja, nein) => {
-    const q = http.request({ host: '127.0.0.1', port: PORT, path: weg, method, headers }, (r) => {
-      let t = '';
-      r.on('data', (d) => (t += d));
-      r.on('end', () => ja({ status: r.statusCode, text: t }));
-    });
-    q.on('error', nein);
-    q.end(body);
-  });
-
-before(async () => {
-  // a copy, because the server creates its folders beside itself
-  ordner = fs.mkdtempSync(join(os.tmpdir(), 'raum-'));
-  for (const f of fs.readdirSync(HIER))
-    if (f.endsWith('.mjs') || ['public', 'projekte'].includes(f)) fs.cpSync(join(HIER, f), join(ordner, f), { recursive: true });
-  server = spawn(process.execPath, [join(ordner, 'server.mjs')], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
-  for (let i = 0; i < 50; i++) {
-    try {
-      await frag('/');
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
-  throw new Error('server does not start');
-});
-after(() => {
-  server?.kill();
-  fs.rmSync(ordner, { recursive: true, force: true });
-});
+let raum, ordner, frag;
+before(async () => ({ ordner, frag } = raum = await pruefstand()));
+after(() => raum?.zu());
 
 test('hands out the room and all of its modules', async () => {
   const stand = JSON.parse((await frag('/stand.json')).text);
@@ -52,11 +19,6 @@ test('hands out the room and all of its modules', async () => {
 test('does not hand out files beside public', async () => {
   for (const weg of ['/../server.mjs', '/%2e%2e/server.mjs', '/..%2fserver.mjs', '/eigene/..%2fserver.mjs'])
     assert.notEqual((await frag(weg)).status, 200, weg);
-});
-test('answers this computer only', async () => {
-  assert.equal((await frag('/', { headers: { host: 'example.com' } })).status, 403);
-  for (const weg of ['/leistung', '/werkstatt/da', '/werkstatt/stufe', '/portale/auf', '/konzept', '/runde/los', '/stille'])
-    assert.equal((await frag(weg, { method: 'POST', headers: { origin: 'https://example.com' }, body: '{}' })).status, 403, weg);
 });
 test('hands tasks and marks from the room to the agent', async () => {
   const runde = (...a) => execFileSync(process.execPath, [join(ordner, 'runde.mjs'), ...a], { encoding: 'utf8' });

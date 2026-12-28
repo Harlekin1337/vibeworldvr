@@ -1,0 +1,50 @@
+# Runs on every push and every pull request. The same as `node --test` on your PC.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu, windows, macos]
+        node: ['20.11', 'lts/*']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+  # what a stranger does: download the ZIP, extract it, double-click the start file
+  start-on-windows:
+    name: Start file on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          git archive --format=zip -o "$env:RUNNER_TEMP\room.zip" HEAD
+          $folder = "$env:RUNNER_TEMP\My room (1)"
+          Expand-Archive "$env:RUNNER_TEMP\room.zip" $folder
+          Start-Process cmd -ArgumentList '/c', '"Start VibeWorldVR.cmd"' -WorkingDirectory $folder
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            try { $status = (Invoke-WebRequest http://localhost:4880/ -UseBasicParsing).StatusCode } catch { continue }
+            if ($status -eq 200 -and (Test-Path "$folder\browser")) { 'The server answers and Chrome has started with its own profile.'; exit 0 }
+          }
+          "Status: $status, Chrome profile: $(Test-Path "$folder\browser")"; exit 1

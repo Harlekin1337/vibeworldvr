@@ -18,7 +18,7 @@ Die [englische README](README.md) ist ausführlicher. Roadmap und Anleitungen gi
 
 VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arbeitest. Mit der KI redest du in ihrer eigenen App, außerhalb des Raums. Sie verändert den Raum, indem sie kleine Dateien in diesen Ordner schreibt.
 
-- **Mit KI:** Du brauchst einen eigenen Agenten mit eigenem Konto, und er braucht Zugriff auf diesen Ordner. Ich habe bisher nur Claude benutzt. Die Nutzung rechnet der Anbieter deiner KI ab.
+- **Mit KI:** Du brauchst einen eigenen Agenten mit eigenem Konto, und er braucht Zugriff auf diesen Ordner. Ich habe bisher nur Claude benutzt. Die Nutzung rechnet der Anbieter deiner KI ab. So [dockt ein Agent an](docs/connect-an-agent.md) (englisch).
 - **Ohne KI:** Der Raum läuft. Du kannst dich bewegen, die eingebauten Objekte erschaffen, Musik hören und die Umgebung wechseln. Für Mindmap, Rückfragen und alles, was auf Zuruf gebaut wird, brauchst du einen Agenten.
 
 Mit deiner KI redest du in jeder Sprache, die sie versteht. Die Texte im Raum sind deutsch oder englisch, und „Suchen“ an der Uhr hört in derselben Sprache zu.
@@ -46,7 +46,7 @@ Du kannst alles um dich herum austauschen: Himmel, Boden, Licht. Beschreib einem
 
 ## Starten
 
-Installiere [Node.js](https://nodejs.org) ab Version 20.11. Unter Windows genügt dann ein Doppelklick auf `Start VibeWorldVR.cmd`. Sonst `node server.mjs` aufrufen und <http://localhost:4880> in Chrome öffnen. „Am Bildschirm ansehen“ geht ohne Brille.
+Installiere [Node.js](https://nodejs.org) ab Version 20.11 und lade dieses Projekt herunter (grüner Knopf „Code“, dann „Download ZIP“) und entpacke es. Unter Windows genügt dann ein Doppelklick auf `Start VibeWorldVR.cmd`. Sonst `node server.mjs` aufrufen und <http://localhost:4880> in Chrome öffnen. „Am Bildschirm ansehen“ geht ohne Brille.
 
 ### In der Brille, mit Virtual Desktop
 
@@ -71,7 +71,7 @@ Zeig auf die Gestalt und drück den Trigger, dann öffnet sich das Bedienfeld. W
 
 ## Mitmachen
 
-Die [Roadmap](ROADMAP.md) zeigt, was ich vorhabe, und sie kann sich ändern. Hast du eine eigene Idee, mach ein Issue auf (gern auf Deutsch), schick einen Pull Request oder forke das Projekt. Näheres steht in [CONTRIBUTING.md](CONTRIBUTING.md). Ich bin gespannt, wohin dieses Projekt führt.
+Die [Roadmap](ROADMAP.md) zeigt, was ich vorhabe, und sie kann sich ändern. Hast du eine eigene Idee, mach ein Issue auf (gern auf Deutsch), schick einen Pull Request oder forke das Projekt. Näheres steht in [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte nicht als Issue, sondern [so](SECURITY.md). Ich bin gespannt, wohin dieses Projekt führt.
 
 ## Lizenz
 

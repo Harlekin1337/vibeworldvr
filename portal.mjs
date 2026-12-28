@@ -10,6 +10,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { lese, nimm } from './tuer.mjs';
 const kurz = (s, n) =>
     String(s ?? '')
       .replace(/\s+/g, ' ')
@@ -53,7 +55,7 @@ export function liesPortale(ordner, jetzt = Date.now()) {
       const p = join(ordner, f),
         s = fs.statSync(p);
       if (s.size > 8192 || jetzt - s.mtimeMs > GILT) continue;
-      const d = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+      const d = lese(fs.readFileSync(p, 'utf8'));
       if (d.zu === true) continue;
       const o = { id: f.slice(0, -5), titel: kurz(d.titel, 60), ort: NAME.test(d.ort) ? d.ort : null, seit: Math.round(s.mtimeMs) };
       if (BILD.test(d.bild)) {
@@ -97,7 +99,20 @@ export function chromePfad() {
           p.LOCALAPPDATA && join(p.LOCALAPPDATA, w),
           p['ProgramFiles(x86)'] && join(p['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
         ]
-      : ['/usr/bin/google-chrome', '/usr/bin/chromium']),
+      : process.platform === 'darwin'
+        ? [
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+            p.HOME && join(p.HOME, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+            '/Applications/Chromium.app/Contents/MacOS/Chromium',
+            '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+          ]
+        : [
+            '/usr/bin/google-chrome',
+            '/usr/bin/google-chrome-stable',
+            '/usr/bin/chromium',
+            '/usr/bin/chromium-browser',
+            '/snap/bin/chromium',
+          ]),
   ].find((x) => x && fs.existsSync(x));
 }
 const schalter = (ordner, dicht, sprachen) => [
@@ -564,7 +579,8 @@ export function portale(
     suche = (s) => `https://duckduckgo.com/?kl=${raumsprache.jetzt === 'de' ? 'de-de' : 'wt-wt'}&kae=d&q=` + encodeURIComponent(s),
   } = {},
 ) {
-  const ordner = join(hier, 'portale'),
+  const SCHLUESSEL = randomBytes(16).toString('hex'),
+    ordner = join(hier, 'portale'),
     hoerer = new Set();
   fs.mkdirSync(ordner, { recursive: true });
   let liste = [],
@@ -599,7 +615,7 @@ export function portale(
       steht = j;
       for (const r of hoerer) r.write(`event: portale\ndata: ${j}\n\n`);
     },
-    browser = baueBrowser(hier, (f) => `http://127.0.0.1:${port}/portale/datei/${f}`, { mehr, neues: () => sende() });
+    browser = baueBrowser(hier, (f) => `http://127.0.0.1:${port}/portale/datei/${SCHLUESSEL}/${f}`, { mehr, neues: () => sende() });
   const kennt = new Map(),
     schau = () => {
       const jetzt = hoerer.size ? liesPortale(ordner) : [];
@@ -719,17 +735,17 @@ export function portale(
       }
       return true;
     }
-    // Claude's own pages: they may draw and move, but stand apart from the room (a sandbox without the room's name)
-    const f = /^\/portale\/datei\/(.+)$/.exec(weg);
+    // Claude's own pages: they may draw and move, but stand apart from the room (a sandbox without the room's name). Because they have no name, they show a key that is new with every start of the server: only the browser of the portals knows it, no other website can ask for these files
+    const f = /^\/portale\/datei\/(?:([0-9a-f]{32})\/)?(.+)$/.exec(weg);
     if (f && q.method === 'GET') {
-      if (!BEI.test(f[1])) {
+      if (f[1] !== SCHLUESSEL || !BEI.test(f[2])) {
         gib(r, 404, {});
         return true;
       }
-      fs.readFile(join(ordner, f[1]), (e, d) => {
+      fs.readFile(join(ordner, f[2]), (e, d) => {
         if (e) return gib(r, 404, {});
         r.writeHead(200, {
-          'content-type': ART[f[1].split('.').pop().toLowerCase()],
+          'content-type': ART[f[2].split('.').pop().toLowerCase()],
           'cache-control': 'no-store',
           'access-control-allow-origin': '*',
           'content-security-policy': 'sandbox allow-scripts',
@@ -739,22 +755,7 @@ export function portale(
       return true;
     }
     if ((weg === '/portale/tu' || weg === '/portale/zu' || weg === '/portale/auf' || weg === '/portale/sprache') && q.method === 'POST') {
-      if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) {
-        gib(r, 403, {});
-        return true;
-      }
-      let t = '';
-      q.on('data', (d) => {
-        t += d;
-        if (t.length > 2048) q.destroy();
-      });
-      q.on('end', async () => {
-        let d;
-        try {
-          d = JSON.parse(t);
-        } catch {
-          return gib(r, 400, {});
-        }
+      nimm(q, r, 2048, async (d) => {
         if (weg === '/portale/sprache') {
           if (/^[a-z]{2,3}$/.test(d?.sprache)) raumsprache.jetzt = d.sprache;
           return gib(r, 200, {});
@@ -778,11 +779,7 @@ export function portale(
           return gib(r, 200, {});
         }
         try {
-          schreibe(p.id, {
-            ...JSON.parse(fs.readFileSync(join(ordner, p.id + '.json'), 'utf8').replace(/^\uFEFF/, '')),
-            zu: true,
-            von: 'Gast',
-          });
+          schreibe(p.id, { ...lese(fs.readFileSync(join(ordner, p.id + '.json'), 'utf8')), zu: true, von: 'Gast' });
         } catch (e) {
           console.error('Portal', e.message);
           return gib(r, 500, {});

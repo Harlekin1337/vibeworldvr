@@ -3,6 +3,7 @@ rem Starts the room. Keep this window open while you are in it.
 rem A Chrome profile of its own in the folder "browser", so that graphics acceleration and headset are surely on.
 title VibeWorldVR
 cd /d "%~dp0"
+if not exist server.mjs (echo The other files are missing. Please extract the whole ZIP file first, then start this file from the extracted folder. & pause & exit /b 1)
 where node >nul 2>nul || (echo Node.js is missing on this PC. Please install version 20.11 or newer from https://nodejs.org & pause & exit /b 1)
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"

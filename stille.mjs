@@ -12,6 +12,7 @@
 //   node stille.mjs                                                       what stands there now
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { lese, nimm as nimmAn } from './tuer.mjs';
 import { kennung } from './konzept.mjs';
 import { melde, hoertZu } from './runde.mjs';
 const kurz = (s, n) =>
@@ -26,7 +27,7 @@ const kurz = (s, n) =>
 const ort = (h) => join(h, 'stille', 'stand.json'),
   lies = (p) => {
     try {
-      return fs.statSync(p).size > 131072 ? null : JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+      return fs.statSync(p).size > 131072 ? null : lese(fs.readFileSync(p, 'utf8'));
     } catch {
       return null;
     }
@@ -241,23 +242,8 @@ export function stille(hier) {
       return true;
     }
     if (weg !== '/stille' || q.method !== 'POST') return false;
-    if (q.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.origin)) {
-      sende(r, 403, {});
-      return true;
-    }
     // out of the room come only four things: he went in, he went out, "weiter" (not this question), "genug" (stop asking)
-    let t = '';
-    q.on('data', (x) => {
-      t += x;
-      if (t.length > 2048) q.destroy();
-    });
-    q.on('end', () => {
-      let v;
-      try {
-        v = JSON.parse(t) ?? {};
-      } catch {
-        return sende(r, 400, {});
-      }
+    nimmAn(q, r, 2048, (v) => {
       const d = liesStille(hier);
       try {
         if (typeof v.an === 'boolean') {
@@ -291,7 +277,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
     } else frei.push(rest[i]);
   try {
     if (tat === 'spiel') {
-      const l = [JSON.parse(fs.readFileSync(frei[0], 'utf8'))].flat(),
+      const l = [lese(fs.readFileSync(frei[0], 'utf8'))].flat(),
         sek = Number(frei[1]) || 12;
       for (const [i, s] of l.entries()) {
         if (i) await new Promise((r) => setTimeout(r, (s.nach ?? sek) * 1000));

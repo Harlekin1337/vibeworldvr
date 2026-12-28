@@ -5,6 +5,7 @@
 // As a hook of Claude Code (PreToolUse, matcher AskUserQuestion):  node frage.mjs --hook   reads the call from stdin. Without anybody in the headset it stays silent, and the usual dialog comes.
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { lese } from './tuer.mjs';
 const HIER = import.meta.dirname,
   RAUM = `http://127.0.0.1:${process.env.PORT ?? 4880}`,
   F = (id) => join(HIER, 'fragen', id + '.json'),
@@ -28,7 +29,7 @@ const warte = async (id, sek, solange = async () => true) => {
   const ende = Date.now() + sek * 1000;
   for (let i = 1; Date.now() < ende; i++) {
     try {
-      return JSON.parse(fs.readFileSync(A(id), 'utf8'));
+      return lese(fs.readFileSync(A(id), 'utf8'));
     } catch {}
     if (i % 25 === 0 && !(await solange())) return null;
     await schlaf(400);
@@ -48,7 +49,7 @@ const [a, b, c] = process.argv.slice(2);
 if (a === '--hook') {
   let t = '';
   for await (const d of process.stdin) t += d;
-  const h = JSON.parse(t),
+  const h = lese(t),
     fragen = h.tool_input?.questions;
   if (h.tool_name !== 'AskUserQuestion' || !Array.isArray(fragen) || !(await da()).brille) process.exit(0);
   if (fragen.some((f) => f.multiSelect || !(f.options?.length >= 2 && f.options.length <= 4))) process.exit(0); // several at once cannot be chosen in the room yet
@@ -82,13 +83,13 @@ if (a === '--hook') {
   fs.rmSync(F(b), { force: true });
   fs.rmSync(A(b), { force: true });
 } else if (a === '--gesagt') {
-  const d = JSON.parse(fs.readFileSync(F(b), 'utf8')),
+  const d = lese(fs.readFileSync(F(b), 'utf8')),
     v = d.varianten[+c];
   if (!v) throw new Error('Diese Variante gibt es nicht');
   fs.mkdirSync(join(HIER, 'antworten'), { recursive: true });
   fs.writeFileSync(A(b), JSON.stringify({ frage: d.frage, wahl: +c, titel: v.titel ?? v, weg: 'gesagt', zeit: new Date().toISOString() }));
 } else if (a && b) {
-  const d = JSON.parse(fs.readFileSync(b, 'utf8'));
+  const d = lese(fs.readFileSync(b, 'utf8'));
   await pruefe(d);
   if (!(await da()).raum) {
     console.error('Niemand im Raum');

@@ -5,6 +5,7 @@
 // Threads that belong to a place become ordinary files in `stand` (thread-….json), so that the wire, the watch and the workshop show them like any other work.
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { lese } from './tuer.mjs';
 const MIN = 60000,
   FRISCH = 15 * MIN,
   SINKT = 30 * MIN,
@@ -17,7 +18,7 @@ const MIN = 60000,
 const ZUSTAND = { working: 'arbeitet', blocked: 'offen', review_ready: 'ansehen', done: 'fertig', failed: 'gescheitert', stopped: 'ruht' };
 const lies = (p) => {
   try {
-    return fs.statSync(p).size > 65536 ? null : JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+    return fs.statSync(p).size > 65536 ? null : lese(fs.readFileSync(p, 'utf8'));
   } catch {
     return null;
   }

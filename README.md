@@ -67,36 +67,14 @@ Four environments are included, and you choose one on the start page. The defaul
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org) 20.11 or newer. There is nothing to install or build.
+1. Install [Node.js](https://nodejs.org), version 20.11 or newer, and Chrome.
+2. Download this project (green button "Code", "Download ZIP") and extract it.
+3. On Windows, double-click `Start VibeWorldVR.cmd`. Elsewhere run `node server.mjs` in the folder and open <http://localhost:4880> in Chrome.
+4. Press "View on screen" to look around without a headset.
 
-```
-node server.mjs
-```
+There is nothing else to install and nothing to build.
 
-Open <http://localhost:4880> in Chrome and press "View on screen" to look around without a headset. On Windows you can double-click `Start VibeWorldVR.cmd` instead, which does both steps.
-
-### In the headset, with Virtual Desktop
-
-The PC renders the room, and [Virtual Desktop](https://www.vrdesktop.net/) streams it to the headset. This is the only setup that has been used with a real headset (Quest 3).
-
-You need:
-
-- a Windows 10 or 11 PC with a VR-capable graphics card (mine is an RTX 2070 Super) and Chrome
-- the PC connected by cable to a 5 GHz router, and the headset on the same network
-- the Virtual Desktop app from the store of your headset. It is a paid app by another developer, US$24.99 for Quest in December 2026. "Virtual Desktop Classic" on Steam is a different product for older headsets
-- the free Streamer app from [vrdesktop.net](https://www.vrdesktop.net/) on the PC
-
-Steps:
-
-1. Start Virtual Desktop in the headset and connect to your PC.
-2. Double-click `Start VibeWorldVR.cmd` on the PC. It connects Chrome to Virtual Desktop directly, without SteamVR.
-3. Press "Enter VR".
-
-I have not tried Meta Quest Link, Steam Link or SteamVR. They may work, since the room uses standard WebXR. If you test one, please [let me know](CONTRIBUTING.md). This project is not affiliated with Virtual Desktop.
-
-### Without a PC
-
-The `public` folder also runs from any web host with https, for example GitHub Pages (a workflow is included and has to be started by hand). You open the page in the headset's browser and do not need Virtual Desktop. So far this has only run in the emulator. Mind map, questions, portals and project landmarks need the server, so they are missing there.
+**In the headset:** the PC renders the room and [Virtual Desktop](https://www.vrdesktop.net/) streams it to the headset. It is a paid app by another developer (US$24.99 for Quest in December 2026) and the only way that has been used with a real headset, a Quest 3. Connect Virtual Desktop, start the room on the PC, press "Enter VR". What you need, step by step, and what about running it without a PC: [In the headset](docs/headset.md).
 
 ### Controls
 
@@ -119,36 +97,25 @@ There is no teleporting and no motion sickness protection. If you get sick easil
 - **The quiet room** has only run in an emulated Quest 3. Its conversation rules were tried in eight conversations in which an AI played the person, never with a real one.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Environments:** only the lake has been seen in a headset. The deep sea needs about 1.4 times and the black hole 1.6 times as much graphics power.
-- **Linux:** the server and the screen view run. **macOS** is untested.
+- **Windows, Linux and macOS:** with every change, [automatic tests](https://github.com/Harlekin1337/vibeworldvr/actions/workflows/tests.yml) start the server, open the room in Chrome without a headset and show a portal.
 
 ## Connecting your AI
 
-Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md) tells it how the room works. There is no API key to enter, because the room does not call any AI service.
+Open this folder with your agent, for example Claude Code. [CLAUDE.md](CLAUDE.md) tells it how the room works. There is no API key to enter, because the room does not call any AI service. [Connect an agent](docs/connect-an-agent.md) explains in one page how any agent that can read and write files gets into the room.
 
-The guides, also for other agents: [quiet room](docs/quiet-room.md), [rounds](docs/rounds.md), [portals](docs/portals.md), [mind map](docs/concept-map.md), [hand gestures](docs/hands.md). The command names and the logs are in German. Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
+Claude is a product of Anthropic, and this project is not affiliated with Anthropic.
 
 ## Privacy
 
-- The server only accepts connections from your own PC.
+- The server only accepts connections from your own PC, and in the browser only from the room itself. What is protected and what is not: [SECURITY.md](SECURITY.md).
 - `gast.json` stores where you are in the room and where you look. The `.log` files store frame rates and errors. Both stay in this folder, and git ignores them.
 - On Windows, `draht.ps1` measures how loud the app using your microphone is, so that the companion can move while your AI speaks. It does not record or send audio. If you do not want that, delete the file.
 - `du/about-me.md`, if your agent keeps it, stays in this folder too. But an agent that runs on a company's servers reads it there, like everything you tell it.
 - Portals open websites in a separate Chrome profile without your logins. "Search" recognises speech on your PC and sends the resulting text to DuckDuckGo.
 
-## Code
-
-| Folder | |
-|---|---|
-| `public/kern` | the room. `raum.js` is the entry point, `umgebung` contains the environments |
-| `public/vendor` | Meta's Immersive Web SDK with three.js |
-| `blood` | the particle simulation, written in [Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly |
-| `werkzeug` | scripts that generate the raven, the lion and the nebula |
-
-Most names in the code are German, the comments are English. `node --test` runs the tests.
-
 ## Contributing
 
-The [roadmap](ROADMAP.md) lists what I have in mind, and it can change. If you have an idea of your own, open an issue, send a pull request or fork the project. [CONTRIBUTING.md](CONTRIBUTING.md) has the details. I'm curious where this goes.
+The [roadmap](ROADMAP.md) lists what I have in mind, and it can change. If you have an idea of your own, open an issue, send a pull request or fork the project. [CONTRIBUTING.md](CONTRIBUTING.md) has the details, also on how the code is laid out. I'm curious where this goes.
 
 ## Licence
 
