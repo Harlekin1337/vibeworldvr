@@ -428,12 +428,17 @@ export function oeffne(hier, id, ding) {
 const gesehen = new Map();
 export function sammle(hier, seit = 0) {
   let neu = false;
-  const l = alleRaeume(hier),
+  const da0 = new Set([...namen(join(hier, 'konzept'), '.jsonl'), ...namen(join(hier, 'projekte'), '.json')]);
+  /* first the maps, then the rooms: a new room writes its own file first, so its map is never taken for one without a room */ const l =
+      alleRaeume(hier),
     nach = new Map(l.map((r) => [r.map, r])),
     app = lies(join(hier, 'stufe.json'))?.app;
-  for (const n of new Set([...namen(join(hier, 'konzept'), '.jsonl'), ...namen(join(hier, 'projekte'), '.json')])) {
+  for (const n of da0) {
     if (nach.has(n)) continue;
-    const pr = lies(join(hier, 'projekte', n + '.json')),
+    if (Date.now() - zeit(P(hier, n)) < 5000 && !liesRaum(hier, n)) continue;
+    /* its file is being written at this moment. One that stays broken gets a new door */ const pr = lies(
+        join(hier, 'projekte', n + '.json'),
+      ),
       k = karteVon(hier, { map: n }),
       t = new Date(Math.max(zeit(join(hier, 'konzept', n + '.jsonl')), zeit(join(hier, 'projekte', n + '.json')))).toISOString();
     const id = fs.existsSync(P(hier, n)) ? frei(hier, n) : n;
