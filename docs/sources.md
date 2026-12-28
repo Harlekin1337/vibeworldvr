@@ -37,3 +37,12 @@ Pages are drawn away from the main thread and reach the graphics card in strips,
 ## Limits
 
 Scanned pages without a text layer can be seen, but no paragraph in them can be touched. PDFs load up to 400 pages. Links stand there as sheets and open as portals. There is no server on the version that runs on the headset alone, so there are no sources there.
+
+## Looking for studies
+
+"Find me studies on sleep and memory", or the words "Look for studies" above the sources: up to six papers from [OpenAlex](https://openalex.org) appear as sheets, usually only the abstract. Papers without an abstract and withdrawn papers are left out. Where OpenAlex names a free PDF, "Get the full text" brings it in. The next search clears away finds nobody used.
+
+- `papiere.mjs` asks OpenAlex from the little server, so it works with every AI program and without one. An AI only suggests the search words (field `search` in its answer), and only right after the visitor asked for studies.
+- A few searches a day work without a key. For more, open `http://localhost:4880/papersuche.html` and paste a [free key](https://help.openalex.org/api/authentication/). It is stored in `openalex-schluessel.txt` next to `server.mjs`, is ignored by git, and no address gives it back.
+- What leaves the computer: the search words and the key, to OpenAlex, and for a full text the request to the site that holds the PDF. PDFs come over https only, up to 25 MB, never from addresses inside the local network.
+- Tests: `test/papers.test.mjs`, against a small stand-in for the service.

@@ -1211,6 +1211,17 @@ export function baueLandschaft(szene, klang = null, draht = null, { server = tru
 
   const api = {
     nimm,
+    ziele: () =>
+      offen && da > 0.5
+        ? liste
+            .filter((x) => x.id && x.d.name)
+            .map((x) => ({
+              id: x.id,
+              name: x.d.name,
+              wo: (v) => inWelt(ortVon(x, _a), v),
+              ...(wahl && x.id === wahl.id ? { jetzt: true } : {}),
+            }))
+        : [],
     sage: (text, id = null) => {
       const x = id ? finde(id) : wahl;
       if (x) wahl = x;

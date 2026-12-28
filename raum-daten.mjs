@@ -591,7 +591,7 @@ const ortDazu = (w) =>
   `\n  Er zeigt dabei auf „${kurz(w.title, 60)}“ (${w.file}), Seite ${w.page}${w.text ? `, diese Stelle:\n  > ${kurz(w.text, 1200)}` : ''}${w.before ? `\n  Davor steht: ${w.before}` : ''}${w.after ? `\n  Danach steht: ${w.after}` : ''}${w.whole ? `\n  Auf der Seite steht: ${w.whole}` : ''}\n  Mit „das“ oder „hier“ meint er diese Stelle.`;
 export function alsAuftrag(
   r,
-  { rolle = null, verwandte = [], karte = '', neu = null, satz = null, gespraech = [], ordner = '', stil = [] } = {},
+  { rolle = null, verwandte = [], karte = '', neu = null, satz = null, gespraech = [], ordner = '', stil = [], begleiter = [] } = {},
 ) {
   const fremd = r.origin,
     wer = (x) =>
@@ -646,6 +646,7 @@ export function alsAuftrag(
     );
   } else if (r.questions?.length) z.push('', 'Startfragen: ' + r.questions.join(' '));
   if (stil.length) z.push('', ...stil);
+  z.push(...begleiter);
   if (gespraech.length) z.push('', '## Zuletzt gesagt', ...gespraech.map(wort));
   if (karte) z.push('', '## Die Karte', karte.trim());
   for (const v of verwandte)

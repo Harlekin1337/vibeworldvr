@@ -149,7 +149,7 @@ void main(){ float da=wie.x; if(da<=.002){ gl_Position=vec4(0.,0.,9.,1.); f=vec3
   float rot=wie.z, bl=art.z; vec3 holz=mix(vec3(1.,.70,.36),vec3(1.,.80,.56),y), bluete=mix(vec3(1.,.60,.34),mix(vec3(1.,.62,.66),vec3(.86,.72,1.),smoothstep(.5,1.,rot)),smoothstep(0.,.55,rot)); vec3 farbe=mix(holz,bluete,bl);
   float fun=.72+.28*sin(zeit*(.5+art.w*1.7)+ph*5.), h=mix(.34,.52*fun,bl)*(.62+1.25*pu*(.35+.65*y))+spitze*1.6; lege(hin*l+mitte,art.y*platz.z,farbe*h*k*teil,1.); }`;
 
-export async function baueMusikraum(maler, szene, { klang = null, musik = null, ordner = './welten/musik/', schrift = true } = {}) {
+export async function baueMusikraum(maler, szene, { klang = null, musik = null, ordner = './welten/musikraum/', schrift = true } = {}) {
   const gruppe = new THREE.Group();
   gruppe.name = 'musikraum';
   gruppe.visible = false;
@@ -678,7 +678,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
         uniforms: { t: { value: t }, da: { value: 0 } },
         vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
         fragmentShader:
-          'varying vec2 u; uniform sampler2D t; uniform float da; void main(){ vec4 c=texture2D(t,u); float h=min(.55,textureLod(t,u,4.5).a*1.5); gl_FragColor=vec4(c.rgb*c.a,max(c.a,h))*da; }',
+          'varying vec2 u; uniform sampler2D t; uniform float da; void main(){ vec4 c=texture2D(t,u); float h=min(.60,textureLod(t,u,4.5).a*2.3); gl_FragColor=vec4(c.rgb*c.a,max(c.a,h))*da; }',
       }),
     );
     m.frustumCulled = false;
@@ -728,7 +728,8 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     });
     brett.t.needsUpdate = true;
   };
-  let titelZeit = 0;
+  let titelZeit = 0,
+    folgt = true;
   const sage = (gross, klein) => {
     if (!titel) return;
     const { x, k, dichte: d } = titel;
@@ -738,8 +739,8 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     x.fillStyle = '#fff6ea';
     x.font = `600 ${0.082 * d}px ${SCHRIFT}`;
     x.fillText(gross, k.width / 2, k.height * 0.3);
-    x.fillStyle = '#d9d5e6';
-    x.font = `400 ${0.052 * d}px ${SCHRIFT}`;
+    x.fillStyle = '#f4eef8';
+    x.font = `500 ${0.055 * d}px ${SCHRIFT}`;
     x.fillText(klein, k.width / 2, k.height * 0.74);
     titel.t.needsUpdate = true;
     titelZeit = 3.2;
@@ -1057,12 +1058,6 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
     fortschritt: 0,
     platz: 63 * W,
     sichern: false,
-    get radius() {
-      return R;
-    },
-    get mitte() {
-      return hoehe;
-    },
     get zu() {
       return zuK >= 1;
     },
@@ -1141,7 +1136,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
           u.rausch.value = rauschBild();
           u.wellen.value = wellenBild();
           u.karte.value = t;
-          api.fortschritt = 0.6;
+          api.fortschritt = ton?.da ? 1 : 0.6;
         } catch (e) {
           geladen = false;
           throw e;
@@ -1254,7 +1249,7 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
           const lo_ = Math.min(th, hd.th),
             hi = Math.max(th, hd.th),
             tempo = z.z?.schwung?.length?.() ?? 0.5;
-          if (hi - lo_ < 4 && tempo > 0.1)
+          if (hi - lo_ < 4 && tempo > 0.05)
             for (let i = Math.max(0, Math.ceil(lo_)); i <= Math.min(S - 1, Math.floor(hi)); i++)
               if (i > lo_ && i <= hi) {
                 klinge(i, stimme, klemm(0.28 + tempo * 0.42), { neu: true, wann: Math.abs(i - hd.th) * 0.012 });
@@ -1491,14 +1486,17 @@ export async function baueMusikraum(maler, szene, { klang = null, musik = null, 
       // ---- the harp: as high as he holds his head, and it comes along when he walks
       if (!api.drin) {
         hm.set(0, 0, 0);
+        folgt = true;
         kopf = lo.y - hebe;
         begruesst = false;
       } else {
         const x = lo.x - hm.x,
           z = lo.z - hm.z,
           w = Math.hypot(x, z);
-        if (w > 0.28) {
-          const k = (1 - 0.28 / w) * (1 - Math.exp(-dt * 3.2));
+        if (w > 0.28) folgt = true;
+        else if (w < 0.03) folgt = false;
+        /* leaning over leaves the harp where it is, walking takes it along until he stands in its middle again */ if (folgt) {
+          const k = 1 - Math.exp(-dt * 3.2);
           hm.x += x * k;
           hm.z += z * k;
         }

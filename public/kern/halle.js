@@ -137,8 +137,11 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         // the map: a plane well behind the arch, so that the points shift when one moves
         vec3 A=(innen*vec4(auge,1.)).xyz, B=(innen*vec4(w,1.)).xyz-A; vec2 q=(A+B*((-weite-A.z)/min(B.z,-.001))).xy; for(int i=0;i<${STERNE};i++){ vec4 k=sterne[i]; if(k.z<.01) continue; vec2 e=q-k.xy; float l=dot(e,e), g=k.z*k.z; vec3 f=mix(vec3(1.,.74,.46),vec3(1.,.95,.88),k.w); c+=f*(exp(-l*900./g)*1.9+exp(-l*70./g)*.16)*(.82+.18*sin(zeit*1.1+float(i)*2.)); vec2 e2=vec2(q.x-k.x,q.y+k.y-.0+1.15); c+=f*exp(-(e2.x*e2.x*260.+e2.y*e2.y*9.)/g)*.10; }
         // the quiet room behind it: dusk over a last ember, and the one light
-        if(ruhe>.5){ float el=v.y, e=abs(el); vec3 q=mix(vec3(.045,.036,.105),vec3(.30,.105,.075),exp(-e*6.)); q=mix(q,vec3(.055,.030,.050),unten?.55:0.); vec2 o=q.xy*0.+(A+B*((-weite*1.6-A.z)/min(B.z,-.001))).xy-vec2(0.,.62); float l=length(o); q+=vec3(1.,.66,.34)*(smoothstep(.115,.085,l)*.95+exp(-l*5.)*.16); if(unten) q+=vec3(.50,.22,.10)*exp(-o.x*o.x*14.)*(.22+.10*rs(vec2(o.x*3.,v.y*60.+zeit*.3)))*exp(-e*2.); c=q; }
-        c*=mix(1.,.50,smoothstep(.05,-.55,p.y)*(1.-ruhe)); // the name stands there
+        // the music room behind it
+        if(ruhe>1.5){ vec2 o=(A+B*((-weite*1.6-A.z)/min(B.z,-.001))).xy; float el=v.y, e=abs(el), b=.035+.085*rs(vec2(o.x*1.9+4.,1.))+.030*rs(vec2(o.x*7.,5.)); vec3 q=mix(vec3(.50,.23,.17),vec3(.115,.060,.200),smoothstep(0.,.42,e+.05*rs(vec2(o.x*1.2+zeit*.02,e*9.)))); q+=vec3(.06,.26,.30)*pow(rs(vec2(o.x*5.,zeit*.06)),2.)*smoothstep(.09,.26,e)*exp(-e*2.4); q=mix(q,vec3(.105,.060,.130),smoothstep(b+.006,b-.006,e)*.86);
+          if(unten){ q=q*.52+vec3(.02,.010,.035); q*=.90+.20*rs(vec2(o.x*3.,v.y*70.+zeit*.3)); float s=(fract(o.x/.19)-.5)*.19; q+=vec3(1.,.70,.58)*(exp(-s*s*26000.)*.75+exp(-s*s*900.)*.07)*smoothstep(.05,.22,e); } c=q; }
+        else if(ruhe>.5){ float el=v.y, e=abs(el); vec3 q=mix(vec3(.045,.036,.105),vec3(.30,.105,.075),exp(-e*6.)); q=mix(q,vec3(.055,.030,.050),unten?.55:0.); vec2 o=q.xy*0.+(A+B*((-weite*1.6-A.z)/min(B.z,-.001))).xy-vec2(0.,.62); float l=length(o); q+=vec3(1.,.66,.34)*(smoothstep(.115,.085,l)*.95+exp(-l*5.)*.16); if(unten) q+=vec3(.50,.22,.10)*exp(-o.x*o.x*14.)*(.22+.10*rs(vec2(o.x*3.,v.y*60.+zeit*.3)))*exp(-e*2.); c=q; }
+        c*=mix(1.,.50,smoothstep(.05,-.55,p.y)*max(1.-ruhe,0.)); // the name stands there
         c=mix(c,vec3(.0015,.002,.005),fremd); // what stands behind this one draws itself (welten): here is only the dark it needs
         c*=.92+.42*nah; c+=(f3*.6+.18)*exp(-abs(rand)*62.)*(.20+.30*nah)*in_; vec3 hof=normalize(f1+f2*.7+f3*.35+.02)*.55; float h=exp(-max(rand,0.)*8.5)*(.20+.14*nah)*step(-H,p.y+.0)*smoothstep(.29,.10,max(d,0.)); 
         float puls=.80+.20*sin(zeit*1.6), rf=ruf.w*puls; c=mix(c,ruf.rgb*1.2,rf*exp(-abs(rand)*40.)*in_*.9); hof=mix(hof,ruf.rgb,ruf.w); h=max(h,rf*exp(-max(rand,0.)*13.)*.72*step(-H,p.y)*smoothstep(.29,.10,max(d,0.)));
@@ -387,7 +390,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       F.forEach((f, j) => w[f].value.set(...st[j]));
       w.kraft.value = st[6] * 1.15;
       w.polar.value = st[7];
-      w.ruhe.value = r.type === 'quiet' ? 1 : 0;
+      w.ruhe.value = r.type === 'quiet' ? 1 : r.type === 'music' ? 2 : 0;
       w.sterne.value.forEach((s, j) => {
         const x = r.stars[j];
         if (x) s.set(x[0] * 0.62, x[1] * 0.5 + 0.62, 0.55 + 0.6 * x[2], x[3]);
@@ -1253,6 +1256,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         presets: Array.isArray(x?.presets) ? x.presets : [],
         now: x?.now ?? null,
         hoert: !!x?.hoert,
+        companion: x?.companion ?? null,
         talk: x?.talk ?? null,
         /* what was last said in the open room (gespraech.js) */ rooms: Array.isArray(x?.rooms) ? x.rooms : [],
       };

@@ -1,0 +1,10 @@
+{
+  "format": "companion/1",
+  "kind": "companion",
+  "name": "Rabe",
+  "shape": "rabe",
+  "role": "researcher",
+  "manner": "Wach und knapp. Zeigt lieber hin, als lange zu erklären.",
+  "by": "VibeWorldVR",
+  "license": "MIT"
+}

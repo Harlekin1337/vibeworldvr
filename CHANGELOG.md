@@ -2,6 +2,13 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 28 December 2026, 0.9.2
+- **Companions** come along into every room. Call the raven or the orb, send it away, let it point at something, or put two to four of them together as a team. [Companions](docs/companions.md).
+- What you ask them to remember holds in all rooms. They keep only your own words, at most 40 sentences, and you can take them back.
+- **Looking for studies:** in the study room, "Find me studies on ..." brings up to six papers from OpenAlex, an open index. [How it works, and what leaves your PC](docs/sources.md#looking-for-studies).
+- Fixed: hands and controllers were painted over in the white room, the universe, the music room and the quiet room.
+- Fixed: the question in the quiet room stands in the right place.
+
 ## 28 December 2026, 0.8.9
 - Five doors from the start: the lake, the universe, and three new rooms. If you update, they appear once beside your own rooms, at most five doors in all. The rest is in the list, and you can put any of them away.
 - **Study room:** your PDFs, texts, tables and pictures as readable pages. You ask about a paragraph, and a quotation lights up only if the words really stand in the source. [Sources](docs/sources.md).

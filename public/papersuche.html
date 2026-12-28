@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Papersuche · VibeWorldVR</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #05080e;
+        color: #f3ead9;
+        font:
+          400 17px/1.55 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(560px, calc(100% - 40px));
+        padding: 32px 0;
+      }
+      h1 {
+        font-weight: 600;
+        font-size: 28px;
+        margin: 0 0 8px;
+      }
+      ol {
+        padding-left: 1.2em;
+        margin: 20px 0;
+      }
+      li {
+        margin: 8px 0;
+      }
+      a {
+        color: #ffc48a;
+      }
+      .leise {
+        color: #b9ad9c;
+        font-size: 15px;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 20px 0 10px;
+      }
+      input {
+        flex: 1;
+        min-width: 220px;
+        font: inherit;
+        color: #fff6ea;
+        background: #0b121d;
+        border: 1px solid #ffb87055;
+        border-radius: 999px;
+        padding: 12px 18px;
+        outline: none;
+      }
+      input:focus {
+        border-color: #ffc48a;
+      }
+      button {
+        font: 500 15px/1 inherit;
+        font-family: inherit;
+        color: #f7ead9;
+        background: #0d1522;
+        border: 1px solid #ffb87066;
+        border-radius: 999px;
+        padding: 14px 20px;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        background: #2a2118;
+        border-color: #ffc48a;
+        outline: none;
+      }
+      #sagt {
+        min-height: 1.6em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="titel"></h1>
+      <p id="worum"></p>
+      <ol id="weg"></ol>
+      <form id="f"><input id="key" type="password" maxlength="200" autocomplete="off" spellcheck="false" /><button id="los"></button></form>
+      <p id="sagt" role="status"></p>
+      <p class="leise" id="fuss"></p>
+      <button id="weg_" hidden></button>
+    </main>
+    <script type="module" src="./kern/papersuche.js"></script>
+  </body>
+</html>

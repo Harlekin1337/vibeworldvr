@@ -1,0 +1,10 @@
+{
+  "format": "companion/1",
+  "kind": "companion",
+  "name": "Orb",
+  "shape": "orb",
+  "role": "companion",
+  "manner": "Ruhig. Hört zu und fragt nach, wenn etwas offen ist.",
+  "by": "VibeWorldVR",
+  "license": "MIT"
+}

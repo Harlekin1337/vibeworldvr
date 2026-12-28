@@ -28,6 +28,7 @@ import { baueHeben } from './heben.js';
 import { baueVorlesen } from './vorlesen.js';
 import { baueWelten } from './welten.js';
 import { baueQuellen } from './quellen.js';
+import { baueBegleiter } from './begleiter.js';
 import { baueKern } from './kern.js';
 import { baueFlug } from './flug.js';
 import { baueOrte } from './orte.js';
@@ -158,6 +159,12 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         { melde: (d) => fetch('./leistung', { method: 'POST', body: JSON.stringify(d) }).catch(() => {}) },
       ),
     );
+  const begleiter = await werk.teil('begleiter', baueBegleiter, [ki, halle, hinweis], () =>
+    baueBegleiter(
+      { ki, halle, hinweis, klang },
+      { melde: (d) => fetch('./leistung', { method: 'POST', body: JSON.stringify(d) }).catch(() => {}) },
+    ),
+  );
   zeiger.auf.zieh = gehen.zieh;
   let gewaermt = !!erbe,
     sorte = null,
@@ -195,9 +202,10 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       vorlesen: (x) => vorlesenTun(x),
       heben: (x) => hebenTun(x),
       dabei: (x) => dabeiTun(x),
+      team: begleiter.menue,
       gestalt: (n) => {
-        ki.wechsle(n);
-        if (!inRaum({ shape: n })) merke('gestalt', n);
+        begleiter.waehle(n);
+        merke('gestalt', n);
         freude = 1;
       },
       raeume: {
@@ -207,7 +215,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           halle.setze(true);
         },
       },
-      ist: (n) => ki.gestalt === n,
+      ist: (n) => begleiter.ist(n),
       sorte: (s) => {
         if (s) {
           sorte = s === sorte ? null : s;
@@ -374,7 +382,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   let hebenAn = lies('heben', '1') === '1',
     stillDabei = lies('dabei-still', '0') === '1',
     oehrchen = '',
-    rechts = false;
+    rechts = false,
+    seinPlatz = 0;
   const heben = baueHeben({ ohr: gespraech });
   // reading aloud: on as soon as the voice is installed, unless he has switched it off. Lifting the wrist, the pause and leaving the room all silence it at once, so the ear never hears the room's own voice
   const vorlesen = baueVorlesen(musik, { gestalt: () => ki.gestalt });
@@ -394,7 +403,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     return liestVor();
   };
   // the being comes along into every room he wants it in. Until he chooses, it is there everywhere except in the quiet room, which is meant to be empty
-  const dabei = () => halle.jetzt?.look?.company ?? (stille.an ? stillDabei : true),
+  const dabei = () => begleiter.da ?? halle.jetzt?.look?.company ?? (stille.an ? stillDabei : true),
     GESTALT = new Set(['ki']);
   const hebenTun = (x) => {
     if (x !== undefined) {
@@ -407,7 +416,10 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   const dabeiTun = (x) => {
     if (x !== undefined) {
       const r = halle.jetzt;
-      if (r) {
+      if (x) begleiter.ruf();
+      else begleiter.weg();
+      if (r?.guest) return x;
+      /* a room from somebody else stays as it came */ if (r) {
         r.look.company = x;
         inRaum({ company: x });
       } else if (stille.an) {
@@ -445,6 +457,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         stille.setze(true);
       },
     }, // he looks at the map of a quiet room: the way back into the quiet
+    begleiter.funke,
     {
       id: 'threads',
       name: 'Threads',
@@ -535,6 +548,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           : T('Tippe an der Uhr auf „Sprechen“.');
   // going into the quiet room: whatever is open or under way comes to an end first; music and lake grow quiet, the settings of the visitor stay as they are
   stille.aufWechsel = (an) => {
+    begleiter.still(an);
     if (an) {
       if (menue.offen) menue.schliesse();
       threads.schliesse();
@@ -549,6 +563,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   gespraech.wo = () => quellen.wo;
   gespraech.platz = (o) => quellen.platz(o);
   quellen.fragen = () => gespraech.sprich();
+  quellen.sage = (t) => gespraech.sag(t);
   zuruf.gelernt.unshift((t) => quellen.satz(t));
   // flown to the view over the map only where the map is what he sees: not at the doors, not in a world of its own, not in the quiet, not among his sources
   karte.frei = () =>
@@ -591,7 +606,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   halle.aufBetreten = (r) => {
     if (!r) return;
     const s = ort.stimmungen.includes(r.look?.mood) ? r.look.mood : lies('stimmung', 'nacht'),
-      g = NAMEN.includes(r.look?.shape) ? r.look.shape : lies('gestalt', 'orb');
+      g = begleiter.gestalt ?? (NAMEN.includes(r.look?.shape) ? r.look.shape : lies('gestalt', 'orb'));
     if (ort.stimmungen.includes(s) && s !== stimmung) {
       stimmung = halle.stimmung = s;
       ort.stimme(s);
@@ -631,21 +646,35 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     return r ? () => halle.betritt(r.id) : null;
   });
   // while a landscape stands there, its own sentences come first ("Jahr 7", "Strom auf 80"); a question that is said there goes to the AI together with what is being pointed at
-  zuruf.gelernt.unshift((t) =>
-    !landschaft.offen || stille.an
-      ? null
-      : SAETZE.landschaftZu?.test(t)
-        ? () => landschaft.zu()
-        : SAETZE.landschaftFrage?.test(t)
-          ? () => landschaft.frage(landschaft.wahl, t)
-          : landschaft.satz(t)
-            ? () => {}
-            : null,
+  zuruf.gelernt.unshift(
+    (t) =>
+      quellen.vor(t) ??
+      (!landschaft.offen || stille.an
+        ? null
+        : SAETZE.landschaftZu?.test(t)
+          ? () => landschaft.zu()
+          : SAETZE.landschaftFrage?.test(t)
+            ? () => landschaft.frage(landschaft.wahl, t)
+            : landschaft.satz(t)
+              ? () => {}
+              : null),
   );
   zuruf.gelernt.unshift((t) => {
     const f = fuehrung.befehl(t);
     return f && (() => (SAETZE.ende.test(t.toLowerCase()) || SAETZE.nein.test(t.toLowerCase()) ? f() : imBauen(f)));
   }); // "führ mich herum", "weiter", "stopp"
+  zuruf.gelernt.unshift((t) => begleiter.befehl(t));
+  // what can be shown here: a world says it itself (ziele), on the lake it is the places
+  begleiter.quellen.push(
+    () => (welten.drin ? (welten.welt[welten.art].ziele?.() ?? []) : null),
+    () => {
+      const da = teil.quellen?.da,
+        l = [...(da ? (teil.quellen.ziele?.() ?? []) : []), ...(landschaft.ziele?.() ?? [])];
+      return da || l.length ? l : null;
+    },
+    () => (stille.an || werkstatt.stufen?.stufe === 'konzept' ? [] : null),
+    () => orte.orte.map((o) => ({ id: o.id, name: o.name, wo: (v) => v.copy(orte.platz(o.id).licht) })),
+  );
   // what the flat right hand (or B, Y) stops or closes: the first entry that can be stopped now. New ones go in front.
   // nurHand: the controller keeps B and Y there for what they did before (sinking, closing the portal it points at)
   const halte = [
@@ -717,6 +746,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         threads,
         hinweis,
         musik,
+        begleiter,
       },
       () => !!api.schritt?.echt,
     );
@@ -1087,6 +1117,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     },
     /* in the white room the watch speaks of the rooms, not of the threads */ raus = [
       sprechen,
+      begleiter.funke,
       { id: 'modus', name: T('Karte'), da: () => !!halle.jetzt && stille.daten.gehalten.length > 0, tu: () => tun.stufe('konzept') },
       { id: 'raeume', name: T('Verlassen'), tu: () => (halle.jetzt ? kern.haken.weiss() : stille.setze(false)) },
       {
@@ -1106,6 +1137,26 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   // frame rate: shown in the menu, and written down by the server every five seconds while the headset is on
   // (the middle and the slowest picture times tell apart a card that is too slow from a clock that ticks too coarsely)
   // what the headset really sends for each hand: written once at every change, so that hands passed on as controllers can be told apart
+  // the models of the controllers are solid, and solid things are drawn first: every world with a shell of its own (the doors, the universe, the music, the quiet) then painted over them. So they are drawn after all of that. Their materials arrive late and change with the controller, so it is looked at again and again
+  let koerperUhr = 1;
+  const fest = new WeakSet(),
+    koerperVorn = (dt) => {
+      if ((koerperUhr += dt) < 0.5) return;
+      koerperUhr = 0;
+      welt.player.traverse((o) => {
+        if (!o.isMesh || o.renderOrder === 88) return;
+        const l = Array.isArray(o.material) ? o.material : [o.material];
+        if (l.some((m) => !m || m.isShaderMaterial || (m.transparent && !fest.has(m)))) return;
+        o.renderOrder = 88;
+        for (const m of l)
+          if (!m.transparent) {
+            fest.add(m);
+            m.transparent = true;
+            m.depthWrite = true;
+            m.needsUpdate = true;
+          }
+      });
+    };
   let eingabeAlt = '',
     eingabeUhr = 0;
   const meldeEingabe = (dt) => {
@@ -1150,7 +1201,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
                   : imBauen(() => fuehrung.beginne(d.fuehre))
                 : d.geste
                   ? ki.geste?.(d.geste) !== false && !!ki.geste
-                  : zeigeOrt(d.auf);
+                  : begleiter.zeig(d.auf) || zeigeOrt(d.auf);
       fetch('./leistung', {
         method: 'POST',
         body: JSON.stringify({
@@ -1260,6 +1311,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       halle,
       kern,
       welten,
+      begleiter,
       portal,
       zuruf,
       gespraech,
@@ -1319,6 +1371,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     } // drawing both eyes together needs its own version of every program
     zeiger.lies(dt, imVR);
     meldeEingabe(dt);
+    if (imVR) koerperVorn(dt);
     karte.haende = haende;
     haende.zoomFrei =
       kern.zweiHaende ||
@@ -1374,9 +1427,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
             klang.auf();
           }
         } else if (!halle.an) {
-          const n = ordne();
-          ki.wechsle(n);
-          if (!inRaum({ shape: n })) merke('gestalt', n);
+          tun.gestalt(ordne());
         }
       }
     freude = Math.max(0, freude - dt * 0.25);
@@ -1405,7 +1456,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           ? raus.filter((p) => !p.da || p.da())
           : [
               ...kern.funken,
-              ...(welten.drin ? schnell.filter((p) => ['suchen', 'threads', 'menue'].includes(p.id)) : schnell).filter(
+              ...(welten.drin ? schnell.filter((p) => ['suchen', 'begleiter', 'threads', 'menue'].includes(p.id)) : schnell).filter(
                 (p) => !p.da || p.da(),
               ),
             ].slice(0, 6),
@@ -1429,7 +1480,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     imAnruf = lage.anruf;
     if (vorlesen.spricht && (imAnruf /* the call would hear the room talk */ || gespraech.hoert || halle.an || kern.offen || uhr.offen))
       vorlesen.halt();
-    vorlesen.bild(dt, ki.ki.mitte);
+    vorlesen.bild(dt, stille.an && !dabei() ? stille.ki.m.position : ki.ki.mitte);
     uhr.hoert = gespraech.hoert ? 0.2 + 0.8 * zuruf.laut : 0;
     {
       const o = gespraech.hoert && gespraech.art === 'hoert' ? 'ja' : '';
@@ -1491,19 +1542,28 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     });
     if (welten.drin !== rechts) {
       rechts = welten.drin;
-      ki.ki.blickrichtung = Math.atan2(-blick.x, -blick.z);
+      seinPlatz = Math.atan2(-blick.x, -blick.z) + (rechts ? 0.74 - (welten.welt[welten.art].platz ?? 0.74) : 0);
+      ki.ki.blickrichtung = seinPlatz;
       ki.ki.nurRechts = rechts;
-      ki.ki.platz = welten.welt[welten.art]?.platz;
       ki.sofort(ki.gestalt);
       if (rechts) ki.neben(gast);
     }
-    if (rechts && !hoer.fest && { orb: 1, galaxie: 1, schwarm: 1 }[ki.gestalt]) {
-      const w = ki.ki.blickrichtung - (welten.welt[welten.art]?.platz ?? 0.66),
+    if (rechts && Math.hypot(ki.ki.stand.x - gast.x, ki.ki.stand.z - gast.z) < 1.5) ki.ki.blickrichtung = seinPlatz;
+    /* as long as he has not walked away from there */ if (rechts && !hoer.fest && { orb: 1, galaxie: 1, schwarm: 1 }[ki.gestalt]) {
+      const w = ki.ki.blickrichtung - 0.66,
         r = ki.gestalt === 'orb' ? 1.45 : 2.3;
       hoer.fest = (hoer.platz ??= new V()).set(gast.x - Math.sin(w) * r, gast.y - 0.16, gast.z - Math.cos(w) * r);
     }
     /* in the universe the ladder of sizes stands on his left, so the being waits on the right */ hoer.blick = blick;
     hoer.reise = flug.reise;
+    begleiter.bild(dt, {
+      gast,
+      blick,
+      weiss: halle.an,
+      menue: menue.offen,
+      da: !halle.an && dabei(),
+      holt: holen.laeuft || spielen.laeuft,
+    });
     lebe(dt);
     holen.bild(dt, {
       gast,
@@ -1641,6 +1701,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       uebernimm(r) {
         kern.uebernimm(r.kern);
         huete();
+        if (r.begleiter !== begleiter) begleiter.uebernimm(r.begleiter);
         if (r.karte && r.karte !== karte) karte.uebernimm(r.karte);
         if (r.stille !== stille) stille.uebernimm(r.stille);
         if (r.halle && r.halle !== halle) halle.uebernimm(r.halle);

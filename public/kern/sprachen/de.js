@@ -11,6 +11,30 @@ export const worte = {
   'Salt flat (the example to copy)': 'Salzebene (das Beispiel zum Kopieren)',
 };
 export const saetze = {
+  // the companion: its names, calling it, sending it away, pointing (group 1 = at what), teams (group 1 = the name), remembering
+  begleiter: {
+    wer: { rabe: /^(?:kolk)?raben?$/, loewe: /^löwen?$/, orb: /^orb$/, galaxie: /^galaxie$/, schwarm: /^schwarm$/ },
+    irgendwer: /^(?:begleiter|ki|dich|claude)$/,
+    ruf: [
+      /^(?:bitte )?(?:hole?|rufe?|bringe?|gib)(?:\s+(?:mir|mal|bitte|doch|her))*\s+(?:(?:den|die|das|meinen?)\s+)?([\p{L}]+)(?:\s+(?:her|herbei|hierher|zu mir|bitte|mal))*$/iu,
+      /^(?:(?:du|hey|hallo)[, ]+)?([\p{L}]+)[, ]+(?:bitte |mal )*komm(?:\s+(?:bitte|mal|her|hierher|mit|zu mir))*$/iu,
+      /^komm(?:\s+(?:bitte|mal|her|hierher|zu mir))*[, ]+([\p{L}]+)$/iu,
+      /^ich (?:will|möchte|brauche) (?:den|die|das|meinen?) ([\p{L}]+)$/iu,
+    ],
+    weg: [
+      /^(?:schicke?|bringe?)\s+(?:(?:den|die|das|meinen?)\s+)?(?:raben?|kolkraben?|löwen?|orb|galaxie|schwarm|begleiter|ki)\s+(?:weg|fort|heim)$/i,
+      /^(?:(?:raben?|kolkrabe|löwe|orb|galaxie|schwarm)[, ]+)?(?:flieg weg|geh weg|lass mich (?:mal )?allein)$/i,
+    ],
+    zeig: [
+      /^(?:[\p{L}]+, ?|(?:raben?|kolkrabe|löwe|orb|galaxie|schwarm) )?(?:bitte )?zeig(?:e|st)?(?: (?:du|mir|mal|bitte|doch|mit dem flügel|mit deinem flügel))*(?: (?:auf|zu[mr]?))?(?: (?:den|der|die|das|dem))? (.+)$/iu,
+      /^(?:raben?[, ]+)?wo (?:ist|sind|liegt|steht|stehen|finde ich)(?: (?:hier|denn|der|die|das|den))* (.+)$/i,
+    ],
+    naechstes:
+      /^(?:zeig(?:e)? mir )?(?:was (?:kommt|ist)(?: (?:jetzt|als))? (?:nächstes|dran)|(?:das )?nächste|was jetzt|wie geht es weiter|zeig mir was|zeig mir etwas)$/i,
+    team: /^(?:(?:lade?|hole?|rufe?|bringe?|starte|nimm)(?: mir)?\s+)(?:(?:das|mein|meine|die)\s+)?(?:team|set|ki-set|ki set|agenten-set|agenten|gruppe)\s+(.+)$/i,
+    merk: /^merke? dir(?: bitte)?(?: mal)?[,:]?\s+(?:dass\s+)?(.{4,})$/i,
+    vergiss: /^vergiss (?:das|es) wieder$|^vergiss das$/i,
+  },
   // close the portals · nothing after all
   zu: [/^(portal(e)? )?(schließe?n?|zumachen|zu|weg|fertig)( (das|alle|die) portale?)?$/i, /^mach(e)?( das| die)?( portale?)? (zu|weg)$/i],
   nichts: /^(abbrechen|abbruch|stopp?|nichts|egal|vergiss es)$/i,
@@ -34,6 +58,8 @@ export const saetze = {
   quelleVor: /^(?:die )?(?:nächste seite|umblättern|blätter(?:e)?(?: um| weiter)?|seite weiter)$/i,
   quelleZurueck: /^(?:die )?(?:vorige|vorherige|letzte) seite$|^(?:blätter(?:e)? zurück|seite zurück|zurückblättern)$/i,
   quelleSeite: /^(?:(?:geh(?:e)?|spring(?:e)?|zeig(?:e)?(?: mir)?)\s+)?(?:(?:auf|zu|zur)\s+)?seite\s+(\d{1,4})$/i,
+  studien:
+    /^(?:bitte )?(?:such(?:e|en)?|find(?:e|en)?|zeig(?:e)?|hol(?:e)?|gibt es)(?: (?:mir|uns|mal|bitte|nach|noch|weitere|neue|ein paar|die))*\s+(?:studien?|paper|papers|artikel|fachartikel|veröffentlichungen|literatur|forschung|forschungsarbeiten)\s+(?:(?:zu[rm]?|über|nach|für|von)\s+)?(.+)$/i,
   quelleZu:
     /^(?:(?:die )?(?:quelle|seite) (?:schließen|zu|weg|zurücklegen)|leg(?:e)? (?:sie|es|das|die (?:quelle|seite)) (?:zurück|weg))$/i,
   quelleOeffnen:

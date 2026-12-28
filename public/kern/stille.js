@@ -278,6 +278,7 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
   const fuss = new V(),
     gedanken = [],
     alteMaus = new V(),
+    zuletzt = new V(),
     _a = new V(),
     _b = new V(),
     _q = new THREE.Quaternion(),
@@ -326,6 +327,7 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
       tut = '';
       hier.da = 0;
       hier.text = '';
+      hier.key = null;
     }
     api.aufWechsel?.(an);
   };
@@ -539,10 +541,11 @@ export function baueStille(szene, klang, draht = null, { server = true } = {}) {
           u.vorn.value.set(-Math.sin(ganz ? kopf : grund), -Math.cos(ganz ? kopf : grund));
           u.mitte.value.set(fuss.x, fuss.z);
         };
-      if (!verankert) {
+      if (!verankert || (sicht <= 0 && (fern > 0.2 || Math.abs(gast.y - auge) > 0.06)) || gast.distanceTo(zuletzt) > 0.3) {
         verankert = true;
         anker(true);
       }
+      zuletzt.copy(gast);
       abgewandt = (ab > 1.05 || fern > 1.6) && hoert < 0.3 ? abgewandt + dt : 0;
       const neuVorn = abgewandt > 2.5;
       // ---- a thought that has just been said comes first, then the next question

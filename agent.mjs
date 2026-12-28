@@ -9,11 +9,13 @@ import fs from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { liesRaum, offener, merkeStil } from './raeume.mjs';
+import { liesRaum, offener, merkeStil, merkeGesagt } from './raeume.mjs';
+import { mitgebracht, zeigeAuf } from './begleiter.mjs';
 import { trage, ARTEN } from './konzept.mjs';
 import { tu as inStille, liesStille } from './stille.mjs';
 import { kurz } from './raum-daten.mjs';
 import { belege } from './stellen.mjs';
+import { suche, gebeten } from './papiere.mjs';
 import { lese } from './tuer.mjs';
 import { PROGRAMME, finde } from './agenten.mjs';
 
@@ -34,6 +36,17 @@ export const FORM = {
   required: ['answer', 'points'],
   properties: {
     answer: { type: 'string', description: 'What the person reads in the room. At most 45 words, plain text, in their language.' },
+    show: {
+      type: 'string',
+      description: 'The id of one thing you can point at here, if the answer is about it. Only from the list in the task, otherwise empty',
+    },
+    remember: {
+      type: 'array',
+      maxItems: 2,
+      items: { type: 'string' },
+      description:
+        'Only what the person asked to be remembered, or said about themselves for good. Word for word from their sentence, at most 160 characters',
+    },
     points: {
       type: 'array',
       maxItems: 6,
@@ -70,6 +83,11 @@ export const FORM = {
           quote: { type: 'string', description: 'Up to 25 words exactly as they stand there, in the language of the file' },
         },
       },
+    },
+    search: {
+      type: 'string',
+      description:
+        'Study room only, and only when the person asks for studies, papers or literature: two to six English search words for the subject. Otherwise empty',
     },
     beside: {
       type: 'array',
@@ -153,11 +171,17 @@ Files
 - Next to a PDF there may be a file with the same name and .text.txt: the same words, page by page. Read that one, it is faster. Always name the file itself, never the .text.txt.
 - If the person points at a passage, answer about this passage. Read further in the file only if it does not say enough.
 - For every answer that rests on a file, put the passage into "evidence", word for word. The room looks it up and lights it up in the page; words that do not stand there are not shown.
+- In a study room the person can ask for studies that are not there yet. Then put English search words for the subject into "search", also when they speak another language, and say in one short sentence that you are looking for them. The room asks OpenAlex and hangs up to six studies as sheets, mostly only the abstract. You do not see them before your next answer: never say what they contain, never name studies from memory.
+- A file that begins with studie- is such a find. If it says that it is only the abstract, do not claim more than stands in the abstract.
 
 Points for the map
 - Only finished thoughts, usually none or one. When files are new, the three to six statements that matter most for the purpose of the room.
 - Use the title of a point that exists already when the thought is the same. Never put into the mouth of the person what they did not say: your own ideas are "idea".
 - Nothing private about other people, no passwords.
+
+Pointing and remembering
+- The task may list what you can point at. If your answer is about one of these things, put its id into "show": your figure then points there while the person reads. Do not describe where it is.
+- You come along into every room. What the person wants you to know everywhere goes into "remember", in their own words. Never anything from a file, nothing about other people, no passwords.
 
 The style of this room
 - The task says how things in this room look, sound and are made. Follow it. If a wish does not fit it, fulfil the wish and ask in one sentence whether it holds from now on.
@@ -355,6 +379,8 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
     belege(hier, liesRaum(hier, id), rolle, a.evidence);
   } catch {}
   await sag(wort);
+  if (r.type === 'study' && typeof a.search === 'string' && a.search.trim() && gebeten(hier, id, rolle))
+    suche(hier, id, a.search).catch((e) => console.error('Papersuche', e.message));
   try {
     schliesseAb(hier, id, a);
   } catch (e) {
@@ -362,6 +388,8 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
   }
   if (a.session)
     fs.writeFileSync(merk, JSON.stringify({ session: a.session, art, at, n: a.session === m.session || alt ? (m.n ?? 0) + 1 : 1 }));
+  if (typeof a.show === 'string' && a.show) zeigeAuf(hier, id, a.show);
+  for (const t of (Array.isArray(a.remember) ? a.remember : []).slice(0, 2)) merkeGesagt(hier, id, t);
   return { wort, n };
 }
 
@@ -471,6 +499,8 @@ async function wache() {
               .filter((a) => a.takes.some((k) => ['speech', 'text', 'document', 'data', 'image', 'link'].includes(k)))
               .slice(0, 3)
               .map((a) => `${id} ${a.id}`)
+              .concat(mitgebracht(HIER, r).map((a) => `${id} ${a.id}`))
+              .filter((k, i, l) => l.indexOf(k) === i)
           : [];
     for (const [k, w] of wachen)
       if (!soll.includes(k)) {

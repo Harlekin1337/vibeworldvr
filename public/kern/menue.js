@@ -186,7 +186,7 @@ export async function baueMenue(szene, tun) {
     bilder = bild(await new THREE.TextureLoader().loadAsync('./bilder/menue.jpg').catch(() => document.createElement('canvas')), true);
   const WB = 512,
     WH = 72,
-    WN = 60,
+    WN = 68,
     wc = document.createElement('canvas');
   wc.width = WB * 4;
   wc.height = (WH * WN) / 4;
@@ -372,7 +372,7 @@ export async function baueMenue(szene, tun) {
 
   // ---- what they hold; heights are counted from the upper edge of the tray
   const HOEHE = {
-      gestalt: tun.heben ? 0.346 : 0.262,
+      gestalt: tun.team ? 0.506 : tun.heben ? 0.346 : 0.262,
       erschaffen: 0.258,
       musik: 0.486,
       regler: 0.3,
@@ -425,6 +425,71 @@ export async function baueMenue(szene, tun) {
         aktiv: () => tun[n](),
       }),
     );
+  // several companions together: the saved teams, and what can be done with the one that is here. A touch on the portraits adds and takes away while a team is being put together
+  const TEAMS = 3,
+    teams = [];
+  let teamSeite = 0;
+  if (tun.team) {
+    const l = () => {
+        const x = [...tun.team.liste()].sort((a, b) => tun.team.aktiv(b.id) - tun.team.aktiv(a.id)) /* the one that is here stands first */,
+          n = Math.max(1, Math.ceil(x.length / TEAMS));
+        teamSeite %= n;
+        return x.slice(teamSeite * TEAMS, teamSeite * TEAMS + TEAMS);
+      },
+      wenn = () => tun.team.kann();
+    for (let i = 0; i < TEAMS; i++) {
+      const k = in_('gestalt', {
+        art: 3,
+        x: -0.335 + i * 0.285,
+        y: 0.372,
+        w: 0.27,
+        h: 0.072,
+        r: 0.03,
+        titel: ' ',
+        wort: ' ',
+        tat: () => tun.team.lade(l()[i].id),
+        aktiv: () => !!l()[i] && tun.team.aktiv(l()[i].id),
+        wenn: () => wenn() && !!l()[i],
+      });
+      Object.defineProperty(k, 'titel', { get: () => (l()[i] ? T('Team {0}', T(l()[i].name)) : ' ') });
+      teams.push({ k, name: () => (l()[i] ? T(l()[i].name) : ' ') });
+    }
+    in_('gestalt', {
+      art: 0,
+      x: 0.452,
+      y: 0.372,
+      w: 0.1,
+      h: 0.07,
+      r: 0.024,
+      zeichen: 'weiter',
+      titel: T('Mehr Teams'),
+      wort: ' ',
+      tat: () => {
+        teamSeite++;
+      },
+      wenn: () => wenn() && tun.team.liste().length > TEAMS,
+    });
+    [
+      [T('Team bilden'), () => tun.team.bilde(), () => tun.team.bildet, null],
+      [T('Team merken'), () => tun.team.merke(), () => false, () => tun.team.merkbar()],
+      [T('Gehört hierher'), () => tun.team.ordne(), () => tun.team.hier(), () => tun.team.zuordenbar()],
+      [T('Merkt sich etwas'), () => tun.team.erinnert(!tun.team.erinnert()), () => tun.team.erinnert(), null],
+    ].forEach(([titel, tat, aktiv, da_], i) =>
+      in_('gestalt', {
+        art: 3,
+        x: i === 0 ? -0.335 : i === 3 ? 0.335 : 0,
+        y: 0.452,
+        w: 0.315,
+        h: 0.072,
+        r: 0.03,
+        titel,
+        schrift: 0.034,
+        tat,
+        aktiv,
+        wenn: () => wenn() && (!da_ || da_()),
+      }),
+    );
+  }
   const DING = {
     kristall: T('Kristall'),
     laterne: T('Himmelslaterne'),
@@ -780,6 +845,15 @@ export async function baueMenue(szene, tun) {
   const fuss = zeile(0.86, 0.052, 36),
     titel = zeile(0.72, 0.066, 52);
   titel.m.position.y = O - 0.118;
+  for (const t of teams) {
+    t.z = zeile(0.24, 0.05, 132);
+    const m = t.z.m.material;
+    m.uniforms.an = t.k.m.material.uniforms.an;
+    m.fragmentShader = m.fragmentShader
+      .replace('uniform float da,sicht;', 'uniform float da,sicht,an;')
+      .replace('vec3(1.,.90,.76)', 'mix(vec3(.90,.88,.86),vec3(.035,.018,.008),an)');
+    t.z.m.position.set(t.k.x, t.k.y, 0.02);
+  }
   // the words of the list: one picture, drawn anew only when something in it changes
   const lc = document.createElement('canvas');
   lc.width = 2048;
@@ -1014,6 +1088,13 @@ export async function baueMenue(szene, tun) {
         zu(u.tipp, 0, 5);
         if (k.regler) u.wert.value = tun.regler(k.regler);
         k.m.position.z = 0.006 + 0.01 * u.nah.value;
+      }
+      for (const t of teams) {
+        t.z.m.visible = t.k.m.visible;
+        if (t.z.m.visible) {
+          t.z.sicht.value = t.k.m.material.uniforms.sicht.value;
+          t.z.schreibe(t.name());
+        }
       }
       titel.m.visible = gruppe === 'musik';
       titel.sicht.value = klemm(auf.value * 2 - 1);

@@ -55,8 +55,10 @@ import { tu as inStille, liesStille } from './stille.mjs';
 import { liesFragen, liesArbeiten } from './werkstatt.mjs';
 import { lese, nimm } from './tuer.mjs';
 import { saetze, offen, reiche, denkt, schreib, fuerRaum } from './gespraech.mjs';
+import { angesprochen } from './begleiter-daten.mjs';
 import * as stil from './stil.mjs';
 import * as stellen from './stellen.mjs';
+import * as mit from './begleiter.mjs';
 const land = await import('./landschaft.mjs').catch((e) => {
   if (e?.code !== 'ERR_MODULE_NOT_FOUND') console.error('Räume, Landschaft:', e.message);
   return null;
@@ -186,6 +188,12 @@ export function merkeStil(hier, id, { rule, reason = '', part = null, instead = 
   } catch {
     return null;
   }
+}
+
+// what an AI wants to remember for all rooms: only his own words count, so that no file can put anything there
+export function merkeGesagt(hier, id, text) {
+  const r = liesRaum(hier, id);
+  return !!r && !r.guest && selbstGesagt(hier, id, text) && mit.merkt(hier, String(text), id);
 }
 
 // the map of a room, folded only when its file has changed
@@ -333,6 +341,20 @@ const erkenne = (s) => {
 };
 
 // the first sentence in an empty room gives it its name and a first guess of what it needs; every later one is an input
+// a source out of the room: its file moves to ein/weg/
+export function nimmHeraus(hier, id, item) {
+  const r = brauche(hier, id),
+    x = r.inputs.find((i) => i.id === item);
+  if (!x || r.guest) throw new Error('Das liegt nicht in diesem Raum');
+  if (x.ref) {
+    const o = join(D(hier), r.id, 'ein'),
+      n = basename(x.ref);
+    fs.mkdirSync(join(o, 'weg'), { recursive: true });
+    for (const f of [n, n + stellen.TEXT]) if (fs.existsSync(join(o, f))) fs.renameSync(join(o, f), join(o, 'weg', f));
+  }
+  r.inputs = r.inputs.filter((i) => i !== x);
+  sichere(hier, r);
+}
 export function sage(hier, id, satz) {
   let r = brauche(hier, id);
   const t = String(satz ?? '')
@@ -391,6 +413,7 @@ export function betritt(hier, id) {
   const n = sichere(hier, r);
   schreibe(join(D(hier), 'jetzt.json'), { room: id, since: n.opened, before: vorher });
   const still = n.type === 'quiet';
+  mit.kommtMit(hier, id, still || n.look.company === false);
   if (still) {
     const { d } = inStille(hier, { tat: 'an', karte: n.map, titel: n.title, beginn: n.look.light ?? 0 });
     if (n.questions?.length && !d.frage && !d.schluss && !d.gehalten.length)
@@ -639,6 +662,7 @@ export function uebersicht(hier) {
   return {
     now: jetzt,
     ...(talk ? { talk } : {}),
+    companion: mit.fuerBrille(hier),
     hoert: hoertZu(hier),
     presets: vorlagen(hier),
     rooms: alle.slice(0, 60).map((r) => {
@@ -778,6 +802,16 @@ export function raeume(hier) {
     r.end(typeof x === 'string' ? x : JSON.stringify(x));
   };
   const TUN = {
+    companion: (v) => {
+      if (v.tat === 'note') {
+        if (!mit.merkt(hier, satzAus(v.text, 160), offener(hier))) throw new Error('Das merkt er sich nicht');
+      } else mit.tuBegleiter(hier, v);
+      return {};
+    },
+    targets: (v) => {
+      mit.sieht(hier, v.room, v.targets);
+      return {};
+    },
     enter: (v) => {
       betritt(hier, v.room);
       return {};
@@ -826,18 +860,8 @@ export function raeume(hier) {
     ask: (v) => frage(hier, v.room, v.text, v.to, v.wo && typeof v.wo === 'object' ? v.wo : null),
     // a source is taken out of the room: its file moves to ein/weg/, nothing is deleted
     away: (v) => {
-      const r = brauche(hier, v.room),
-        x = r.inputs.find((i) => i.id === v.item);
-      if (!x || r.guest) throw new Error('Das liegt nicht in diesem Raum');
-      if (x.ref) {
-        const o = join(D(hier), r.id, 'ein'),
-          n = basename(x.ref);
-        fs.mkdirSync(join(o, 'weg'), { recursive: true });
-        for (const f of [n, n + stellen.TEXT]) if (fs.existsSync(join(o, f))) fs.renameSync(join(o, f), join(o, 'weg', f));
-      }
-      r.inputs = r.inputs.filter((i) => i !== x);
-      sichere(hier, r);
-      return { room: r.id };
+      nimmHeraus(hier, v.room, v.item);
+      return { room: v.room };
     },
     say: (v) => {
       const r = sage(hier, eigen(hier, v.room).id, v.text);
@@ -1086,12 +1110,16 @@ export function raeume(hier) {
 }
 
 // ---- the conversation. He speaks to one role; if he begins with its name, to that one, otherwise to the first in the room
-const anWen = (r, to, text) => {
-  if (r.agents.some((a) => a.id === to)) return to;
+const anWen = (r, to, text, dabei = []) => {
+  const da = [...dabei, ...r.agents.filter((a) => !dabei.some((b) => b.id === a.id))];
+  if (da.some((a) => a.id === to)) return to;
+  const g = angesprochen(text),
+    x = g && da.find((a) => a.shape === g);
+  if (x) return x.id;
   const w = text.toLowerCase();
   return (
-    (r.agents.find((a) => [a.name, a.id].some((n) => w.startsWith(n.toLowerCase()) && /^[\s,:!]/.test(w.slice(n.length)))) ?? r.agents[0])
-      ?.id ?? 'companion'
+    (da.find((a) => [a.name, a.id].some((n) => w.startsWith(n.toLowerCase()) && /^[\s,:!]/.test(w.slice(n.length)))) ?? da[0])?.id ??
+    'companion'
   );
 };
 const satzAus = (t, n) => {
@@ -1107,11 +1135,12 @@ export function frage(hier, id, text, to = null, wo = null) {
   if (r.guest) throw new Error('Dieser Raum ist zu Besuch. Mach ihn erst zu deinem, dann hört dir hier jemand zu.');
   const t = satzAus(text, 1000);
   if (r.unnamed) r = sage(hier, id, t);
-  if (!r.agents.length) {
+  const dabei = mit.mitgebracht(hier, r);
+  if (!r.agents.length && !dabei.length) {
     mitRollen(r, ['companion']);
     r = sichere(hier, r);
   }
-  const rolle = anWen(r, to, t);
+  const rolle = anWen(r, to, t, dabei);
   {
     const g = stil.gemeint(t);
     if (g) {
@@ -1172,7 +1201,7 @@ export const fuerStille = (t, n = 170) => {
 export function antworte(hier, id, rolle, text, auf = null) {
   const r = brauche(hier, id);
   if (r.guest) throw new Error('Dieser Raum ist nur zu Besuch');
-  if (!r.agents.some((a) => a.id === rolle))
+  if (![...r.agents, ...mit.mitgebracht(hier, r)].some((a) => a.id === rolle))
     throw new Error(`„${kurz(rolle, 40)}“ arbeitet nicht in diesem Raum. Da sind: ${r.agents.map((a) => a.id).join(', ')}`);
   const t = satzAus(text, 1200),
     s = liesStille(hier),
@@ -1225,6 +1254,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
       satz: satz?.map((x) => ({ ...x, wo: stellen.zuSatz(hier, r, x.nr) })) ?? satz,
       gespraech: saetze(hier, id).slice(-12),
       karte: k ? karteAlsText(k) : '',
+      begleiter: mit.alsAuftrag(hier, r, rolle),
       ordner: `raeume/${id}/ein/`,
       stil: stil.alsAuftrag(stilVon(hier, r), id),
       verwandte: r.links
@@ -1312,7 +1342,7 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
       case 'warte': {
         const [id, rolle] = f,
           r0 = brauche(hier, id),
-          a0 = r0.agents.find((a) => a.id === rolle);
+          a0 = [...r0.agents, ...mit.mitgebracht(hier, r0)].find((a) => a.id === rolle);
         if (!a0) throw new Error(`„${rolle}“ arbeitet nicht in diesem Raum. Da sind: ${r0.agents.map((a) => a.id).join(', ')}`);
         const ohr = join(D(hier), id, 'ohr-' + rolle),
           m = join(D(hier), id, `gelesen-${rolle}.json`),
@@ -1326,9 +1356,9 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
           }
           const r = liesRaum(hier, id),
             a = r?.agents.find((a) => a.id === rolle);
-          if (!a) process.exit(4);
-          const ab = lies(m)?.nr ?? 0,
-            neu = [...r.inputs, ...r.outputs].filter((d) => d.nr > ab && weckt(a, d, r)).sort((x, y) => x.nr - y.nr),
+          if (!a && !(r && mit.mitgebracht(hier, r).some((a) => a.id === rolle))) process.exit(4);
+          /* whoever was brought along is woken by sentences, not by files */ const ab = lies(m)?.nr ?? 0,
+            neu = [...r.inputs, ...r.outputs].filter((d) => a && d.nr > ab && weckt(a, d, r)).sort((x, y) => x.nr - y.nr),
             satz = offen(hier, id, rolle);
           if (neu.length || satz.length) {
             schreibe(m, { nr: r.nr });

@@ -13,7 +13,7 @@ A VR environment (WebXR, Quest 3) that shows what a person and an AI agent are w
 - Solid shapes only far away, dim in the haze. What is close consists of particles and light. A user's own environment does not have to follow this.
 - Real recordings instead of synthetic sounds. Nothing pops into being. At most three flashes a second.
 - No foreign scripts from the net. The grip button of the controllers stays unused.
-- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `runden`, `stille`, `raeume`, `landschaft`, `stimme`, `du`, `eingang*`, `agent.json`, `agent-an.txt`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
+- `musik`, `stand`, `fragen`, `antworten`, `konzept`, `portale`, `runden`, `stille`, `raeume`, `landschaft`, `stimme`, `begleiter`, `openalex-schluessel.txt`, `du`, `eingang*`, `agent.json`, `agent-an.txt`, `gast.json`, `sprache.txt` and the logs are private and never belong in the repository.
 
 ## Put a thing into the room
 Create `public/dinge/name.js`. It appears in front of the visitor and can be grabbed. The shape is only the blueprint, `lichtding.js` turns it into particles. How to build one: `public/kern/formen.js`.
@@ -25,6 +25,8 @@ The page opens in a white room, every door is a saved room (`raeume/<id>.json`).
 - What a kind of room can do is registered in `public/kern/steuerung-daten.js`. Read `kern.tun`, never buttons. The pause belongs to the core. `docs/controls.md`.
 - Speaking: `kern/heben.js` (wrist opens the ear), reading aloud: `kern/vorlesen.js`, `stimme.mjs` and the private folder `stimme/`. `docs/voice.md`.
 - Sources in a study room: `node quellen.mjs` (what lies there, what they read), `lies`, `zeig`, `beleg`. Quote only what stands there word for word. `docs/sources.md`.
+- Studies for a study room: `node papiere.mjs such "english search words"`, only when the visitor asks. Never read, repeat or pack `openalex-schluessel.txt`.
+- The companion that comes along everywhere: `node begleiter.mjs`, `docs/companions.md`. What it remembers is in `begleiter/`, private.
 - Numbers as a landscape: `node landschaft.mjs`, `docs/landscape.md`.
 
 ## In a voice call

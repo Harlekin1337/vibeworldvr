@@ -105,7 +105,8 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       entwurf = null;
       if (e) api.sag(e.text);
     };
-  const rolle = (id) => T(halle.jetzt?.agents.find((a) => a.id === id)?.name ?? id ?? ''),
+  const rolle = (id) =>
+      T(halle.jetzt?.agents.find((a) => a.id === id)?.name ?? halle.daten.companion?.members.find((m) => m.role === id)?.name ?? id ?? ''),
     blaettere = () => {
       if (blatt.length)
         zeig(
@@ -297,12 +298,13 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         weg();
       }
       if (stille.an) {
-        stille.statt = soll.art
-          ? {
-              text: soll.art === 'denkt' ? '' : soll.text.length > 170 ? '… ' + soll.text.slice(-150).replace(/^\S*\s+/, '') : soll.text,
-              dazu: soll.dazu ? [soll.dazu] : [],
-            }
-          : null;
+        stille.statt =
+          soll.art && (soll.art !== 'hoert' || gehoert)
+            ? {
+                text: soll.art === 'denkt' ? '' : soll.text.length > 170 ? '… ' + soll.text.slice(-150).replace(/^\S*\s+/, '') : soll.text,
+                dazu: soll.dazu ? [soll.dazu] : [],
+              }
+            : null;
       } else stille.statt = null;
       if (soll.art && (frei || stille.an || hoert) && (soll.alter += dt) > soll.dauer) {
         if (soll.art === 'antwort' && blatt.length > 1) {

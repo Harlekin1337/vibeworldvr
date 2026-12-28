@@ -22,7 +22,9 @@ const WELTEN = { universe: baueUniversum, music: baueMusikraum },
     'welten',
     'threads',
     'gespraech',
-  ]);
+  ]),
+  WASSER = new Set(['music']) /* only there a lake lies under him */,
+  spiegelt = (o) => o.renderOrder <= -9.7 && o.renderOrder >= -11; // an image in the water: drawn upside down below the ground, see ki.js, gestalt.js, portal.js
 const V = THREE.Vector3,
   weich = (x) => {
     x = Math.max(0, Math.min(1, x));
@@ -258,13 +260,15 @@ export async function baueWelten(maler, szene, { klang = null, halle, musik = nu
     },
     verbirgWelt(werk, mit = null) {
       if (!da) return;
-      for (const [n, t] of werk.teile)
-        if (!BLEIBT.has(n) && !mit?.has(n))
+      for (const [n, t] of werk.teile) {
+        const bleibt = BLEIBT.has(n) || !!mit?.has(n);
+        if (n !== 'welten' && (!bleibt || !WASSER.has(da)))
           for (const o of t.dinge)
-            if (o.visible) {
+            if (o.visible && (!bleibt || spiegelt(o))) {
               versteckt.set(o, true);
               o.visible = false;
             }
+      }
     },
     raus() {
       if (tot) return;

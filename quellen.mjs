@@ -13,6 +13,7 @@ import { nimm, lese } from './tuer.mjs';
 import { hoertZu } from './runde.mjs';
 import { lies, merke, weg, mitAntworten, belege, putz, TEXT } from './stellen.mjs';
 import { ausText, alsText, finde } from './public/kern/quellen-text.js';
+import * as papiere from './papiere.mjs';
 const NAME = /^[\w-]{1,60}$/,
   GROSS = 25 * 1024 * 1024,
   E = (h, id) => join(h, 'raeume', id, 'ein'),
@@ -77,6 +78,7 @@ function ausOrdner(h, r) {
       !f.isFile() ||
       f.name.startsWith('.') ||
       f.name.endsWith(TEXT) ||
+      /^studie-w\d+\.md$/.test(f.name) /* on its way in, papiere.mjs */ ||
       !Object.hasOwn(DATEI, a) ||
       r.inputs.some((i) => i.ref === f.name)
     )
@@ -121,7 +123,12 @@ export function uebersicht(h) {
   if (!r) return { room: null };
   const da = r.inputs.filter((i) => (i.ref && ART[i.kind]) || i.url).slice(-24),
     d = mitAntworten(h, r.id),
-    z = liesJson(join(h, 'raeume', r.id, 'zeig.json'));
+    z = liesJson(join(h, 'raeume', r.id, 'zeig.json')),
+    st = papiere.stand(h, r.id),
+    fund = (i) => {
+      const t = i.ref && st.hits[i.ref];
+      return t ? { find: { line: t.line, pdf: !!t.pdf, keep: t.keep, fetch: t.fetch } } : {};
+    };
   return {
     room: r.id,
     guest: !!r.guest,
@@ -133,7 +140,9 @@ export function uebersicht(h) {
       by: i.by,
       nr: i.nr,
       read: !!i.ref && fs.existsSync(join(E(h, r.id), basename(i.ref)) + TEXT),
+      ...fund(i),
     })),
+    ...(st.state ? { search: { q: st.q, at: st.at, state: st.state, n: st.n, key: !!papiere.schluessel(h) } } : {}),
     places: d.places.filter((p) => da.some((i) => i.id === p.source)).slice(-60),
     ...(z && Date.now() - z.at < 60000 ? { show: z } : {}),
   };
@@ -240,7 +249,21 @@ export function quellen(hier) {
         .pipe(r);
       return true;
     }
-    if (!['/quellen', '/quellen/text'].includes(pfad)) return false;
+    // the key for looking up studies: whether there is one, never which
+    if (pfad === '/quellen/schluessel' && q.method === 'GET') {
+      sende(r, 200, { key: !!papiere.schluessel(hier) });
+      return true;
+    }
+    if (pfad === '/quellen/schluessel' && q.method === 'POST') {
+      nimm(q, r, 1024, async (v) => {
+        if (v.away === true) papiere.ohneSchluessel(hier);
+        const said = v.away === true ? 'away' : await papiere.setzeSchluessel(hier, v.key);
+        sende(r, 200, { said, key: !!papiere.schluessel(hier) });
+        schau();
+      });
+      return true;
+    }
+    if (!['/quellen', '/quellen/text', '/quellen/schluessel'].includes(pfad)) return false;
     if (q.method !== 'POST') {
       sende(r, 405, {});
       return true;
@@ -279,6 +302,28 @@ export function quellen(hier) {
         const s = merke(hier, w, v.mark);
         sende(r, s ? 200 : 400, s ? { id: s.id } : {});
         return schau();
+      }
+      if (typeof v.search === 'string') {
+        if (!v.direct && papiere.kiHoert(hier, w)) return sende(r, 200, { ai: true });
+        if (putz(v.search, 200).length < 3) return sende(r, 400, {});
+        papiere.suche(hier, w.id, v.search).then(schau, (e) => console.error('Papersuche', e.message));
+        schau();
+        return sende(r, 200, { ai: false });
+      }
+      if (typeof v.keep === 'string') {
+        sende(r, 200, { ok: papiere.behalte(hier, w.id, v.keep) });
+        return schau();
+      }
+      if (typeof v.full === 'string') {
+        papiere.volltext(hier, w.id, v.full).then(
+          (x) => {
+            if (x) schreibe(join(hier, 'raeume', w.id, 'zeig.json'), { source: x.id, page: 1, text: '', at: Date.now() });
+            schau();
+          },
+          (e) => console.error('Volltext', e.message),
+        );
+        schau();
+        return sende(r, 200, {});
       }
       if (typeof v.unmark === 'string') {
         sende(r, 200, { ok: weg(hier, w.id, v.unmark) });

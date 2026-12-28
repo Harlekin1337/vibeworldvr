@@ -50,7 +50,7 @@ When you say or type something in a room, this starts your AI program once, with
 ```
 Possible are also `effort` and `path`, if the program is not found. Leave out what you do not need. On Windows, an empty file `agent-an.txt` starts it together with the room.
 
-**What the AI may do here is little on purpose**, because a file that somebody puts into a room can contain anything. It gets the files of this one room and returns a text and points for the map. No commands, no writing, no internet.
+**What the AI may do here is little on purpose**, because a file that somebody puts into a room can contain anything. It gets the files of this one room and what you asked your companion to remember, and returns a text, points for the map and small wishes that the room checks: point at this, look for studies on that. No commands, no writing, no internet.
 
 | | How that is enforced | Files it can take |
 |---|---|---|
@@ -69,6 +69,8 @@ Your own settings of Codex are not used here, so a model has to be named in `age
 | make, open and fill a room, talk in it | | `node raeume.mjs` | [rooms](rooms.md) |
 | know where the person is and what they look at | | `node raeume.mjs hier` | [in a voice call](voice-call.md) |
 | read the sources of a study room, open a page, show what an answer rests on | | `node quellen.mjs` | [sources](sources.md) |
+| call the companion, let it point at something, put a team together | | `node begleiter.mjs` | [companions](companions.md) |
+| look for studies, only when the person asks | | `node papiere.mjs such "…"` | [sources](sources.md#looking-for-studies) |
 | show numbers as a landscape | `landschaft/<name>.json` | `node landschaft.mjs` | [landscapes](landscape.md) |
 | trigger an action of the room, for example the way back | `stand/zeig.json` with `{ "tu": "back" }` | | [controls](controls.md#for-agents) |
 | ask a question with 2 to 4 answers | `fragen/<id>.json`, the answer arrives in `antworten/<id>.json` | `node frage.mjs` | above, more in [rounds](rounds.md#questions-with-consequences) |

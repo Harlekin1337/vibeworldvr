@@ -954,6 +954,44 @@ export async function baueUniversum(
     l.o.matrixWorldNeedsUpdate = true;
     l.u.skala.value = k;
   };
+  // what the companion can show here at this size (see begleiter.js): the bodies that shine now, the galaxies next door, and the next stops on the ladder
+  let steht_ = null;
+  const SONNENNAMEN = ['sonne', 'merkur', 'venus', null, 'mars', 'jupiter', 'saturn', 'uranus', 'neptun', 'atomkern', 'galaxienmitte'],
+    WORT = {
+      sonne: 'Sonne',
+      merkur: 'Merkur',
+      venus: 'Venus',
+      mars: 'Mars',
+      jupiter: 'Jupiter',
+      saturn: 'Saturn',
+      uranus: 'Uranus',
+      neptun: 'Neptun',
+      atomkern: 'Atomkern',
+      galaxienmitte: 'Mitte der Milchstraße',
+    };
+  const ziele = () => {
+    if (!api.drin || !steht_) return [];
+    const da = (id, name, off) => ({ id, name: T(name), wo: (v) => ort(off, steht_.D, steht_.ziel, v) }),
+      l = [];
+    if (s > 5.6 && s < 13.8) l.push(da('erde', 'Erde', B.erde));
+    if (s > 7.4 && s < 10.6) l.push(da('mond', 'Mond', B.mond));
+    SONNEN.forEach((q, i) => {
+      if (SONNENNAMEN[i] && q.h(s) > 0.12) l.push(da(SONNENNAMEN[i], WORT[SONNENNAMEN[i]], q.off));
+    });
+    if (s > 21.2 && s < 24.4) l.push(da('andromeda', 'Andromeda', B.andromeda.off), da('dreiecksnebel', 'Dreiecksnebel', B.tri.off));
+    if (s > 21 && s < 23.6) l.push(da('magellan', 'Magellansche Wolke', B.lmc.off));
+    if (leiter?.w.visible) {
+      const i = STUFEN.indexOf(naechste(s));
+      for (const j of [i + 1, i - 1])
+        if (STUFEN[j])
+          l.push({
+            id: 'stufe-' + STUFEN[j].id,
+            name: T(j > i ? 'Größer: {0}' : 'Kleiner: {0}', T(STUFEN[j].name)),
+            wo: (v) => v.set(0, leiter.y(STUFEN[j].s), 0).applyMatrix4(leiter.w.matrixWorld),
+          });
+    }
+    return l;
+  };
   const naechste = (x) => STUFEN.reduce((a, b) => (Math.abs(b.s - x) < Math.abs(a.s - x) ? b : a));
   const dateien = new Map(),
     datei = (n) => {
@@ -992,6 +1030,7 @@ export async function baueUniversum(
   const api = {
     gruppe,
     STUFEN,
+    ziele,
     offen: 1,
     drin: false,
     dunkel: false /* the night stands around him already while he is still on his way through the door */,
@@ -1269,6 +1308,7 @@ export async function baueUniversum(
           Z = -sw * a + cw * c;
         for (let j = 0; j < 3; j++) rz[j * 3 + k] = e[j] * X + e[4 + j] * b + e[8 + j] * Z;
       }
+      steht_ = { D, ziel };
       F.set(0, hebe + HOCH - ABSTAND * Math.sin(nei), -ABSTAND * Math.cos(nei)).applyMatrix4(lage); // on the ground one looks down at it, everywhere else straight ahead
       g.hell.value = helligkeit;
       g.tuerKehr.value.copy(lage).invert();

@@ -28,6 +28,7 @@ const LESEN = [
   '/raeume.json',
   '/stimme',
   '/quellen.json',
+  '/quellen/schluessel',
 ];
 const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille', '/landschaft', '/raeume', '/quellen'];
 const SCHREIBEN = [
@@ -45,6 +46,7 @@ const SCHREIBEN = [
     '/stimme',
     '/quellen',
     '/quellen/text',
+    '/quellen/schluessel',
   ],
 ];
 const status = async (...a) => (await frag(...a)).status;
@@ -126,6 +128,16 @@ test('a file in a study room is handed out, never run as a page', async () => {
   assert.doesNotMatch((await hol('e2')).text, /not in this room/);
   for (const odd of ['e9', '..%2F..%2Fsecret.txt', '']) assert.equal((await hol(odd)).status, 404, odd);
   assert.equal((await hol('e1', { origin: 'https://example.com' })).status, 403);
+});
+test('the key for looking up studies is never given back', async () => {
+  const datei = join(ordner, 'openalex-schluessel.txt'),
+    geheim = 'not-a-real-key-123';
+  fs.writeFileSync(datei, geheim);
+  const a = await frag('/quellen/schluessel');
+  assert.deepEqual(JSON.parse(a.text), { key: true });
+  for (const weg of ['/openalex-schluessel.txt', '/..%2Fopenalex-schluessel.txt', '/quellen.json', '/raeume.json'])
+    assert.ok(!(await frag(weg)).text.includes(geheim), weg);
+  fs.rmSync(datei);
 });
 test('every answer says what it is and who may use it', async () => {
   for (const weg of ['/', '/kern/raum.js', '/klang/wind.ogg', '/threads']) {
