@@ -1,6 +1,6 @@
 # Roadmap
 
-What works, what I want to do next, and what is still open. There are no dates, and the order can change.
+What works, what I want to do next, and what is still open. This is a side project, so updates come irregularly: there are no dates, and the order can change. If something here interests you, you are invited to [work on it](CONTRIBUTING.md).
 
 ## Working today
 

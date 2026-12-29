@@ -1,5 +1,7 @@
 # Contributing
 
+This is a side project of mine. Updates come irregularly, and an answer can take a while. Everybody is invited to work on it.
+
 You do not have to be able to program. I built most of this by describing it to an AI, so a good description helps as well.
 
 - **Ideas:** open an issue, in English or German, and describe what you would like to see or do in the room.

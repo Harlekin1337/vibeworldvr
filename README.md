@@ -14,6 +14,8 @@ You start in a white room. The empty door is for your own project.
 
 I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. I'm publishing it because I hope it gives other people ideas. It´s kinda Fun to use it.
 
+**This is a side project**, so updates come irregularly. Everybody is invited to work on it: [how to join in](CONTRIBUTING.md).
+
 [Deutsch](README.de.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Give this to your agent

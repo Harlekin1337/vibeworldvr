@@ -12,6 +12,8 @@ Du beginnst in einem weißen Raum. Die leere Tür ist für dein eigenes Vorhaben
 
 Ich habe das mit Claude gebaut, das meiste davon in einer Nacht (27. Dezember 2026). Ich habe beschrieben, was ich haben will, Claude hat den Code geschrieben. Erwarte bitte eine Tech-Demo: Die Steuerung ist noch ungelenk, nichts ist fertig, und ein guter Teil lief bisher nur in einer simulierten Quest. Ich veröffentliche es, weil ich hoffe, dass es andere auf Ideen bringt.
 
+**Das hier ist ein Nebenprojekt**, neue Fassungen erscheinen also unregelmäßig. Jeder darf sich eingeladen fühlen, daran mitzuarbeiten: [so geht es](CONTRIBUTING.md) (englisch).
+
 Die [englische README](README.md) ist ausführlicher. Roadmap und Anleitungen gibt es nur auf Englisch.
 
 ## Die KI ist nicht dabei
