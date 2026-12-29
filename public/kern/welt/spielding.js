@@ -116,10 +116,10 @@ export function baueVoegel(U, still, max, klein = false) {
     g.setAttribute(k, A[k]);
   }
   g.instanceCount = 0;
-  const eigen = { ...U, spann: { value: 1.12 }, ton: { value: new THREE.Vector3(1, 0.74, 0.38) } },
-    V_ = /* glsl */ `attribute vec3 teil, ort, flug; attribute vec4 bild, art; uniform mat4 hin4,welt; uniform vec3 augeW; uniform float spann, pixels, mass; varying vec3 vT, vN, vR; varying float vA, vK; ${FERN}
+  const eigen = { ...U, spann: { value: 1.12 }, sicht: { value: 1 }, ton: { value: new THREE.Vector3(1, 0.74, 0.38) } },
+    V_ = /* glsl */ `attribute vec3 teil, ort, flug; attribute vec4 bild, art; uniform mat4 hin4,welt; uniform vec3 augeW; uniform float spann, pixels, mass, sicht; varying vec3 vT, vN, vR; varying float vA, vK; ${FERN}
       void main(){ vec3 q=position; vT=teil; vec3 n=vec3(0.,1.,0.); float s=sign(q.x+1e-5), x=abs(q.x); if(teil.x>.5&&teil.x<1.5){ float A=mix(.10,.95,bild.z), a1=.10+A*sin(bild.y), a2=a1+.06-A*.75*sin(bild.y-1.15); float fold=mix(.80,1.,.5-.5*cos(bild.y-.6)); float b=min(x,.45), c=max(x-.45,0.)*fold; q.x=s*(cos(a1)*b+cos(a2)*c); q.y=sin(a1)*b+sin(a2)*c; q.z+=.10*(1.-fold)*c; float am=x<.45?a1:a2; n=vec3(-s*sin(am),cos(am),0.); }
-        if(teil.x>1.5) q.y+=-.10*q.z*sin(bild.y-.8)*bild.z; vec3 f=normalize(flug+vec3(1e-5)); vec3 r=normalize(cross(f,vec3(0.,1.,0.))), u=cross(r,f); float c=cos(bild.x), w=sin(bild.x); vec3 r2=r*c+u*w*-1., u2=u*c+r*w; float g=spann*(.82+.36*art.w)*smoothstep(0.,.5,bild.w); vec3 W=ort+(r2*q.x+u2*q.y-f*q.z)*g; vN=normalize(r2*n.x+u2*n.y); vR=normalize(W-augeW); vK=art.w; float d=length(W-augeW); vA=smoothstep(0.,.35,bild.w)*smoothstep(520.,300.,d); vec4 e=nahe(viewMatrix*hin4*welt*vec4(W,1.)); gl_Position=projectionMatrix*e; }`;
+        if(teil.x>1.5) q.y+=-.10*q.z*sin(bild.y-.8)*bild.z; vec3 f=normalize(flug+vec3(1e-5)); vec3 r=normalize(cross(f,vec3(0.,1.,0.))), u=cross(r,f); float c=cos(bild.x), w=sin(bild.x); vec3 r2=r*c+u*w*-1., u2=u*c+r*w; float g=spann*(.82+.36*art.w)*smoothstep(0.,.5,bild.w); vec3 W=ort+(r2*q.x+u2*q.y-f*q.z)*g; vN=normalize(r2*n.x+u2*n.y); vR=normalize(W-augeW); vK=art.w; float d=length(W-augeW); vA=smoothstep(0.,.35,bild.w)*smoothstep(520.,300.,d)*sicht; vec4 e=nahe(viewMatrix*hin4*welt*vec4(W,1.)); gl_Position=projectionMatrix*e; }`;
   const m = still(
     new THREE.Mesh(
       g,
@@ -134,8 +134,8 @@ export function baueVoegel(U, still, max, klein = false) {
         blendDst: THREE.OneMinusSrcAlphaFactor,
         uniforms: eigen,
         vertexShader: V_,
-        fragmentShader: `varying vec3 vT, vN, vR; varying float vA, vK; uniform vec3 ton, sun, sonne; uniform float hell, hoch, time; void main(){ float a=1., h=.5; if(vT.x>.5&&vT.x<1.5){ float u=vT.y, v=vT.z; float hand=smoothstep(.42,.9,u), feder=abs(fract(u*13.+v*2.4*u)-.5)*2.; float saum=.98-.24*hand-(.035+.10*hand)*feder*feder; a=smoothstep(saum,saum-.16,v)*(1.-hand*smoothstep(.45,.95,feder)*smoothstep(.18,.7,v)*.92)*(1.-.52*smoothstep(.12,.95,v)); h=.20+.85*exp(-v*7.)+.16*(1.-feder)*(1.-v)+.22*hand; vec2 z=floor(vec2(u*44.,v*13.)); float r=fract(sin(dot(z,vec2(12.98,78.23))+floor(vK*91.))*43758.5); h+=1.1*step(.90,r)*(.5+.5*sin(time*5.+r*600.))*(1.-length(fract(vec2(u*44.,v*13.))-.5)*1.7); } else if(vT.x<.5) h=.52+.7*vT.y*(1.-vT.y); else { float f=abs(fract(vT.z*5.)-.5)*2.; a=smoothstep(1.,.70,vT.y+.10*f*f)*(1.-.35*vT.y); h=.62-.30*vT.y; }
-      a*=vA; if(a<.06) discard; float nl=abs(dot(normalize(vN),sun)), durch=pow(max(dot(vR,sun),0.),3.); vec3 c=mix(ton,vec3(1.,.95,.84),clamp(h*.70+.20*vK-.22,0.,1.))*h*(.62+.38*nl+.7*durch)*1.05; c+=sonne*.10*nl; gl_FragColor=vec4(c,1.); ${AUSGABE} gl_FragColor=vec4(gl_FragColor.rgb*a*hell,a*hell*.93); }`,
+        fragmentShader: `varying vec3 vT, vN, vR; varying float vA, vK; uniform vec3 ton, sun, sonne; uniform float hell, hoch, time, sicht; void main(){ float a=1., h=.5; if(vT.x>.5&&vT.x<1.5){ float u=vT.y, v=vT.z; float hand=smoothstep(.42,.9,u), feder=abs(fract(u*13.+v*2.4*u)-.5)*2.; float saum=.98-.24*hand-(.035+.10*hand)*feder*feder; a=smoothstep(saum,saum-.16,v)*(1.-hand*smoothstep(.45,.95,feder)*smoothstep(.18,.7,v)*.92)*(1.-.52*smoothstep(.12,.95,v)); h=.20+.85*exp(-v*7.)+.16*(1.-feder)*(1.-v)+.22*hand; vec2 z=floor(vec2(u*44.,v*13.)); float r=fract(sin(dot(z,vec2(12.98,78.23))+floor(vK*91.))*43758.5); h+=1.1*step(.90,r)*(.5+.5*sin(time*5.+r*600.))*(1.-length(fract(vec2(u*44.,v*13.))-.5)*1.7); } else if(vT.x<.5) h=.52+.7*vT.y*(1.-vT.y); else { float f=abs(fract(vT.z*5.)-.5)*2.; a=smoothstep(1.,.70,vT.y+.10*f*f)*(1.-.35*vT.y); h=.62-.30*vT.y; }
+      a*=vA; if(a<.06*sicht) discard; float nl=abs(dot(normalize(vN),sun)), durch=pow(max(dot(vR,sun),0.),3.); vec3 c=mix(ton,vec3(1.,.95,.84),clamp(h*.70+.20*vK-.22,0.,1.))*h*(.62+.38*nl+.7*durch)*1.05; c+=sonne*.10*nl; gl_FragColor=vec4(c,1.); ${AUSGABE} gl_FragColor=vec4(gl_FragColor.rgb*a*hell,a*hell*.93); }`,
       }),
     ),
   );
@@ -143,8 +143,9 @@ export function baueVoegel(U, still, max, klein = false) {
   return {
     m,
     u: eigen,
-    zeige(s, zeigt = true) {
-      const n = zeigt ? Math.min(max, s.n) : 0;
+    zeige(s, sicht = 1) {
+      eigen.sicht.value = Number(sicht);
+      const n = sicht > 0.01 ? Math.min(max, s.n) : 0;
       m.visible = n > 0;
       g.instanceCount = n;
       if (!n) return;

@@ -12,11 +12,13 @@ VibeWorldVR läuft in Chrome auf deinem PC. Du siehst es in einer Quest 3 oder a
 Du beginnst im weißen Raum. Jede Tür führt in einen Raum, in den du zurückkehren kannst, die leere ist für etwas Neues. Die übrigen liegen zum Umsehen bei.
 
 **Was heute geht**
-- **Ohne KI:** Sag „ein kleiner Wald am See“, und sofort wächst eine grobe Fassung, zusammengesetzt aus rund zwanzig Arten von Dingen. Deine Räume speichern sich von selbst. Du findest sie als Tür oder im Verlauf mit einem kleinen Bild ([Anleitung](docs/creating.md), englisch).
+- **Ohne KI:** Sag „ein kleiner Wald am See“, und sofort wächst eine grobe Fassung, zusammengesetzt aus rund zwanzig Arten von Dingen. Deine Räume speichern sich von selbst. Du findest sie als Tür oder im Verlauf mit einem kleinen Bild ([Anleitung](docs/creating.md), englisch). Beim ersten Besuch zeigt dir ein kurzer Einstieg, wie es geht.
 - **Mit einem Agenten, der in diesem Ordner arbeitet:** Er kann neuen Code schreiben, während du im Raum bist. So hat Claude Code eine Berglandschaft um mich herum gebaut, während ich die Brille aufhatte.
 - **Mit der KI, die im Raum antwortet:** Der Weg vom Satz zur App ist da, lief aber nur mit vorbereiteten Antworten. Diese KI hat noch nichts selbst gebaut.
 
-Was ein Agent neu baut, dauert Minuten, nicht Sekunden.
+Was ein Agent neu baut, dauert Minuten, nicht Sekunden. Das Bild zeigt den ersten Weg, ohne KI.
+
+![Der Satz „A mountain lake in the moonlight“ steht im weißen Raum. Aus seinen Funken wachsen Berge, Wasser und ein Mond, dann ist der Raum fertig](docs/sentence.jpg)
 
 **Was geplant ist**
 - Du sagst „Ich muss lernen“, und der passende Raum kommt zu dir. Heute suchst du die Tür selbst aus.
@@ -33,7 +35,7 @@ Die [englische README](README.md) ist ausführlicher. Roadmap und Anleitungen gi
 
 ## Die KI ist nicht dabei
 
-VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arbeitest. Mit der KI redest du in ihrer eigenen App, oder du lässt sie im Raum antworten (`node agent.mjs`). Sie verändert den Raum, indem sie kleine Dateien in diesen Ordner schreibt.
+VibeWorldVR ist eine Übersetzungsebene. Es zeigt an, woran du mit deiner KI arbeitest. Mit der KI redest du in ihrer eigenen App, oder du lässt sie im Raum antworten (`node agent.mjs`). Sie verändert den Raum, indem sie kleine Dateien in diesen Ordner schreibt. Bevor sie im Raum etwas baut, überlegt sie, [wie dein Satz noch gemeint sein könnte](docs/intent.md) (englisch), und fragt nach, wenn ein Irrtum dich Minuten kosten würde.
 
 Am schnellsten geht es so: Gib Claude Code, Codex, OpenCode oder einem anderen Agenten [diesen Text](README.md#give-this-to-your-agent). Dann weiß er, worum es geht, und richtet den Raum mit dir ein. Er spricht deutsch mit dir, obwohl der Text englisch ist.
 

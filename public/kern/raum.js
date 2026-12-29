@@ -28,6 +28,8 @@ import { baueWeite } from './umgebung/weite.js';
 import { baueHalle } from './halle.js';
 import { baueGespraech } from './gespraech.js';
 import { baueErschaffen } from './erschaffen.js';
+import { baueSatz } from './satz.js';
+import { baueEinstieg } from './einstieg.js';
 import { baueSchnappschuss } from './schnappschuss.js';
 import { baueHeben } from './heben.js';
 import { baueVorlesen } from './vorlesen.js';
@@ -142,6 +144,12 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     welten = await werk.teil('welten', baueWelten, [halle], (s) => baueWelten(maler, s, { klang, halle, musik })),
     landschaft = await werk.teil('landschaft', baueLandschaft, [draht], (s) => baueLandschaft(s, klang, draht)),
     weite = await werk.teil('weite', baueWeite, [ort], (s) => baueWeite(s, ort, welt.scene)),
+    satz = await werk.teil('satz', baueSatz, [halle, erschaffen, gespraech, zuruf, portal, weite], (s) =>
+      baueSatz(s, klang, { halle, erschaffen, gespraech, zuruf, portal, weite }),
+    ),
+    einstieg = await werk.teil('einstieg', baueEinstieg, [halle, erschaffen, gespraech, satz, zuruf], (s) =>
+      baueEinstieg(s, klang, { halle, erschaffen, gespraech, satz, zuruf }, { selbst: !new URLSearchParams(location.search).has('ruhe') }),
+    ),
     quellen = await werk.teil('quellen', baueQuellen, [draht, halle, portal], (s) =>
       baueQuellen(maler, s, klang, draht, { halle, portal }),
     ),
@@ -399,7 +407,25 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     oehrchen = '',
     rechts = false,
     seinPlatz = 0;
-  const heben = baueHeben({ ohr: gespraech });
+  const heben = baueHeben({
+    ohr: {
+      get hoert() {
+        return gespraech.hoert || satz.hoert;
+      },
+      get gehoert() {
+        return satz.hoert ? satz.gehoert : gespraech.gehoert;
+      },
+      sprich: (x) => satz.sprich(x),
+      fertig: () => {
+        gespraech.fertig();
+        satz.fertig();
+      },
+      still: () => {
+        gespraech.still();
+        if (satz.hoert) satz.still();
+      },
+    },
+  }); /* in the white room his sentence makes a new room, inside a room it goes to this room: satz.sprich knows which */
   // reading aloud: on as soon as the voice is installed, unless he has switched it off. Lifting the wrist, the pause and leaving the room all silence it at once, so the ear never hears the room's own voice
   const vorlesen = baueVorlesen(musik, { gestalt: () => ki.gestalt });
   let liest = lies('vorlesen', ''),
@@ -449,13 +475,14 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     get name() {
       return portal.offen.length && !portal.offen.some((p) => p.id === 'zuruf')
         ? T('Schließen')
-        : gespraech.moeglich
+        : gespraech.moeglich || satz.moeglich
           ? T('Sprechen')
           : T('Suchen');
     },
     an: () => zuruf.lauscht,
     tu: () => {
       if (portal.offen.length && !zuruf.lauscht) portal.zu();
+      else if (satz.hoert || (satz.moeglich && !zuruf.lauscht)) satz.sprich();
       else if (gespraech.hoert || (gespraech.moeglich && !zuruf.lauscht)) gespraech.sprich();
       else zuruf.sprich();
     },
@@ -661,18 +688,30 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     if (NAMEN.includes(g) && g !== ki.gestalt) ki.wechsle(g);
   };
   // a room to create in: his words stand there as light, and out of them grows what he meant
+  {
+    const v = gespraech.platz;
+    gespraech.platz = (a) => v?.(a) || satz.platz(a);
+  }
+  halle.hoere = () => satz.sprich();
+  halle.einstieg = einstieg;
+  satz.aufGesagt = () => einstieg.gesagt();
+  zuruf.gelernt.unshift((t) => einstieg.befehl(t));
   gespraech.aufSatz = (t, wo) => welten.satz(t) || erschaffen.satz(t, wo);
   if (welten.welt.game) {
     welten.welt.game.sprich = () => gespraech.sprich();
     welten.welt.game.neige = (x) => gehen.zieh(0, x);
     Object.defineProperty(gehen, 'still', { configurable: true, get: () => !!welten.welt.game?.drin });
   }
-  gespraech.leerWort = () => erschaffen.leerWort();
-  gespraech.aufNiemand = () => erschaffen.niemand();
+  gespraech.leerWort = () => {
+    const w = erschaffen.leerWort();
+    return einstieg.an && erschaffen.dinge.length ? '' : w;
+  };
+  /* the guide says it at its end */ gespraech.aufNiemand = () => erschaffen.niemand();
+  erschaffen.eigenerHimmel = () => !!weite.soll;
   erschaffen.aufStimmung = () => halle.aufBetreten(halle.jetzt);
   erschaffen.aufHinweis = (t) => halle.aufHinweis(t); // nothing stands here yet: the being asks, in its voice. In a call Claude is talking to him anyway. Only without any voice a few words come, near him, and go by themselves, the first two times
   erschaffen.aufLeer = () => {
-    if (imAnruf || gespraech.hoert || halle.jetzt?.work || werkstatt.stufen.stufe === 'konzept') return;
+    if (satz.belegt || einstieg.an || imAnruf || gespraech.hoert || halle.jetzt?.work || werkstatt.stufen.stufe === 'konzept') return;
     /* he has said it already */ if (liestVor()) {
       vorlesen.lies(T('Was soll hier entstehen?'));
       return;
@@ -767,6 +806,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   // what the flat right hand (or B, Y) stops or closes: the first entry that can be stopped now. New ones go in front.
   // nurHand: the controller keeps B and Y there for what they did before (sinking, closing the portal it points at)
   const halte = [
+    { id: 'satz', geht: () => halle.an && (satz.hoert || satz.phase === 'steht'), tu: () => satz.still() },
+    { id: 'einstieg', geht: () => einstieg.an && !halle.an && !gespraech.offen, tu: () => einstieg.ende() },
     { id: 'halle', geht: () => halle.an && halle.ansicht !== 'tueren', tu: () => halle.zurueck() },
     {
       id: 'gespraech',
@@ -828,6 +869,9 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     hell: () => halle.hell,
     stumm: () =>
       (halle.an && halle.ansicht !== 'tueren') ||
+      satz.belegt ||
+      satz.lage !== 'nichts' ||
+      einstieg.an ||
       (!welt.renderer.xr.isPresenting && portal.offen.some((p) => p.werk)) /* on the screen these words would lie over the thing */,
     aktiv: () => api.kern === kern,
     uhr: () => uhr.offen || raummenue.offen,
@@ -850,6 +894,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     halle.kern = kern;
     kern.schuetze(
       {
+        satz,
+        einstieg,
         welten,
         werkstatt,
         karte,
@@ -1048,6 +1094,18 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       return null;
     }
     {
+      const q = menue.offen || portal.fremd.length ? null : einstieg.bediene(z.hand && haende.redet ? { ...z, start: false } : z);
+      if (q) {
+        if (q.neu) {
+          zeiger.puls(z, 0.15, 10);
+          klang.tipp();
+        }
+        if (z.start) zeiger.puls(z, 0.5, 30);
+        zeiger.zeige(z, q.weit, dt);
+        return null;
+      }
+    }
+    {
       const q = menue.offen || portal.fremd.length ? null : gespraech.bediene(z);
       if (q) {
         if (q.neu) {
@@ -1218,6 +1276,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     return null;
   };
   const vorTueren = [
+      sprechen,
       { id: 'ruft', name: T('Öffnen'), da: () => halle.wartende.length > 0, tu: () => halle.betritt(halle.wartende[0].id) },
       { id: 'licht', name: T('Licht'), tu: () => halle.lichtWeiter() },
       {
@@ -1462,6 +1521,8 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       zuruf,
       gespraech,
       erschaffen,
+      satz,
+      einstieg,
       werden,
       vorlesen,
       werkstatt,
@@ -1606,11 +1667,13 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       zeiger.z.left,
       zeiger.puls,
       raummenue.offen || menue.offen || !!zeiger.z.left.haelt || !!zeiger.z.left.schafft,
-      halle.an
-        ? uhrKopf()
-        : gespraech.hoert
-          ? { text: gespraech.wort || (gespraech.art === 'hoert' ? T('Ich höre zu') : T('Moment …')), nur: true }
-          : threads.kopf(lage),
+      satz.hoert
+        ? { text: satz.wort || T('Ich höre zu'), nur: true }
+        : halle.an
+          ? uhrKopf()
+          : gespraech.hoert
+            ? { text: gespraech.wort || (gespraech.art === 'hoert' ? T('Ich höre zu') : T('Moment …')), nur: true }
+            : threads.kopf(lage),
       zeiger.z.right,
       halle.an
         ? vorTueren.filter((p) => !p.da || p.da())
@@ -1649,7 +1712,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       darf:
         hebenAn &&
         zuruf.kann &&
-        gespraech.moeglich &&
+        (gespraech.moeglich || satz.moeglich) &&
         !lage.stimme &&
         !lage.anruf /* the call with Claude hears him already */ &&
         !kern.offen &&
@@ -1669,7 +1732,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     )
       vorlesen.halt();
     vorlesen.bild(dt, stille.an && !dabei() ? stille.ki.m.position : ki.ki.mitte);
-    uhr.hoert = gespraech.hoert ? 0.2 + 0.8 * zuruf.laut : 0;
+    uhr.hoert = gespraech.hoert || satz.hoert ? 0.2 + 0.8 * zuruf.laut : 0;
     {
       const o = gespraech.hoert && gespraech.art === 'hoert' ? 'ja' : '';
       if (o !== oehrchen) {
@@ -1680,7 +1743,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     threads.bild(dt, kamera, gast, blick, uhr, menue.offen);
     if (lage.fertig > 0.95) freude = 1;
     hoer.rede = api.fremd?.rede ?? Math.max(lage.rede, vorlesen.spricht ? vorlesen.laut : gespraech.redet);
-    hoer.hoert = api.fremd?.hoert ?? Math.max(lage.hoert, gespraech.hoert ? 0.9 : 0);
+    hoer.hoert = api.fremd?.hoert ?? Math.max(lage.hoert, gespraech.hoert || satz.hoert ? 0.9 : 0);
     hoer.eifer = Math.max(ohr.eifer, 0.3 + 0.4 * lage.rede);
     hoer.freude = freude;
     hoer.denkt = api.fremd?.denkt ?? (gespraech.denkt ? 1 : lage.denkt);
@@ -1812,6 +1875,16 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       frei: !menue.offen && !portal.fremd.length && !threads.offen,
       hand: !!zeiger.z.right.hand,
     });
+    satz.bild(dt, gast, blick, {
+      imVR,
+      boden: gehen.rig.position.y,
+      frei: !menue.offen && !portal.fremd.length && !threads.offen && !stille.an && !welten.drin && werkstatt.stufen.stufe !== 'konzept',
+    });
+    einstieg.bild(dt, gast, blick, {
+      imVR,
+      drin,
+      frei: !menue.offen && !portal.fremd.length && !threads.offen && !stille.an && !welten.drin && !kern.offen,
+    });
     erschaffen.bild(dt, gast, blick, { darf: !welten.drin && !stille.an, vr: imVR });
     stille.bild(dt, gast, blick, {
       rede: Math.max(hoer.rede, gespraech.denkt ? 0.14 + 0.1 * Math.sin(zeit * 1.5) : 0),
@@ -1845,7 +1918,11 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       darf: !stille.an && !welten.drin && !menue.offen && !werkstatt.offen && !threads.offen,
     });
     if (landschaft.umgebung !== undefined && landschaft.umgebung !== umgebung) weite.setze((umgebung = landschaft.umgebung));
-    weite.bild(dt, gast, { room: halle.jetzt?.id ?? null, frei: !halle.an && !stille.an && !welten.drin, gehen });
+    weite.bild(dt, gast, {
+      room: halle.jetzt?.id ?? null,
+      frei: !(halle.an && halle.voll) && !stille.an && !welten.drin,
+      gehen,
+    }); /* until the white has closed: otherwise the usual lake flashes up on the way out */
     portal.darf = !menue.offen && !werkstatt.offen;
     portal.bild(dt, gast, blick, ki.ki.mitte);
     xTaste = false;
@@ -1898,6 +1975,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         !r.kern?.offen &&
         !r.menue.offen &&
         !r.halle?.belegt &&
+        !r.satz?.belegt &&
         !r.zuruf?.lauscht &&
         Object.values(r.zeiger.z).every((z) => !r.portal?.haelt(z) && !r.landschaft?.haelt(z)) &&
         !r.karte?.greift &&
@@ -1931,6 +2009,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
         if (r.halle && r.halle !== halle) halle.uebernimm(r.halle);
         if (r.gespraech && r.gespraech !== gespraech) gespraech.uebernimm(r.gespraech);
         if (r.erschaffen && r.erschaffen !== erschaffen) erschaffen.uebernimm(r.erschaffen);
+        if (r.einstieg && r.einstieg !== einstieg) einstieg.uebernimm(r.einstieg);
         if (r.werden) werden.uebernimm(r.werden);
         if (r.welten && r.welten !== welten) welten.uebernimm(r.welten);
         if (r.landschaft && r.landschaft !== landschaft) landschaft.uebernimm(r.landschaft);

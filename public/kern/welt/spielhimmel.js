@@ -59,6 +59,9 @@ export async function baueHimmel(maler, gruppe, U, still) {
   Object.assign(U, {
     klein: { value: 1 },
     hebt: { value: 0 },
+    zellen: { value: 1 },
+    start: { value: 0 },
+    saum: { value: 0.25 },
     sterne: { value: 0 },
     sturm: { value: 0 },
     hoch: { value: 0.1 },
@@ -209,14 +212,14 @@ export async function baueHimmel(maler, gruppe, U, still) {
     tg.setAttribute('wie', wieA);
     tg.instanceCount = 0;
   }
-  const TURM_V = /* glsl */ `attribute vec4 ort; attribute vec2 wie; uniform mat4 hin4,welt; uniform vec3 augeW; uniform float mass; varying vec3 vW, vK; varying vec2 vU; varying float vG, vS, vD; ${RELIEF} ${FERN}
-    void main(){ vS=ort.z; vec3 M=vec3(ort.x,0.,ort.y); vec3 h=augeW-vec3(M.x,ort.z*.5,M.z), n=normalize(h); float k=mix(.75,ort.z<330.?.55:.12,smoothstep(.02,.5,mass)); vec3 re=normalize(vec3(n.z,0.,-n.x)), up=normalize(vec3(0.,1.,0.)-n*n.y*k); float g=hoeheAt(M.xz,ort.z<330.?3.5:5.); vD=0.; if(ort.w>-9000.){ vD=1.; M.y=ort.w-ort.z*.5; k=.8; up=normalize(vec3(0.,1.,0.)-n*n.y*k); g=-1e4; } else M.y=g-ort.z*(ort.z<330.?.40:.21); vec3 W=M+re*position.x*ort.z*.5+up*(position.y*.5+.5)*ort.z*(ort.z<330.?.86:1.); vW=W; vG=g; vU=vec2(position.x*wie.y,position.y)*.5+.5;
+  const TURM_V = /* glsl */ `attribute vec4 ort; attribute vec2 wie; uniform mat4 hin4,welt; uniform vec3 augeW; uniform float mass; varying vec3 vW, vK; varying vec2 vU; varying float vG, vS, vD, vO; ${RELIEF} ${FERN}
+    void main(){ vS=ort.z; vO=length(ort.xy)/ort.z; vec3 M=vec3(ort.x,0.,ort.y); vec3 h=augeW-vec3(M.x,ort.z*.5,M.z), n=normalize(h); float k=mix(.75,ort.z<330.?.55:.12,smoothstep(.02,.5,mass)); vec3 re=normalize(vec3(n.z,0.,-n.x)), up=normalize(vec3(0.,1.,0.)-n*n.y*k); float g=hoeheAt(M.xz,ort.z<330.?3.5:5.); vD=0.; if(ort.w>-9000.){ vD=1.; M.y=ort.w-ort.z*.5; k=.8; up=normalize(vec3(0.,1.,0.)-n*n.y*k); g=-1e4; } else M.y=g-ort.z*(ort.z<330.?.40:.21); vec3 W=M+re*position.x*ort.z*.5+up*(position.y*.5+.5)*ort.z*(ort.z<330.?.86:1.); vW=W; vG=g; vU=vec2(position.x*wie.y,position.y)*.5+.5;
       vec3 v=-n; float w=atan(dot(vec3(0.,0.,-1.),re),dot(vec3(0.,0.,-1.),normalize(vec3(v.x,0.,v.z))))/.78539816*wie.y; w=mod(w+16.,8.); vK=vec3(floor(w),fract(w),wie.x); gl_Position=projectionMatrix*nahe(viewMatrix*hin4*welt*vec4(W,1.)); }`;
   const TURM_F = (
     tiefe,
-  ) => /* glsl */ `uniform vec3 augeW; uniform sampler2D tuerme; uniform float hell, mass, da, rand, klein, hebt; varying vec3 vW, vK; varying vec2 vU; varying float vG, vS, vD; ${RAUSCH_BILD} ${HIMMEL}
+  ) => /* glsl */ `uniform vec3 augeW; uniform sampler2D tuerme; uniform float hell, mass, da, rand, klein, hebt, zellen, saum, start; varying vec3 vW, vK; varying vec2 vU; varying float vG, vS, vD, vO; ${RAUSCH_BILD} ${HIMMEL}
     vec4 bild(float k){ vec2 u=clamp(vU,vec2(.004),vec2(.996)); return texture2D(tuerme,vec2((mod(floor(k+.5),8.)+u.x)/8.,(floor(vK.z+.5)+1.-u.y)/5.)); }
-    void main(){ vec3 v=vW-augeW; float d=length(v); vec4 t=mix(bild(vK.x),bild(vK.x+1.),smoothstep(0.,1.,vK.y)); float a=smoothstep(mix(vG-min(8.,vS*.05),vG-30.,step(mass,.05)),vG+min(75.,vS*.30),vW.y); if(mass>.05) a*=vD>.5?smoothstep(6.,34.,d):clamp(smoothstep(min(50.,vS*.25),min(230.,vS*.85),d)*1.8-.8*fb(vU*6.+vK.z),0.,1.)*(vS<151.?klein*smoothstep(820.,820.*.6,d):vS<330.?smoothstep(3000.,1900.,d):smoothstep(8600.,6200.,d)); if(hebt>.001) a*=mix(1.,clamp(smoothstep(.70,1.5,d/vS)*1.7-.7*fb(vU*5.+vK.z),0.,1.),hebt); /* on the way up and down he comes through the middle of the little world: the tower on his way dissolves before him */ if(rand<1e5) a*=smoothstep(1.,.75,length(vW.xz)/rand); a*=da*smoothstep(0.,.07,min(vU.x,1.-vU.x))*smoothstep(0.,.03,1.-vU.y); if(t.a*a<${tiefe ? '.72' : '.004'}) discard;
+    void main(){ vec3 v=vW-augeW; float d=length(v); vec4 t=mix(bild(vK.x),bild(vK.x+1.),smoothstep(0.,1.,vK.y)); float a=smoothstep(mix(vG-min(8.,vS*.05),vG-30.,1.-smoothstep(.05,.22,mass)),vG+min(75.,vS*.30),vW.y); if(vD>.5) a*=zellen; else if(vS<330.) a*=smoothstep(.05,.26,mass); /* what exists only in the air is gone before it is taken away */ if(mass>.05) a*=vD>.5?smoothstep(6.,34.,d):clamp(smoothstep(min(50.,vS*.25),min(230.,vS*.85),d)*1.8-.8*fb(vU*6.+vK.z),0.,1.)*(vS<151.?klein*smoothstep(820.,820.*.6,d):vS<330.?smoothstep(3000.,1900.,d):smoothstep(8600.,6200.,d)); if(hebt>.001) a*=mix(1.,clamp(smoothstep(.70,1.5,d/vS)*1.7-.7*fb(vU*5.+vK.z),0.,1.),hebt); /* on the way up and down he comes through the middle of the little world: the tower on his way dissolves before him */ if(vD<.5&&vS>330.) a*=1.-start*(1.-smoothstep(.62,.80,vO)); /* and the few in whose middle a flight begins stay away as long as he flies, else one would grow beside his face */ if(rand<1e5) a*=smoothstep(1.,1.-saum,length(vW.xz)/rand); a*=da*smoothstep(0.,.07,min(vU.x,1.-vU.x))*smoothstep(0.,.03,1.-vU.y); if(t.a*a<${tiefe ? '.72' : '.004'}) discard;
       vec3 r=v/d; float L=smoothstep(.12,.5,hoch); vec3 q=t.rgb/max(t.a,.01); vec3 c=decke*(.08+1.10*q.g*q.g)+sonne*mix(q.r*(.35+1.05*q.r),q.b*(.25+.85*q.b),L)+sonne*pow(max(dot(r,sun),0.),6.)*(1.-L)*.30*(1.-t.a*.55)*(1.-.6*sterne); c*=mix(1.,.36,sturm); if(vD>.5) { float w=fb(vU*4.+time*.05); c=c*.30+luft(vec3(0.,.2,1.))*.05+vec3(.42,.36,.95)*pow(max(0.,sin(time*2.3+vG*.01+vK.z*2.)*sin(time*5.1+vK.z*3.)),8.)*smoothstep(.45,.75,w)*2.*q.g; } if(blitz.w>.001){ vec3 z=vW-blitz.xyz; c+=vec3(.55,.62,1.)*blitz.w*2.4*exp(-dot(z,z)/(520.*520.))*(.2+q.g); }
       float weg=d*smoothstep(.02,1.,mass); float f=1.-exp(-pow(weg*mix(.000055,.00062,dunst*dunst),1.15)); c=mix(c,luft(normalize(vec3(r.x,max(r.y,0.)*.8+.012,r.z))),clamp(max(f,smoothstep(6000.,9500.,weg)),0.,1.)); a*=t.a; gl_FragColor=vec4(belichte(c),1.); ${AUSGABE} gl_FragColor=vec4(gl_FragColor.rgb*a*hell,a*hell); }`;
   const turm = (tiefe) => {

@@ -1,6 +1,8 @@
 // German. The words are the keys of all the other languages and stand in the code itself, so here are only the sentences the room understands.
 export const worte = {
   // the list of environments has English names
+  'Was der Raum nicht selbst kennt, baut Claude, sobald es hier zuhört.':
+    'Was der Raum nicht selbst kennt, braucht deine KI. Siehe „node agent.mjs“ in der README.',
   Environment: 'Umgebung',
   'Der Raum wird gebaut …': 'Wird geladen …',
   'Der Nebel zieht auf …': 'Umgebung wird geladen …',
@@ -83,6 +85,8 @@ export const saetze = {
     night: /^(?:licht )?(?:auf )?nacht$/i,
     bright: /^(?:licht )?(?:auf )?hell$/i,
   },
+  einstieg: /^(?:wie geht (?:das|es)(?: hier)?|so geht es|zeig mir,? wie (?:das|es)(?: hier)? geht|einstieg|einführung)$/i,
+  ueberspringen: /^(?:überspringen|überspring das)$/i,
   neuerRaum:
     /^(?:(?:mach(?:e)?|öffne|starte|ich will|bau(?:e)?)\s+)?(?:mir\s+)?(?:einen?\s+)?(?:neue[nr]?|leere[nr]?)\s+(?:leeren\s+)?raum$/i,
   raum: /^(?:(?:geh(?:e)?|bring mich|öffne|betrete|wechsle?)\s+)(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die|das|dem)\s+)?raum\s+(.+)$/i,

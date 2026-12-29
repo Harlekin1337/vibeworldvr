@@ -323,9 +323,11 @@ const WORTE = [
   ),
   W(`glühwürmchen|leuchtkäfer|glühwurm|irrlichter|lichtpunkte|fireflies|firefly|glow ?worms?`, 'fireflies'),
   W(`wasserfall|wasserfälle|waterfalls?`, 'water', { form: 'fall' }),
+  W(`bergsee`, 'water', { form: 'lake', dazu: 'mountains' }),
+  W(`(?:blumen|obst|rosen|gemüse|bauern)?g(?:arten|ärtchen)|garden`, 'flowers', { dazu: 'trees' }),
   W(`fluss|bach|bächlein|flüsschen|flüsse|river|stream|creek`, 'water', { form: 'river' }),
   W(`(?:berg|wald|spiegel)?see|teich|meer|ozean|wasser|tümpel|lake|pond|sea|ocean|water`, 'water', { form: 'lake' }),
-  W(`(?:voll|halb)?mond|(?:full |half )?moon`, 'moon'),
+  W(`(?:voll|halb)?mond(?:schein|licht)?s?|(?:full |half )?moon(?:light)?`, 'moon'),
   W(`sonne|sonnenuntergang|sonnenaufgang|sun|sunset|sunrise`, 'sun'),
   W(`planet(?:en)?|saturn|jupiter|planets?`, 'planet'),
   W(`sterne|sternen(?:himmel|zelt)|milchstraße|stars?|starry sky|milky way`, 'stars'),
@@ -614,7 +616,9 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
       });
       continue;
     }
-    ops.push(x);
+    if (f.w.dazu && !s.things.some((d) => d.kind === f.w.dazu) && !l.some((y) => y.w.kind === f.w.dazu))
+      ops.push({ op: 'add', kind: f.w.dazu, ...(f.w.dazu === 'trees' ? { count: 5, form: 'leaf' } : {}) });
+    /* a mountain lake lies between mountains */ ops.push(x);
     if (aus.words.length < 3)
       aus.words.push(f.wort.toLowerCase().replace(/n$/, '') === k.name.toLowerCase() ? k.name : f.wort[0].toUpperCase() + f.wort.slice(1));
   }

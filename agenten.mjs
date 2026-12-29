@@ -85,6 +85,7 @@ export function ausText(t) {
           answer: j.answer,
           points: Array.isArray(j.points) ? j.points : [],
           style: Array.isArray(j.style) ? j.style : [],
+          ...(j.intent && typeof j.intent === 'object' ? { intent: j.intent } : {}),
           ...(typeof j.show === 'string' ? { show: j.show } : {}),
           ...(Array.isArray(j.later) ? { later: j.later } : {}),
           ...(Array.isArray(j.build) ? { build: j.build } : {}),

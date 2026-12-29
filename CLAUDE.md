@@ -22,6 +22,7 @@ Create `public/dinge/name.js`. It appears in front of the visitor and can be gra
 The page opens in a white room, every door is a saved room (`raeume/<id>.json`). `node raeume.mjs` lists them, `lies <room>` says everything you need to go on. Something new gets its own room: `neu "Title" --worum "…"`. Enter results with `fertig <room> …`, otherwise the visitor cannot find them again. `docs/rooms.md`.
 - Every room has a style, `raeume/<id>/design.md`: read it before you build something visible, and check the result with `node raeume.mjs stil <room> pruef <file>`. What the visitor says about looks, sound or approach becomes a rule: `stil <room> regel …`, `docs/rooms.md#style`.
 - `agent.mjs` lets Claude Code, Codex or OpenCode answer inside the open room, `agenten.mjs` holds what each may do. While it runs, do not also answer with `raeume.mjs warte` there. Never widen its rights.
+- Before the AI in a room builds, it names a second reading of the sentence (`absicht.mjs`, `docs/intent.md`). Turn on the record of misunderstandings (`merken an`) only after an explicit yes.
 - What a kind of room can do is registered in `public/kern/steuerung-daten.js`. Read `kern.tun`, never buttons. The pause belongs to the core. `docs/controls.md`.
 - Speaking: `kern/heben.js` (wrist opens the ear), reading aloud: `kern/vorlesen.js`, `stimme.mjs` and the private folder `stimme/`. `docs/voice.md`.
 - Sources in a study room: `node quellen.mjs` (what lies there, what they read), `lies`, `zeig`, `beleg`. Quote only what stands there word for word. `docs/sources.md`.

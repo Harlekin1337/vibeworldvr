@@ -487,7 +487,8 @@
         $('hallo').onsubmit = async (e) => {
           e.preventDefault();
           const t = $('satz').value.trim();
-          if (t && (await (raum.halle.an ? raum.halle.sagt(t) : raum.gespraech.sag(t)))) $('satz').value = '';
+          if (t && (await (raum.halle.an ? (raum.satz.moeglich ? raum.satz.sag(t) : raum.halle.sagt(t)) : raum.gespraech.sag(t))))
+            $('satz').value = '';
         };
         for (const n of ['keydown', 'keyup'])
           $('satz').addEventListener(n, (e) => {

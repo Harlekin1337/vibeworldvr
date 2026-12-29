@@ -1104,7 +1104,7 @@ export function raeume(hier) {
       }
       const g = leer ? erschaffe(hier, r.id, v.text) : null;
       if (g) taufe(hier, r.id, g.words);
-      return { room: r.id, title: r.title, ...(g?.names.length ? { grew: g.names } : {}) };
+      return { room: r.id, title: r.title, ...(g?.names.length ? { grew: g.names } : {}), ...(g?.unknown ? { unknown: true } : {}) };
     },
     // his hand: something put there, taken back, or another surrounding. The first thing gives an unnamed room its name
     scene: (v) => {

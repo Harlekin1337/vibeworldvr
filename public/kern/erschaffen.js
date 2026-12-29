@@ -38,6 +38,7 @@ const HELL = {
   planet: 1.3,
   shape: 1.15,
 };
+const MOND = { x: -18, z: 62, gross: Math.tan((6.2 * Math.PI) / 180) }; // where the plan puts a moon when nothing else is said, and how large the one of the sky looks (nebelsee.js)
 const RUHT = 0,
   SCHWEBT = 1,
   FAELLT = 2,
@@ -70,8 +71,9 @@ const stoff = () =>
       mitte: { value: new V() },
       flug: { value: new THREE.Vector4(6, 1.5, 1, 6) },
       puls: { value: 0 },
+      hebt: { value: 0 },
     },
-    vertexShader: /* glsl */ `attribute vec3 von,lok,farbe; attribute vec4 wie; uniform float zeit,pix,da,weg,art,tempo,hell,aus,dicht,spin,puls; uniform vec3 mitte,gast; uniform vec4 flug; varying vec3 f; varying float zart;
+    vertexShader: /* glsl */ `attribute vec3 von,lok,farbe; attribute vec4 wie; uniform float zeit,pix,da,weg,art,tempo,hell,aus,dicht,spin,puls,hebt; uniform vec3 mitte,gast; uniform vec4 flug; varying vec3 f; varying float zart;
     vec3 strom(vec3 q,float t){ return vec3(sin(q.z+t)+cos(q.y*1.3-t*.7),sin(q.x*1.2+t*.8)+cos(q.z*.9+t*.5),sin(q.y+t*.6)+cos(q.x*1.1-t*.9)); }
     vec3 bahn(float a,float s,float s2){ float r=flug.x*(.45+.55*s); return mitte+vec3(cos(a)*r+sin(a*2.3+s*9.)*r*.22,flug.y*(.35*sin(a*1.7+s2*20.)+(s2-.5)*1.1),sin(a)*r*.8+cos(a*1.9+s2*7.)*r*.22); }
     void main(){ float w=wie.x, w2=fract(w*91.7), w3=fract(w*417.3), t=zeit*tempo, h=1., g=wie.w; vec3 p=position; zart=0.;
@@ -86,7 +88,7 @@ const stoff = () =>
       else { p.y+=sin(t*.35+wie.z*40.)*.22; p.xz+=vec2(sin(t*.22+wie.z*90.),cos(t*.19+wie.z*70.))*.25; h=.82+.18*sin(t*(5.+w2*3.)+wie.z*60.); }
       if(spin!=0.){ float a=zeit*spin; vec2 q=p.xz-mitte.xz; p.xz=mitte.xz+vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); }
       if(puls>0.&&art<.5){ p=mitte+(p-mitte)*(1.+.16*sin(zeit*2.1)*puls); h*=1.+.35*sin(zeit*2.1)*puls; }
-      float k=clamp(da*1.7-wie.y*.7,0.,1.), e=k*k*(3.-2.*k), b=e*(1.-e)*4.; if(art>1.5&&art<2.5) h*=k; else { vec3 ziel=p; p=mix(von,p,e)+strom(mix(von,p,e)*.9+w*5.,zeit*.8)*b*(.10+.035*distance(von,position)*w2)*aus; h*=mix(1.,mix(dicht,1.,smoothstep(.10,.80,e)),aus); g*=mix(clamp(distance(p,gast)/max(.3,distance(ziel,gast)),.0,1.),1.,step(1.,e)); /* what belongs far away is not big while it is still near */ /* many sparks out of one place: together no brighter than the words were */ }
+      p.y+=hebt; float k=clamp(da*1.7-wie.y*.7,0.,1.), e=k*k*(3.-2.*k), b=e*(1.-e)*4.; if(art>1.5&&art<2.5) h*=k; else { vec3 ziel=p; p=mix(von,p,e)+strom(mix(von,p,e)*.9+w*5.,zeit*.8)*b*(.10+.035*distance(von,position)*w2)*aus; h*=mix(1.,mix(dicht,1.,smoothstep(.10,.80,e)),aus); g*=mix(clamp(distance(p,gast)/max(.3,distance(ziel,gast)),.0,1.),1.,step(1.,e)); /* what belongs far away is not big while it is still near */ /* many sparks out of one place: together no brighter than the words were */ }
       if(weg>0.){ float q=clamp(weg*1.5-w2*.5,0.,1.); p+=(strom(p*1.3+w*9.,zeit*.7)*.35+vec3(0.,.55,0.))*q*q*min(1.,.4+g*20.); h*=1.-q; }
       vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; float px=g*projectionMatrix[1][1]*pix/max(-m.z,.05); if(g>.6) zart=1.; gl_PointSize=clamp(px,1.5,g>.6?420.:36.); f=farbe*h*hell*min(1.,px*px/2.25)*smoothstep(.08,.35,-m.z); if(f.r+f.g+f.b<.003) gl_Position=vec4(0.,0.,9.,1.); }`,
     fragmentShader: `varying vec3 f; varying float zart; void main(){ vec2 q=gl_PointCoord-.5; float d=dot(q,q); if(d>.25) discard; float a=zart>.5?pow(1.-d*4.,2.)*.05:exp(-d*20.)*.75+exp(-d*90.); gl_FragColor=vec4(f*a,1.); ${AUSGABE} }`,
@@ -1177,7 +1179,10 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
     gesagt = false,
     tiefe = null,
     leerSeit = null,
-    getan = null; /* what his last sentence did: 'things' | 'other' */ /* that nobody refines is said once in each visit */
+    getan = null,
+    zaehler = 0,
+    ruht = 0,
+    letzteHoehe = 0; /* what his last sentence did: 'things' | 'other' */ /* that nobody refines is said once in each visit */
   // from the plan of the room (right, ahead) to where he came in, on the ground that is there
   const insFreie = (t, d, luft, himmel) => {
     const c = Math.cos(anker.gier),
@@ -1235,7 +1240,7 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
       for (let i = 0; i < n; i++) {
         const k = Math.min(m - 1, Math.floor(i * (n > m ? f : m / n))) * 3;
         v.array[i * 3] = p[k];
-        v.array[i * 3 + 1] = p[k + 1];
+        v.array[i * 3 + 1] = p[k + 1] + alt.u.hebt.value;
         v.array[i * 3 + 2] = p[k + 2];
       }
       x.u.aus.value = 0;
@@ -1266,6 +1271,22 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
     const grund = insFreie(t, d, t.luft, t.himmel),
       x = baue(t.t, t.art),
       alt = steht.get(d.id);
+    /* the moon he has named and the moon of the sky are one: where the light comes later, it comes exactly there */ const himmelsmond =
+      d.kind === 'moon' && !!api.eigenerHimmel?.() && Math.hypot(d.at[0] - MOND.x, d.at.at(-1) - MOND.z) < 0.5;
+    if (himmelsmond) {
+      const m = mitteVon(d),
+        p = x.g.attributes.position.array,
+        W = 90,
+        k = (2 * W * MOND.gross) / d.size,
+        z_ = geteilt.mond.value;
+      for (let i = 0; i < p.length; i += 3) {
+        p[i] = anker.p.x + z_.x * W + (p[i] - m.x) * k;
+        p[i + 1] = gast.y + z_.y * W + (p[i + 1] - m.y) * k;
+        p[i + 2] = anker.p.z + z_.z * W + (p[i + 2] - m.z) * k;
+      }
+      const w4 = x.g.attributes.wie.array;
+      for (let i = 3; i < w4.length; i += 4) w4[i] *= k;
+    }
     x.u.mitte.value.copy(mitteVon(d));
     if (t.art === FAELLT) x.u.mitte.value.y = grund;
     x.u.tempo.value = d.speed;
@@ -1274,9 +1295,9 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
     if (t.flug) x.u.flug.value.set(...t.flug);
     if (t.art === FLIEGT) x.u.puls.value = t.laenge ?? 1;
     const gleich = alt && ![FAELLT, FLIEGT].includes(t.art) && alt.art === t.art;
-    herkunft(x, spruch?.x, gleich ? alt.x : null);
+    herkunft(x, spruch?.x ?? api.quelle, gleich ? alt.x : null);
     x.o.visible = da > 0.002;
-    const e = { d, x, art: t.art, t: sofort ? 1e3 : 0, dauer: gleich ? 1.8 : t.dauer, hell: x.u.hell.value };
+    const e = { d, x, art: t.art, t: sofort ? 1e3 : 0, dauer: gleich ? 1.8 : t.dauer, hell: x.u.hell.value, himmelsmond, grund };
     if (alt) {
       if (gleich) fort(alt.x);
       else alte.push({ x: alt.x, t: 0 });
@@ -1309,6 +1330,7 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
         steht.delete(id);
       }
     schlange = s.things.filter((d) => JSON.stringify(steht.get(d.id)?.d) !== JSON.stringify(d)).map((d) => ({ d, sofort }));
+    if (!sofort) zaehler += schlange.length;
     getan = schlange.length ? 'things' : 'other';
     if (spruch && !schlange.length) spruchWeg(); /* taken back, put away: there is nothing for the words to turn into */
   };
@@ -1451,10 +1473,25 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
   };
 
   const api = {
+    quelle: null,
+    /* sparks of a sentence that was said in the white room (satz.js): what comes first in the new room grows out of them */ get waechst() {
+      return schlange.length > 0 || [...steht.values()].some((e) => e.t < e.dauer);
+    },
+    get gekommen() {
+      return steht.size > 0 && !schlange.length;
+    },
+    neueste: () => [...steht.values()].filter((e) => e.t < e.dauer).map((e) => e.d),
+    get zaehler() {
+      return zaehler;
+    },
+    get spricht() {
+      return !!spruch;
+    },
     aufHinweis: null,
     aufStimmung: null,
     aufLeer: null,
-    wohin: null,
+    eigenerHimmel: null,
+    /* true: the light of the sky comes later here */ wohin: null,
     /* (Vector3) => true when his sentence belongs somewhere: a point of the map, the thing that is being built */ get zeigt() {
       return sicht > 0.4 && anfang;
     },
@@ -1575,14 +1612,14 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
         anker.p.copy(l);
         anker.gier = Math.atan2(-blick.x, -blick.z);
       }
-      da = klemm(da + (gilt ? dt / 0.8 : -dt / 0.4));
+      da = klemm(da + (gilt ? dt / 0.8 : -dt / (halle.an && !halle.voll ? 1.3 : 0.4)));
       if (gilt && r.look?.mood !== stimmung) {
         stimmung = r.look?.mood;
         api.aufStimmung?.();
       }
       // a room that is entered again has everything at once, only softly; what comes while he is here grows
       if (gilt && s.nr !== nr) {
-        const erst = nr < 0 && ruhig !== null && ruhig < 0.5 && !spruch && s.things.length > 0;
+        const erst = nr < 0 && ruhig !== null && ruhig < 0.5 && !spruch && !api.quelle && s.things.length > 0;
         if (!spruch || spruch.t > LESEN || erst) {
           nimm(s, erst && s.things.length > 0);
           if (anfang && s.things.length && reihe === 'wurzel') zeigt(false);
@@ -1591,7 +1628,7 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
       if (ruhig !== null) ruhig += dt;
       // a breath to look around first, then he is asked once. Not when he has already spoken or something stands here
       if (leerSeit !== null) {
-        if (!gilt || spruch || s.things.length || s.ideas) leerSeit = null;
+        if (!gilt || spruch || api.quelle || s.things.length || s.ideas) leerSeit = null;
         else if ((leerSeit += dt) > 2.2) {
           leerSeit = null;
           api.aufLeer?.();
@@ -1600,8 +1637,12 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
       // the ground has risen under what stands here: everything moves up with it
       if (gilt && anker.da) {
         const g = boden(anker.p.x, anker.p.z);
+        for (const e of steht.values()) e.x.u.hebt.value = zu(e.x.u.hebt.value, g - e.grund, dt, 9);
+        /* while it rises everything is only lifted with it; built anew, on the real slopes, it is once, when the ground has come to rest */ ruht =
+          Math.abs(g - letzteHoehe) < 0.002 ? ruht + dt : 0;
+        letzteHoehe = g;
         if (tiefe === null || !steht.size) tiefe = g;
-        else if (Math.abs(g - tiefe) > 0.06 && !schlange.length) {
+        else if (Math.abs(g - tiefe) > 0.06 && ruht > 0.5 && !schlange.length) {
           tiefe = g;
           schlange = [...steht.values()].map((e) => ({ d: e.d, sofort: false }));
         }
@@ -1649,7 +1690,8 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
         e.t += dt;
         const g = klemm(e.t / e.dauer);
         e.x.u.da.value = g;
-        e.x.u.hell.value = e.hell * weich(da) * (e.t > 900 ? weich((e.t - 1e3) / 1.6) : 1);
+        e.x.u.hell.value =
+          e.hell * (e.himmelsmond ? 1 - 0.85 * klemm(geteilt.ruhe.value) : 1) * weich(da) * (e.t > 900 ? weich((e.t - 1e3) / 1.6) : 1);
         e.x.o.visible = da > 0.002;
       }
       alte = alte.filter((a) => {

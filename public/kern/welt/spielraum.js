@@ -522,6 +522,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
   const insKonzept = (orte = null) => {
     if (soll === 0) return;
     soll = 0;
+    meldung = null;
     D.stage = 'concept';
     D.advice = null;
     if (orte) D.redo = [...new Set([...D.redo, ...orte])];
@@ -1258,6 +1259,12 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     U.rand.value = k >= 0.999 ? 1e6 : Math.exp(lerp(Math.log(RAND), Math.log(16000), smooth(0.38, 0.86, e)));
     U.konzept.value = 1 - smooth(0.5, 0.9, e);
   };
+  const sinkt = (a, b, x) => ({
+    ...b,
+    hour: a.hour + (((b.hour - a.hour + 36) % 24) - 12) * x,
+    storm: lerp(a.storm, b.storm, x),
+    haze: lerp(a.haze, b.haze, x),
+  }); // on the way down the hour of the flight turns into the hour of the concept, not from one picture to the next
   const kette = () => {
     zahlAlt = 0;
     zahlZeit = 0;
@@ -1543,6 +1550,9 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
         if (himmel.fertig) k = Math.min(1, k + dt / 6);
       } else if (soll < k) k = Math.max(0, k - dt / 4.2);
       U.hebt.value = smooth(0.01, 0.1, k) * (1 - smooth(0.72, 0.98, k));
+      U.zellen.value = smooth(0.64, 0.86, k);
+      U.start.value = smooth(0.08, 0.3, k);
+      U.saum.value = 0.25 + 0.5 * smooth(0.02, 0.35, k);
       dreh += dt * 0.045 * (1 - k);
       wuchs.turm = zu(wuchs.turm, himmel.fertig && beantwortet(weg.places[0].id) ? 1 : 0, dt, 0.9);
       const fliegt = k > 0.62;
@@ -1575,7 +1585,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       }
       stelleWelt();
       _n.copy(auge).applyMatrix4(U.weltKehr.value);
-      const S = f.g && fliegt ? f.g : D.game;
+      const S = f.g && fliegt ? f.g : f.g && soll === 0 && k > 0.3 ? sinkt(f.g, D.game, smooth(0.62, 0.3, k)) : D.game;
       himmel.zellen = fliegt ? f.stuerme.map((s) => ({ x: s.x, y: s.y, z: s.z, w: s.r * 2.6 * s.a, v: s.v, f: 1 })) : [];
       const zeigtWelt = da > 0.01 && (k > 0 || wuchs.turm > 0.01);
       U.da.value = helligkeit * (k > 0 ? 1 : wuchs.turm);
@@ -1604,7 +1614,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
         maleSpiel(F, f, f.g ?? D.game, U.time.value, sicht);
         stieb.bild(dt, F, sicht);
       }
-      voegel.zeige(f.schwarm, sicht > 0.01);
+      voegel.zeige(f.schwarm, sicht);
       // light on the wings of his arms: two trails that say that the arms are what flies
       if (fliegt && gespreizt > 0.05 && zeiger.left && zeiger.right)
         for (const [h, s] of [

@@ -24,6 +24,7 @@ import { lese } from './tuer.mjs';
 import { PROGRAMME, finde } from './agenten.mjs';
 import { aendere, hatSzene } from './szene.mjs';
 import { KINDS, PARTS } from './szene-daten.mjs';
+import * as absicht from './absicht.mjs';
 
 const HIER = import.meta.dirname,
   schlaf = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -373,14 +374,15 @@ export function mit(wo, wahl, o = {}) {
   return async (id, text, resume, seit = 0) => {
     const cwd = join(HIER, 'raeume', id, 'ein');
     fs.mkdirSync(cwd, { recursive: true });
+    const deutet = !o.form && absicht.gilt(HIER, liesRaum(HIER, id));
     return wo.p.ask((args, x) => laufe(wo.datei, [...wo.vor, ...args], { cwd, dauer: WAS.DAUER, ...x }), {
       cwd,
       text,
       resume,
       seit,
       wahl,
-      form: o.form ?? FORM,
-      regeln: o.regeln ? (wo.p.regeln ?? ((t) => t))(o.regeln) : regelnFuer(wo.p),
+      form: o.form ?? (deutet ? absicht.mitForm(FORM, absicht.stand(HIER).keep) : FORM),
+      regeln: o.regeln ? (wo.p.regeln ?? ((t) => t))(o.regeln) : regelnFuer(wo.p) + (deutet ? absicht.REGELN : ''),
     });
   };
 }
@@ -465,6 +467,7 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
   }
   const wort = kurz(String(a.answer ?? '').replace(/[*_#`]/g, ''), 420);
   if (!wort) throw new Error('leere Antwort');
+  const sinn = absicht.nimm(hier, r, a, wort);
   if (r.type === 'game')
     try {
       spiel.antworte(hier, id, a.game, Number(/--auf (\d+)/.exec(text)?.[1] ?? NaN) || undefined);
@@ -486,7 +489,7 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
   }
   if (a.session)
     fs.writeFileSync(merk, JSON.stringify({ session: a.session, art, at, n: a.session === m.session || alt ? (m.n ?? 0) + 1 : 1 }));
-  if (Array.isArray(a.build) && a.build.length && hatSzene(hier, id) && (!r.type || r.type === 'map'))
+  if (sinn.build && Array.isArray(a.build) && a.build.length && hatSzene(hier, id) && (!r.type || r.type === 'map'))
     try {
       aendere(hier, id, a.build, rolle);
     } catch (e) {
@@ -634,6 +637,7 @@ async function wache() {
           } catch {}
         }, 4000),
         t0 = Date.now();
+      absicht.hoert(HIER, liesRaum(HIER, id));
       fs.writeFileSync(ohr, ''); // while it thinks it still counts as listening
       denkt++;
       reihe = reihe
@@ -662,6 +666,7 @@ async function wache() {
         .catch((e) => log(e.message))
         .finally(() => {
           denkt--;
+          absicht.frei(HIER, id);
         });
       await reihe;
       clearInterval(puls);
@@ -725,8 +730,9 @@ async function wache() {
     }
     // what is being built: two pieces at a time, never more than the talking can spare. Whatever goes wrong three times in a row waits, and the room says why
     while (baut.size < 2 && wann.filter((t) => Date.now() - t < 3600000).length < jeStunde * 0.8) {
-      const a = bauSchritt(HIER, new Set(baut.keys()));
+      const a = absicht.naechster(HIER, baut.keys(), (t) => bauSchritt(HIER, t));
       if (!a) break;
+      a.text = absicht.zumPlan(HIER, a);
       const k = `${a.room} ${a.job === 'plan' ? 'plan' : a.part}`,
         p = pech.get(a.room);
       if (p && Date.now() < p.bis) break;

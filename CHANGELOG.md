@@ -2,6 +2,14 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 29 December 2026, 0.9.9
+- **A sentence turns into a room.** In the white room your words stand before you, fall apart into sparks, and out of the same sparks grows what you named. One light shows whether the room is listening, building or done. [Creating with words](docs/creating.md).
+- **A guide for the first visit:** say a sentence, watch it grow, change it. "Skip" ends it at once, "How it works" at the doors brings it back.
+- **A second reading before the AI builds.** It names another way your sentence could be meant and what a mistake would cost you. If that would be minutes, it asks one short question first. It can be switched off, and misunderstandings are only recorded if you turn that on. [How it works](docs/intent.md). Tried only with a made-up AI in the room.
+- "Mountain lake", "garden" and "moonlight" are understood without an AI.
+- The way back from flying to the concept in the game room is softer.
+- Not tried in a real headset yet.
+
 ## 29 December 2026
 - The [roadmap](ROADMAP.md#what-this-project-is-waiting-for) now says which new technologies this project is waiting for, and how one agent could become several.
 - The README begins with what this is about: start with nothing, say what you need, come back whenever you want. It separates what works today from what is planned.

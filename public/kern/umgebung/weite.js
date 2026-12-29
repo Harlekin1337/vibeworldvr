@@ -115,7 +115,7 @@ export function baueWeite(szene, ort = null, ganz = szene) {
           uniforms: u,
           vertexShader: `varying vec3 w,nn; ${HOCH} void main(){ vec2 p=position.xz+mitte.xz; w=vec3(p.x,hoch(p),p.y); float e=max(.3,length(position.xz)*.012); nn=vec3(hoch(p-vec2(e,0.))-hoch(p+vec2(e,0.)),2.*e,hoch(p-vec2(0.,e))-hoch(p+vec2(0.,e))); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
           fragmentShader: `precision highp float; varying vec3 w,nn; uniform float weit,hell,gras,orbLicht; uniform vec2 start; uniform vec3 orb,orbFarbe,meer; ${kopf} ${FLUR('texture2D(korner,(i+e+.5)/256.)')}
-      void main(){ float r=length(w.xz-start), korn=hs(floor(w.xz*7.)), rand=weit-r-3.*korn*min(1.,weit*.05); if(rand<0.) discard;
+      void main(){ float r=length(w.xz-start), korn=hs(floor(w.xz*90.)), rand=weit-r-3.*korn*min(1.,weit*.05); if(rand<0.) discard;
         vec3 v=w-${AUGE}; float l=length(v); v/=l; vec4 A=n4(w.xz*.047), B=n4(w.xz*.19+vec2(9.,4.)), C=n4(w.xz*.83+vec2(3.,7.)), D=n4(w.xz*3.7), E=n4(w.xz*vec2(19.,14.));
         float fern=exp(-l*.012); vec3 n=normalize(normalize(nn)+vec3(B.x-.5,0.,B.y-.5)*.36+vec3(C.x-.5,0.,C.y-.5)*.34*exp(-l*.03)+vec3(D.x-.5,0.,D.y-.5)*.30*exp(-l*.08)); float m=max(0.,dot(n,normalize(mond+vec3(0.,.12,0.))));
         vec3 licht=f4*.9+mondTon*(.10+hell*(.16+.95*m)); float grob=C.z*.45+D.z*.35+E.z*.20;
@@ -125,7 +125,7 @@ export function baueWeite(szene, ort = null, ganz = szene) {
         vec3 H=normalize(normalize(mond)-v); c+=mondTon*pow(max(0.,dot(n,H)),24.)*.020*hell*(.4+C.y);
         float tau=hs(floor(w.xz*26.)+3.); vec2 z=fract(w.xz*26.)-.5; c+=mix(meer,vec3(1.),.45)*step(.988,tau)*exp(-dot(z,z)*22.)*exp(-l*.24)*(.5+.5*sin(zeit*(1.+tau*3.)+tau*900.))*(.08+.22*hell);
         vec3 o=orb-w; c+=orbFarbe*orbLicht*.05/(.5+dot(o,o))*(.6+.6*D.x);
-        float s=exp(-rand*(.55/(1.+weit*.012))); c+=mix(meer,vec3(1.,.93,.80),.35)*s*(.35+1.3*step(.72,korn))*smoothstep(700.,250.,weit); c+=meer*.05*exp(-abs(fract(r*.09-zeit*.12)-.5)*26.)*(1.-hell)*exp(-r*.05);
+        float s=exp(-rand*(.55/(1.+weit*.012))), wer=hs(floor(w.xz*19.)+17.); vec2 zs=fract(w.xz*19.)-.5-(vec2(hs(floor(w.xz*19.)+5.),hs(floor(w.xz*19.)+11.))-.5)*.62; float saat=mix(step(.55,wer)*exp(-dot(zs,zs)*(26.+150.*fract(wer*37.)))*(.6+2.2*fract(wer*91.)),.24,smoothstep(3.,16.,l)); c+=mix(meer,vec3(1.,.93,.80),.35)*s*(.04+1.5*saat)*smoothstep(700.,250.,weit); /* it comes as a carpet of sparks, not as tiles */ c+=meer*.05*exp(-abs(fract(r*.09-zeit*.12)-.5)*26.)*(1.-hell)*exp(-r*.05);
         vec3 hz=saum(v)*hell*(1.-.5*smoothstep(0.,.45,-v.y)); float tal=exp(-max(w.y,0.)*.055); c=mix(c,hz,1.-exp(-l*(.0012+.0022*tal)*max(dunst,.6)*(.25+.75*hell))); c=mix(c,hz,smoothstep(700.,900.,l)); gl_FragColor=vec4(c,1.); ${AUSGABE} }`,
         }),
       ),

@@ -103,12 +103,12 @@ test('an app that an AI has built reaches nobody', { skip, timeout: 90000 }, asy
     for (const f of ['free', 'app-werk']) lege(f + '.json', '{"zu":true}');
   }
 });
-test('a portal that was there before the room opened is not closed by the opening', { skip, timeout: 60000 }, async () => {
+test('a portal that was there before the room opened is not closed by the opening', { skip, timeout: 90000 }, async () => {
   // the white room stands only after everything is loaded, and that takes long without a graphics card
   const hin = join(raum.ordner, 'portale', 'early.json');
   for (const ende = Date.now() + 20000; Date.now() < ende; await schlaf(500))
     assert.notEqual(JSON.parse(fs.readFileSync(hin, 'utf8')).zu, true, 'the room has closed it');
-  assert.ok((await hole('/portale')).some((x) => x.id === 'early'));
+  assert.ok(await bis(async () => (await versuch('/portale'))?.some((x) => x.id === 'early'), 20));
 });
 test('Windows: the level meter starts and reports', { skip: process.platform !== 'win32' && 'Windows only', timeout: 60000 }, async () => {
   await schliesse(); // nobody has to look, and its drawing takes the whole machine

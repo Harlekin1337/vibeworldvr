@@ -1,6 +1,10 @@
 # Creating with words
 A new room is empty. What somebody says stands there as light at once, falls apart into sparks, and out of the same sparks grows what was meant. An AI refines it afterwards. Without an AI the rough version still works, and the room says that nobody is listening.
 
+![The sentence "A mountain lake in the moonlight" stands in the white room. Out of its sparks grow mountains, water and a moon. Then the room is done](sentence.jpg)
+
+The light below the words says how things stand: listening, building, done. On your first visit a short guide leads you through it: say a sentence, watch it grow, change it. "Skip" ends it, "How it works" at the doors starts it again.
+
 ![A forest of green sparks by a lake, under a moon and northern lights](forest.jpg)
 
 "A small forest by the lake with fireflies", without an AI, seen at the screen.

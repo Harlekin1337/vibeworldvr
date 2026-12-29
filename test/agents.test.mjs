@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { bis, pruefstand, schlaf } from '../werkzeug/pruefstand.mjs';
 import { PROGRAMME, ausText, dateien, finde } from '../agenten.mjs';
 import { FORM } from '../agent.mjs';
+import { mitForm } from '../absicht.mjs';
 
 const form = {
   type: 'object',
@@ -127,6 +128,29 @@ test('the form of an answer is one that Codex accepts, and what it leaves empty 
   };
   sieh(form, 'form');
   assert.deepEqual(form.properties.search.type, ['string', 'null']);
+});
+test('the second reading before a decision reaches the room through Codex and OpenCode too', async () => {
+  const d = fs.mkdtempSync(join(tmp, 'intent-')),
+    intent = { reading: 'A place to stand in', other: 'A model of it on a table', minutesLost: 8, act: 'ask' },
+    text = JSON.stringify({ intent, answer: 'Do you want to stand in it, or see a model?', points: [] }),
+    form = mitForm(FORM, true);
+  let codex;
+  const c = await PROGRAMME.codex.ask(
+    async (a) => {
+      codex = JSON.parse(fs.readFileSync(a[a.indexOf('--output-schema') + 1], 'utf8'));
+      return { code: 0, klage: '', aus: JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } }) };
+    },
+    { cwd: d, text: 'x', form, regeln: 'x' },
+  );
+  assert.deepEqual(c.intent, intent);
+  const i = codex.properties.intent;
+  assert.equal(i.additionalProperties, false);
+  assert.deepEqual(i.required, Object.keys(i.properties));
+  const o = await PROGRAMME.opencode.ask(
+    async () => ({ code: 0, klage: '', aus: JSON.stringify({ type: 'text', sessionID: 's', part: { messageID: 'm', text } }) }),
+    { cwd: d, text: 'x', form, regeln: 'x' },
+  );
+  assert.deepEqual(o.intent, intent);
 });
 test('the real program behind the .cmd of npm is found', () => {
   const d = fs.mkdtempSync(join(tmp, 'npm-'));

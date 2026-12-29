@@ -12,11 +12,13 @@ VibeWorldVR runs in Chrome on your PC. You see it in a Quest 3 or on a normal sc
 You start in the white room. Every door is a room you can go back to, and the empty one is for something new. The others are included so that you can look around.
 
 **What works today**
-- **Without an AI:** say "a small forest by the lake" and a rough version grows at once, put together from about twenty kinds of things. Your rooms are saved by themselves. You find them as doors, or in the history with a small picture. [Creating with words](docs/creating.md).
+- **Without an AI:** say "a small forest by the lake" and a rough version grows at once, put together from about twenty kinds of things. Your rooms are saved by themselves. You find them as doors, or in the history with a small picture. [Creating with words](docs/creating.md). On your first visit a short guide shows you how.
 - **With an agent working in this folder:** it can write new code while you are in the room. That is how Claude Code built a mountain landscape around me while I was wearing the headset.
 - **With the AI that answers inside the room:** the way from a sentence to an app is there, but it ran only with prepared answers. This AI has not built anything by itself yet.
 
-What an agent builds new takes minutes, not seconds.
+What an agent builds new takes minutes, not seconds. The picture shows the first way, without an AI.
+
+![The sentence "A mountain lake in the moonlight" stands in the white room. Out of its sparks grow mountains, water and a moon. Then the room is done](docs/sentence.jpg)
 
 **What is planned**
 - Say "I have to study" and the right room comes to you. Today you choose the door yourself.
@@ -56,7 +58,7 @@ Speak my language. If something does not work with you, say so plainly.
 
 VibeWorldVR is a translation layer. It displays what you and your AI are working on, and the AI changes the room by writing small files into this folder. You need your own agent and account, and its provider bills the usage. Without an AI you can also play the music room, make a small flying game and read your own sources.
 
-You can talk to your AI in its own app, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for what you say in a room. [You speak to your watch](docs/voice.md), and the room can read the answer aloud. There the AI only gets the files of that room and what you asked it to remember, and can neither run commands nor change files. For longer conversations there is the [voice call of Claude Code](docs/voice-call.md).
+You can talk to your AI in its own app, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for what you say in a room. [You speak to your watch](docs/voice.md), and the room can read the answer aloud. There the AI only gets the files of that room and what you asked it to remember, and can neither run commands nor change files. Before it builds, it [weighs a second way to read your sentence](docs/intent.md) and asks if a mistake would cost you minutes. For longer conversations there is the [voice call of Claude Code](docs/voice-call.md).
 
 | | Works in this folder | Answers inside the room |
 |---|---|---|

@@ -8,7 +8,7 @@ What works, what I want to do next, and what is still open. This is a side proje
 
 | | Used in a Quest 3 | Emulator only |
 |---|---|---|
-| Rooms | white room with doors, saved rooms, universe, study room, music room, an empty new room, a landscape growing around you | creating things with words, from an idea to an app or website, topics in the study room, looking for studies, a game with constellations, thinking up a flying game and changing it while flying, handing a room on as a file, a style for each room, talking to the AI inside a room, answers read aloud |
+| Rooms | white room with doors, saved rooms, universe, study room, music room, an empty new room, a landscape growing around you | creating things with words, a first guide, a sentence that turns into a room, from an idea to an app or website, topics in the study room, looking for studies, a game with constellations, thinking up a flying game and changing it while flying, handing a room on as a file, a style for each room, talking to the AI inside a room, answers read aloud |
 | Environments | Nebelsee with four moods | deep sea, black hole, salt flat, landscapes from data |
 | Companion | orb and raven, changing shape, moving along with the voice of the AI, raven landing on your hand | coming along into every room, teams, remembering what you ask for, raven showing you around, fetching objects |
 | Objects | create, grab, throw | resize with both hands |
@@ -19,6 +19,7 @@ What works, what I want to do next, and what is still open. This is a side proje
 ## Next
 
 - **The right room for what you need.** You say "I have to study", and that room comes to you. It tells you where you stopped and what comes next. Today you choose the door yourself.
+- **Understanding what you mean.** The AI in a room now [weighs a second reading](docs/intent.md) before it builds, and asks when a mistake would cost minutes. So far only a made-up AI has done that in a room.
 - **Better controls.** The pause and the display of the controls are new and have to prove themselves in a real headset. Pointing still has to be too precise.
 - **Codex and OpenCode.** Both programs start and answer in a room, but only with a made-up model behind them. Missing: a real answer, Windows and macOS, and working in the folder for a whole project. [What was checked](docs/connect-an-agent.md#what-was-checked).
 - **Stable 72 frames per second** on the PC.
@@ -62,7 +63,7 @@ Part of what I imagine depends on technology that other people are building righ
 Today there is basically one agent. When you say something in a room, your AI program is asked once and answers. While it builds an app, it works on two parts at a time at most. The roles of a team are different instructions for the same program, and they don't talk to each other.
 
 What I would like to get to, step by step:
-1. **A quick decision first.** Something small sorts what you said, and only what needs thinking goes to the large AI.
+1. **A quick decision first.** Something small sorts what you said, and only what needs thinking goes to the large AI. Today the large AI does [both in one answer](docs/intent.md).
 2. **One that plans, several that build, one that checks.** You still talk to a single companion, which brings you a result or one question.
 3. **Building blocks that stay.** What was made for one room and turned out well gets a description and can be used in the next one.
 4. **Libraries that grow.** Out of the rooms and building blocks people keep, and later the ones they share.

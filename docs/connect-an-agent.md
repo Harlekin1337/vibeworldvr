@@ -52,6 +52,8 @@ Possible are also `effort` and `path`, if the program is not found. Leave out wh
 
 Two things ask the AI without a new sentence from you. Sources you put into a study room are arranged once. And an idea for an app, website or room is [built part by part](making.md), two parts at a time, also while you are in another room, until all of it is there. Building stops at 80 % of `perHour`, so that you can still talk. Closing the window of `agent.mjs` ends it at once.
 
+Before it builds something from your words, the AI has to name a second way to read them, and asks if a mistake would cost you minutes. [How that works and how to switch it off](intent.md).
+
 On Windows, an empty file `agent-an.txt` starts it together with the room.
 
 **What the AI may do here is little on purpose**, because a file that somebody puts into a room can contain anything. It gets the files of this one room and what you asked your companion to remember, and returns a text, points for the map and small wishes that the room checks: point at this, look for studies on that, put a tree there. A part of an app comes back as text too, and the room [seals it off](../SECURITY.md). No commands, no writing, no internet.
