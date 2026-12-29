@@ -12,8 +12,8 @@ December 2026, on Linux, Codex 0.180.0 and OpenCode 1.19.6. "Made-up model" mean
 | Finds the instructions by itself | yes, `CLAUDE.md` | yes, `AGENTS.md` | yes, `AGENTS.md` | many read `AGENTS.md` |
 | Works in this folder: rooms, map, questions | yes, this project was built that way | one command ran in its sandbox, the rest is not tried | not tried | not tried |
 | Is woken when you do something in the room | yes, `runde.mjs warte` in the background | not tried | not tried | not tried |
-| Answers inside the room, `agent.mjs` | with a stand-in for the program | made-up model | made-up model | needs an entry |
-| In a real headset | yes, from its own app | no | no | no |
+| Answers inside the room, `agent.mjs` | yes, built a landscape, asked a question, changed a game. An app not yet | made-up model | made-up model | needs an entry |
+| In a real headset | yes, from its own app and inside the room | no | no | no |
 
 If you try one of the open ones, please [tell us how it went](../CONTRIBUTING.md), also when it failed.
 
@@ -72,6 +72,7 @@ Your own settings of Codex are not used here, so a model has to be named in `age
 
 | To … | write a file | or run | Format |
 |---|---|---|---|
+| find out what the room took during a call, or hand it a wish | | `node anrede.mjs` | [calls](calls.md) |
 | make, open and fill a room, talk in it | | `node raeume.mjs` | [rooms](rooms.md) |
 | know where the person is and what they look at | | `node raeume.mjs hier` | [in a voice call](voice-call.md) |
 | read the sources of a study room, open a page, show what an answer rests on | | `node quellen.mjs` | [sources](sources.md) |

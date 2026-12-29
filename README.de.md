@@ -15,9 +15,9 @@ Du beginnst im weißen Raum. Jede Tür führt in einen Raum, in den du zurückke
 - **Ohne KI:** Sag „ein kleiner Wald am See“, und sofort wächst eine grobe Fassung, zusammengesetzt aus rund zwanzig Arten von Dingen. Deine Räume speichern sich von selbst. Du findest sie als Tür oder im Verlauf mit einem kleinen Bild ([Anleitung](docs/creating.md), englisch). Beim ersten Besuch zeigt dir ein kurzer Einstieg, wie es geht.
 - **Zurückkommen:** Sag im weißen Raum „Ich muss lernen“, und die passende Tür tritt nach vorn. Nach einer Pause sagt dir die Gestalt, [wo du aufgehört hast](docs/rooms.md#coming-back) (englisch) und was du als Nächstes vorhattest.
 - **Mit einem Agenten, der in diesem Ordner arbeitet:** Er kann neuen Code schreiben, während du im Raum bist. So hat Claude Code eine Berglandschaft um mich herum gebaut, während ich die Brille aufhatte.
-- **Mit der KI, die im Raum antwortet:** Der Weg vom Satz zur App ist da, lief aber nur mit vorbereiteten Antworten. Diese KI hat noch nichts selbst gebaut.
+- **Mit der KI, die im Raum antwortet:** Claude Code hat dort in Sekunden eine Landschaft aufgebaut, dazu etwas gefragt und ein Spiel geändert, während ich geflogen bin. Es setzt zusammen, was der Raum kennt, und schreibt keinen neuen Code. Der Weg vom Satz zur App lief bisher nur mit vorbereiteten Antworten.
 
-Was ein Agent neu baut, dauert Minuten, nicht Sekunden. Das Bild zeigt den ersten Weg, ohne KI.
+Neuer Code von einem Agenten dauert Minuten, nicht Sekunden. Das Bild zeigt den ersten Weg, ohne KI.
 
 ![Der Satz „A mountain lake in the moonlight“ steht im weißen Raum. Aus seinen Funken wachsen Berge, Wasser und ein Mond, dann ist der Raum fertig](docs/sentence.jpg)
 
@@ -50,7 +50,7 @@ Auch andere erschaffen in VR Dinge mit Worten, und es lohnt sich, sie anzusehen:
 
 Google nennt sein Werkzeug einen Ablauf für schnelle Prototypen: Aus einem Satz wird eine App, in weniger als einer Minute. Wenn du das brauchst, nimm es. Hier ist das Ziel ein Ort, an den du mit einem Anliegen zurückkehrst. Die KI fragt, bevor sie baut, und der Raum weiß, woran du warst.
 
-**Heute** behält ein Raum deine Notizen, deine Dateien und das Gebaute und sagt dir, wo du aufgehört hast. Das ist neu und lief nur in einer simulierten Quest 3. Im Raum hat bisher keine echte KI ihre Fragen gestellt. [Der Vergleich im Einzelnen](ROADMAP.md#related-projects-and-a-different-goal) (englisch).
+**Heute** behält ein Raum deine Notizen, deine Dateien und das Gebaute und sagt dir, wo du aufgehört hast. Das ist neu und lief nur in einer simulierten Quest 3. Eine echte KI hat im Raum bisher eine einzige Frage gestellt. [Der Vergleich im Einzelnen](ROADMAP.md#related-projects-and-a-different-goal) (englisch).
 
 Hände und Controller sollen beide immer möglich bleiben, je nach Aufgabe. Hände sind bisher nur in einer simulierten Quest 3 geprüft, über Virtual Desktop kamen bis jetzt nur die Controller an.
 
@@ -59,7 +59,7 @@ Hände und Controller sollen beide immer möglich bleiben, je nach Aufgabe. Hän
 ![Die Mindmap mit einem Beispielprojekt](docs/mindmap.jpg)
 
 - **Von der Idee zur App:** Sag „Ich will eine App, die mir sagt, wann der Regen aufhört“. Sofort steht ein großes Handy mit einem Umriss vor dir, und wenn `node agent.mjs` läuft, baut deine KI es Teil für Teil, während du weitererzählst. Heraus kommt eine Seite zum Ausprobieren mit Beispielinhalten, ohne echte Daten, und nichts wird veröffentlicht ([wie es geht](docs/making.md), englisch, [Bild](docs/app.jpg)).
-- **Spiele-Raum:** Du denkst dir mit fünf Fragen ein kleines Flugspiel aus und kannst nach zwei Antworten abheben. „Schneller“ oder „mehr Ringe“ ändert es im Flug, sofort und ohne KI. Eine neue Regel schreibt deine KI, sie kommt ins laufende Spiel. Bisher nur in einer simulierten Quest 3 geprüft, die KI nur mit vorbereiteten Antworten ([Bild](docs/game.jpg)).
+- **Spiele-Raum:** Du denkst dir mit fünf Fragen ein kleines Flugspiel aus und kannst nach zwei Antworten abheben. „Schneller“ oder „mehr Ringe“ ändert es im Flug, sofort und ohne KI. Eine neue Regel schreibt deine KI, sie kommt ins laufende Spiel. In einer echten Quest 3 elf Minuten geflogen, mit 61 bis 65 statt 72 Bildern pro Sekunde. Werte ändern konnte die echte KI, eine neue Regel hat sie noch nicht geschrieben ([Bild](docs/game.jpg)).
 - **Mindmap:** Dein Agent legt für jede Idee einen Punkt an, während ihr redet, und verbindet, was voneinander abhängt. Widerspricht eine neue Idee einer älteren, wird die ältere orange und nennt den Grund. Zeigst du auf einen Punkt, fliegst du hin und kannst die Einzelheiten lesen. Das Bild zeigt das erfundene Beispiel, das beiliegt.
 - **Stiller Raum:** Ein stiller Raum in VR. Die KI fragt. Die Antworten sind deine. Alles andere verschwindet, nur deine Hände oder Controller bleiben. Vor dir steht eine einzige Frage. Du antwortest laut im Gespräch mit deiner KI, und dein Satz wird zu einem kleinen Licht am Horizont. Die KI soll immer nur eine Frage stellen, deine Worte benutzen, nichts ungefragt vorschlagen und aufhören, sobald du genug hast. [Diese Regeln](docs/ask-me.md) (englisch) kannst du in jede KI kopieren, auch ohne Brille. Bisher nur in einer simulierten Quest 3 und an Gesprächen geprüft, in denen eine KI den Menschen gespielt hat.
 - **Rückfragen:** Der Agent stellt dir zwei bis vier Antworten als leuchtende Kugeln hin. Du zeigst auf eine und hältst den Trigger eine Sekunde.

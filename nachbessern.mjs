@@ -132,7 +132,8 @@ export async function danach(hier, id, rolle, x, frage) {
   } // he has gone on: his new sentence counts, not the old step
   if (x.game) {
     try {
-      spiel.antworte(hier, id, y?.game, x.bis);
+      if (!Object.values(y?.game ?? {}).some((w) => w && (typeof w === 'string' || Object.keys(w).length))) return false;
+      /* given back empty: that is no correction */ spiel.antworte(hier, id, y.game, x.bis);
       return true;
     } catch (e) {
       merke(hier, id, [{ why: grund(e) }]);

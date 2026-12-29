@@ -6,6 +6,7 @@
 import { THREE } from '../vendor/iwsdk.js';
 import { geteilt, mobil, RAUSCH, AUSGABE, AUGE } from './luft.js';
 import { baueSchrift } from './stille.js';
+import { BILDWINKEL } from './schnappschuss.js';
 import { STIMMUNGEN } from './umgebung/nebelsee.js';
 import { T, sprache, SAETZE } from './sprache.js';
 const JANEIN = (t) => {
@@ -219,6 +220,9 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
       weite: { value: 1 },
       innen: { value: new THREE.Matrix4() },
       ruf: { value: new THREE.Vector4() },
+      bild: { value: null },
+      bildDa: { value: 0 },
+      bildMass: { value: new THREE.Vector2(1, 1) },
       tinte: { value: L.tinte },
       grund: { value: L.leer },
       sterne: { value: Array.from({ length: STERNE }, () => new THREE.Vector4()) },
@@ -235,7 +239,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           uniforms: w,
           vertexShader:
             'varying vec2 p; varying vec3 w; void main(){ p=position.xy; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
-          fragmentShader: `precision highp float; varying vec2 p; varying vec3 w; uniform samplerCube neb; uniform mat4 innen; uniform float zeit,da,nah,leer,kraft,polar,weite,fremd,ruhe; uniform vec3 f1,f2,f3,f4,meer,tinte,grund; uniform vec4 sterne[${STERNE}],ruf; ${RAUSCH}
+          fragmentShader: `precision highp float; varying vec2 p; varying vec3 w; uniform samplerCube neb; uniform mat4 innen; uniform sampler2D bild; uniform vec2 bildMass; uniform float zeit,da,nah,leer,kraft,polar,weite,fremd,ruhe,bildDa; uniform vec3 f1,f2,f3,f4,meer,tinte,grund; uniform vec4 sterne[${STERNE}],ruf; ${RAUSCH}
       vec3 gas(vec3 r,float l){ vec4 g=textureLod(neb,vec3(r.x,max(r.y,-.04),r.z),l); return (f1*g.x+f2*g.y+f3*g.z)*kraft+f4*(.012+.040*g.w); }
       void main(){ float a=${(TUER.b / 2).toFixed(3)}, H=${(TUER.h / 2).toFixed(3)}, yc=H-a; float d=p.y>yc?length(p-vec2(0.,yc))-a:abs(p.x)-a; d=max(d,-H-p.y); float rausch=rs(p*7.+zeit*.22)*.5+rs(p*19.-zeit*.31)*.5-.5; float rand=d+rausch*.018*(1.-leer);
         float in_=smoothstep(.010,-.012,rand); vec3 c; float al;
@@ -255,10 +259,13 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           if(unten){ q=q*.52+vec3(.02,.010,.035); q*=.90+.20*rs(vec2(o.x*3.,v.y*70.+zeit*.3)); float s=(fract(o.x/.19)-.5)*.19; q+=vec3(1.,.70,.58)*(exp(-s*s*26000.)*.75+exp(-s*s*900.)*.07)*smoothstep(.05,.22,e); } c=q; }
         else if(ruhe>.5){ float el=v.y, e=abs(el); vec3 q=mix(vec3(.045,.036,.105),vec3(.30,.105,.075),exp(-e*6.)); q=mix(q,vec3(.055,.030,.050),unten?.55:0.); vec2 o=q.xy*0.+(A+B*((-weite*1.6-A.z)/min(B.z,-.001))).xy-vec2(0.,.62); float l=length(o); q+=vec3(1.,.66,.34)*(smoothstep(.115,.085,l)*.95+exp(-l*5.)*.16); if(unten) q+=vec3(.50,.22,.10)*exp(-o.x*o.x*14.)*(.22+.10*rs(vec2(o.x*3.,v.y*60.+zeit*.3)))*exp(-e*2.); c=q; }
         c*=mix(1.,.50,smoothstep(.05,-.55,p.y)*max(1.-ruhe,0.)); // the name stands there
+        // the room as he left it (schnappschuss.js): not painted on the door but far behind it, as through an open window. Towards the edge of the picture it only stretches, there is no end to be seen
+        vec3 foto=vec3(0.); if(bildDa>.003){ vec2 s=B.xy/max(-B.z,.02)*1.30/bildMass, m=abs(s); s=sign(s)*mix(m,.99-.24*exp(-max(m-.75,0.)/.24),step(.75,m)); foto=texture2D(bild,.5+.5*s).rgb*mix(1.,.42,smoothstep(.05,-.60,p.y))*(1.28+.20*nah); c*=1.-bildDa; }
         c=mix(c,vec3(.0015,.002,.005),fremd); // what stands behind this one draws itself (welten): here is only the dark it needs
         c*=.92+.42*nah; c+=(f3*.6+.18)*exp(-abs(rand)*62.)*(.20+.30*nah)*in_; vec3 hof=normalize(f1+f2*.7+f3*.35+.02)*.55; float h=exp(-max(rand,0.)*8.5)*(.20+.14*nah)*step(-H,p.y+.0)*smoothstep(.29,.10,max(d,0.)); 
         float puls=.80+.20*sin(zeit*1.6), rf=ruf.w*puls; c=mix(c,ruf.rgb*1.2,rf*exp(-abs(rand)*40.)*in_*.9); hof=mix(hof,ruf.rgb,ruf.w); h=max(h,rf*exp(-max(rand,0.)*13.)*.72*step(-H,p.y)*smoothstep(.29,.10,max(d,0.)));
-        al=max(in_,h); gl_FragColor=vec4(mix(hof,c,in_/max(al,.001)),al*da); ${AUSGABE} }`,
+        al=max(in_,h); gl_FragColor=vec4(mix(hof,c,in_/max(al,.001)),al*da); ${AUSGABE}
+        if(bildDa>.003) gl_FragColor.rgb+=(1.-clamp(gl_FragColor.rgb,0.,1.))*linearToOutputTexel(vec4(min(foto,1.),1.)).rgb*bildDa*(1.-fremd)*in_/max(al,.001); /* the picture has its colours already, they are not mapped a second time */ }`,
         }),
       ),
       18,
@@ -354,9 +361,9 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
             depthTest: false,
             fog: false,
             toneMapped: false,
-            uniforms: { t: { value: null }, da: { value: 0 } },
+            uniforms: { t: { value: null }, da: { value: 0 }, hoch: { value: 1 } },
             vertexShader: VS,
-            fragmentShader: `varying vec2 u; uniform sampler2D t; uniform float da; void main(){ vec2 p=(u-.5)*vec2(1.6,1.), b=vec2(.8,.5), q=abs(p)-b+.09; float d=length(max(q,0.))-.09; vec3 c=texture2D(t,u).rgb; gl_FragColor=vec4(c,smoothstep(.012,-.012,d)*da); ${AUS} }`,
+            fragmentShader: `varying vec2 u; uniform sampler2D t; uniform float da,hoch; void main(){ vec2 p=(u-.5)*vec2(1.6,1.), b=vec2(.8,.5), q=abs(p)-b+.09; float d=length(max(q,0.))-.09; vec3 c=texture2D(t,vec2(u.x,.5+(u.y-.5)*hoch)).rgb; gl_FragColor=vec4(c,smoothstep(.012,-.012,d)*da); ${AUS} }`,
           }),
         ),
         18.7,
@@ -368,22 +375,44 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
     leser = new THREE.TextureLoader();
   const bildVon = ({ id, t }) => {
     let b = bildLager.get(id);
-    if (!b || b.t !== t) {
-      b?.x?.dispose();
-      b = { t, x: null, alt: 0 };
-      bildLager.set(id, b);
-      leser.load(
+    if (!b) bildLager.set(id, (b = { t: 0, x: null }));
+    if (b.t !== t) {
+      b.t = t;
+      /* the old one stays until the new one is here */ leser.load(
         './raeume/bild?room=' + encodeURIComponent(id) + '&t=' + t,
         (x) => {
           x.colorSpace = THREE.SRGBColorSpace;
-          if (tot) x.dispose();
-          else b.x = x;
+          if (tot || b.t !== t) return x.dispose();
+          b.x?.dispose();
+          b.x = x;
         },
         undefined,
         () => {},
       );
     }
     return b.x;
+  };
+  // behind the door stands the room as he left it. Worlds that draw themselves and rooms with a view of their own keep it; a study room shows the topic he was in last
+  const zeigBild = (t, dt) => {
+    const r = t.raum,
+      w = t.w;
+    if (t.bildVon !== t.id) {
+      t.bildVon = t.id;
+      w.bildDa.value = 0;
+    }
+    let q = null;
+    if (r && !w.ruhe.value && !api.welten[r.type]) {
+      q = r;
+      for (const x of d.rooms) if (x.topic === r.id && (x.pic ?? 0) > (q.pic ?? 0)) q = x;
+    }
+    const x = q?.pic ? bildVon({ id: q.id, t: q.pic }) : null;
+    if (x && w.bild.value !== x) {
+      w.bild.value = x;
+      const b = x.image.width / x.image.height,
+        h = Math.tan(((b > 1.3 ? 33 : BILDWINKEL / 2) * Math.PI) / 180);
+      /* the wide ones are from before 10.2 */ w.bildMass.value.set(h * b, h);
+    }
+    w.bildDa.value = zu(w.bildDa.value, x ? 1 : 0, dt, 5);
   };
   // the threads of the plan: which kind runs to whom. Small dark beads travel along them in the direction of the work
   const STRANG = 24,
@@ -1884,6 +1913,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
         presets: Array.isArray(x?.presets) ? x.presets : [],
         now: x?.now ?? null,
         hoert: !!x?.hoert,
+        along: x?.along === true,
         quiet: x?.quiet,
         companion: x?.companion ?? null,
         scene: x?.scene ?? null,
@@ -2319,6 +2349,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           t.m.updateMatrixWorld();
           t.w.innen.value.copy(t.m.matrixWorld).invert();
           t.w.weite.value = 1.7;
+          zeigBild(t, dt);
         }
         licht[t.i].set(t.ort.x, w, t.ort.z, t.id === 'neu' ? 0 : v);
         if (t.raum) {
@@ -2418,6 +2449,7 @@ export function baueHalle(szene, klang, draht = null, neb = null, { server = tru
           if (x) {
             const m = kleine[bi++];
             m.material.uniforms.t.value = x;
+            m.material.uniforms.hoch.value = Math.min(1, x.image.width / x.image.height / 1.6);
             m.material.uniforms.da.value = v;
             m.visible = v > 0.004;
             vor(_a, -1.24, w.y - 0.026, weit() - 0.01);

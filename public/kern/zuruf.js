@@ -68,6 +68,18 @@ async function horche(geraet, v) {
     ohr.fftSize = ohr2.fftSize = 2048;
     q.connect(tief).connect(hebt).connect(deckel).connect(raus);
     tief.connect(ohr);
+    /* what was said is kept in memory for a moment: if no words come out of it, it is listened to once more, louder. It never leaves this page */ const ring =
+      new Float32Array(Math.round(ac.sampleRate * 16));
+    let lauf = 0;
+    const band = ac.createScriptProcessor(4096, 1, 1),
+      still = ac.createGain();
+    still.gain.value = 0;
+    band.onaudioprocess = (e) => {
+      const x = e.inputBuffer.getChannelData(0);
+      for (let i = 0; i < x.length; i++) ring[(lauf + i) % ring.length] = x[i];
+      lauf += x.length;
+    };
+    tief.connect(band).connect(still).connect(ac.destination);
     v.pegel = v.sauber = 0;
     v.hebt = 4;
     let spitze = 0.05,
@@ -96,11 +108,56 @@ async function horche(geraet, v) {
       },
       () => {},
     );
-    return { spur: raus.stream.getAudioTracks()[0], ende, laut: () => (zu ? 0 : jetzt) };
+    return {
+      spur: raus.stream.getAudioTracks()[0],
+      ende,
+      laut: () => (zu ? 0 : jetzt),
+      // the last seconds once more, as a track of its own and as loud as a recogniser wants them. null = there is nothing in it
+      nochmal(sek) {
+        const n = Math.min(ring.length, lauf, Math.round(sek * ac.sampleRate));
+        if (zu || n < ac.sampleRate * 0.4) return null;
+        const b = ac.createBuffer(1, n + Math.round(ac.sampleRate * 1.9), ac.sampleRate),
+          x = b.getChannelData(0),
+          vor = Math.round(ac.sampleRate * 0.7);
+        let m = 0;
+        for (let i = 0; i < n; i++) {
+          const w = ring[(lauf - n + i + ring.length) % ring.length];
+          x[vor + i] = w;
+          m = Math.max(m, Math.abs(w));
+        }
+        if (m < 0.004) return null;
+        const g = Math.min(40, 0.8 / m);
+        for (let i = 0; i < n; i++) x[vor + i] *= g;
+        const quelle = ac.createBufferSource(),
+          da = ac.createMediaStreamDestination();
+        quelle.buffer = b;
+        quelle.connect(da);
+        return { spur: da.stream.getAudioTracks()[0], los: () => quelle.start(), dauer: b.duration * 1000 };
+      },
+    };
   } catch (x) {
     ende();
     throw x;
   }
+}
+// the same ear for listening along (mithoeren.js). Never asks for a permission: null as long as he has not touched "Sprechen" once
+export async function ohrDazu() {
+  if (
+    (await navigator.permissions?.query({ name: 'microphone' }).then(
+      (p) => p.state,
+      () => 'granted',
+    )) !== 'granted'
+  )
+    return null;
+  let weg = null;
+  try {
+    weg = localStorage.getItem('zuruf-weg');
+  } catch {}
+  if (weg === 'chrome') return { ende() {} };
+  const brille = (await navigator.mediaDevices.enumerateDevices()).find(
+    (x) => x.kind === 'audioinput' && !['default', 'communications'].includes(x.deviceId) && /virtual desktop|oculus|quest/i.test(x.label),
+  );
+  return horche(brille?.deviceId, {});
 }
 export function baueZuruf(
   portal,
@@ -275,16 +332,18 @@ export function baueZuruf(
         fetch('./leistung', { method: 'POST', body: JSON.stringify({ zuruf: bericht }) }).catch(() => {});
       }; // what happened, never what was said
       schluss = () => melde('abgebrochen');
-      const nichts = () => {
+      const nichts = (da = false) => {
         r = null;
         clearTimeout(ruhe);
         melde('nichts gehört');
         const P = spuren.map((x) => x.pegel).filter((x) => x !== undefined);
         halt(
           z,
-          P.length && Math.max(...P) < 0.03
-            ? T('Von deinem Mikrofon kommt hier fast kein Ton an. Sag es mir einfach im Gespräch.')
-            : T('Ich habe dich nicht verstanden. Tipp noch einmal auf Suchen oder sag es mir im Gespräch.'),
+          da
+            ? T('Ich habe dich gehört, aber die Worte nicht verstanden. Sag es bitte noch einmal, etwas lauter.')
+            : P.length && Math.max(...P) < 0.03
+              ? T('Von deinem Mikrofon kommt hier fast kein Ton an. Sag es mir einfach im Gespräch.')
+              : T('Ich habe dich nicht verstanden. Tipp noch einmal auf Suchen oder sag es mir im Gespräch.'),
           5000,
         );
       };
@@ -325,6 +384,46 @@ export function baueZuruf(
           portal.folgt(null);
           halt(z, T('Das ließ sich gerade nicht öffnen.'));
         }
+      };
+      const nocheinmal = (n, v) => {
+        const b =
+          v.weg === 'spur' && v.speechstart !== undefined && !v.nochmal ? strom?.nochmal((ms() - v.speechstart) / 1000 + 0.8) : null;
+        if (!b) return false;
+        v.nochmal = true;
+        clearTimeout(ruhe);
+        zeig(T('Moment …'), ' ');
+        const e = new Erkenner();
+        e.lang = SPRACHE;
+        e.processLocally = true;
+        e.interimResults = true;
+        e.continuous = false;
+        e.maxAlternatives = 1;
+        r = e;
+        const gilt = () => r === e && noch() && !fertig,
+          aus = () => {
+            if (!gilt()) return;
+            if (satz) {
+              v.beimZweiten = true;
+              fuehre(e);
+            } else weiter(n, e);
+          };
+        e.onresult = (x) => {
+          if (!gilt()) return;
+          satz = glatt([...x.results].map((y) => y[0].transcript).join(' '));
+          if (satz) zeig(satz, undefined, true);
+          if ([...x.results].at(-1)?.isFinal && satz) aus();
+        };
+        e.onerror = aus;
+        e.onend = aus;
+        e.addEventListener('audiostart', b.los, { once: true });
+        schliesst = () => {};
+        try {
+          e.start(b.spur);
+        } catch {
+          return false;
+        }
+        ruhe = setTimeout(aus, b.dauer + 4000);
+        return true;
       };
       const hoere = async (n) => {
         const weg = wege[n],
@@ -385,8 +484,8 @@ export function baueZuruf(
             if (x === 'audiostart' && gilt() && !satz) {
               fuer?.bereit?.();
               zeig(n ? T('Ich höre jetzt anders zu. Sag es bitte noch einmal.') : T('Was möchtest du nachsehen?'));
-              klang?.auf?.();
-              geduld(n && !fuer?.leise ? 9000 : 7000);
+              if (!fuer?.stumm) klang?.auf?.();
+              geduld(fuer?.geduld ?? (n && !fuer?.leise ? 9000 : 7000));
             }
             if (x === 'speechstart' && gilt() && !satz) geduld(6000);
           });
@@ -434,13 +533,19 @@ export function baueZuruf(
         return true;
       }; // the first start after loading the words can take seconds; the patience for the visitor's words begins when it really listens
       const weiter = (n, e = null) => {
+        const v = spuren.at(-1);
         r = null;
         clearTimeout(ruhe);
         try {
           e?.abort();
         } catch {}
+        if (e && nocheinmal(n, v)) return true;
         aufraeumen();
-        if (n + 1 >= wege.length) {
+        if (v?.weg === 'spur' && v.speechstart !== undefined) {
+          nichts(true);
+          return false;
+        }
+        /* the voice does arrive on this way: the other one would not hear it better */ if (n + 1 >= wege.length) {
           nichts();
           return false;
         }

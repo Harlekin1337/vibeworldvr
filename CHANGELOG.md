@@ -2,6 +2,16 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 29 December 2026, 0.10.4
+- **A real AI has built inside the room**, in a real Quest 3, with Claude Code and in German. It put up a mountain landscape within seconds, asked one question about it, and changed the flying game in about four seconds per sentence. What went wrong there is fixed below. The fixes themselves have not been in a headset yet.
+- **The AI only reports what really changed.** Asked to raise the clouds, it had raised the visitor instead and said it was done. Now the room compares before and after, turns down changes nobody would see, and the AI says openly what it cannot do.
+- **"Make the mountains more detailed"** draws mountains, trees and shapes finer, in three steps. Before, it did nothing.
+- **You see what the AI is working on** while you fly, in one line. The list of all your wishes is folded away.
+- **The microphone** stays open for 30 seconds after a question of the room, listens to quiet sentences a second time, and "Has arrived" stands below your sentence.
+- **During a voice call** the wrist and "Speak" work too. If you switch it on, the room listens along and takes only sentences that are meant for it. [How it decides](docs/calls.md).
+- Fixed: what you said while the AI was still looking at a file you had just given it was lost. It is now answered next.
+- The door shows the room as you left it. In the game room there are wings made of light and a nosedive.
+
 ## 29 December 2026, 0.10.1
 - Fixed: `node handspur.mjs spiele` stopped with an error on Node 20.
 - On the screen the list of controls stands in the lower left corner and no longer covers the name of a door or what the companion says.

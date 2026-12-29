@@ -249,6 +249,7 @@ export const KINDS = {
       MENU('feels-good', 'So fühlt es sich gut an'),
       MENU('to-concept', 'Zurück zum Konzept'),
       MENU('restart', 'Von vorn fliegen'),
+      MENU('rounds', 'Runden zeigen'),
       MENU('steering', 'Mit dem Blick lenken'),
     ],
   },

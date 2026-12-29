@@ -83,6 +83,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     entwurf = null,
     mitHand = false,
     stellFuer = null,
+    frage = null,
     geholt = null,
     vorweg = [];
   try {
@@ -100,7 +101,85 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       soll = NICHTS;
       blatt = [];
       entwurf = null;
+      if (frage) {
+        frage = null;
+        if (hoert) zuruf.ende();
+      }
     };
+  // it has asked him something: the ear stays open while the question stands there, nothing has to be touched. During a call with Claude he may well be talking to the call, so there his sentence goes to the room only when he confirms it
+  const FRAGE = 30,
+    zeigFrage = (dazu) => {
+      const alt = soll.alter;
+      zeig('antwort', frage.text, 1e9, dazu);
+      soll.alter = alt;
+    },
+    frageZu = () => {
+      const f = frage;
+      if (!f) return;
+      frage = null;
+      if (hoert) zuruf.ende();
+      if (entwurf?.frage) entwurf = null;
+      const alt = f.alter ?? 0;
+      klang?.tipp?.();
+      zeig('antwort', f.text, alt + 12, T('Mikrofon zu. Uhr ansehen und sprechen.'));
+      soll.alter = alt;
+    };
+  const lausche = () => {
+    const f = frage;
+    hoert = true;
+    wort = '';
+    gehoert = false;
+    zuruf.satz({
+      leise: true,
+      stumm: f.mal++ > 0,
+      geduld: 20000,
+      zeig: (w, echt) => {
+        if (frage !== f || !echt) return;
+        wort = w;
+        gehoert = true;
+        f.bis = Math.max(f.bis, uhr + 8);
+        zeig('hoert', `„${w}“`);
+      },
+      bereit: () => {
+        if (frage !== f) return;
+        f.offen = true;
+        if (!entwurf) zeigFrage(T('Ich höre zu'));
+      },
+      leer: () => {
+        hoert = false;
+        if (frage !== f) return;
+        f.pause = 0.3;
+        if (soll.art === 'hoert') zeigFrage(T('Ich höre zu'));
+      },
+      fertig: (satz) => {
+        hoert = false;
+        if (frage !== f) return;
+        const d = deute(satz, zuruf.gelernt);
+        if (!d || d.art === 'nichts') {
+          f.pause = 0.3;
+          zeigFrage(T('Ich höre zu'));
+          return;
+        }
+        if (api.imAnruf?.()) {
+          entwurf = { text: satz, t: 14, frage: true };
+          f.bis = uhr + 16;
+          f.pause = 0.3;
+          zeig('ich', satz, 1e9, T('Für den Raum? Antippen schickt es ab.'));
+          return;
+        }
+        frage = null;
+        if (d.art === 'befehl') {
+          weg();
+          return d.tu();
+        }
+        if (d.art === 'zu') {
+          weg();
+          return portal.zu();
+        }
+        lege(satz);
+      },
+    });
+  };
   // what he said stands there for a moment before it goes: long enough to read it, and one gesture takes it back
   const lege = (text) => {
       entwurf = { text, t: klemm(1.4 + 0.022 * text.length, 1.8, 4) };
@@ -122,6 +201,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
           blatt.length > 1 && !stille.an ? T('Weiter') : '',
         );
       else weg();
+      if (blatt.length === 1 && /\?["“”»)]*\s*$/.test(blatt[0])) frage = { text: blatt[0], bis: Infinity, warte: 1.1, mal: 0, pause: 0 };
     };
   // he comes back: the companion says where he stopped. true = he is still in the doorway, everything that is to be said waits for that
   const holAb = () => {
@@ -158,7 +238,20 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     };
     if (!t) return zeigVorweg();
     const neu = t.lines.filter((x) => x.by !== 'visitor' && x.nr > gesehen);
+    if (neu.length && frage && hoert && !gehoert) {
+      frage = null;
+      zuruf.ende();
+    }
     if (neu.length && !hoert && !halle.an) {
+      const dort = api.woanders?.(neu.map((x) => x.text).join(' '));
+      if (dort === null) return;
+      /* the world has not taken in yet what came with it */ if (dort) {
+        gesehen = neu.at(-1).nr;
+        meine = null;
+        api.aufAntwort?.(neu.map((x) => x.text).join(' '));
+        return;
+      }
+      frage = null;
       gesehen = neu.at(-1).nr;
       meine = null;
       const vor = vorweg;
@@ -177,6 +270,10 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     if (!meine || t.last !== meine.nr || hoert) return;
     const s = t.state;
     if (soll.art === 'ich' && soll.alter < soll.dauer) return;
+    if (api.woanders?.()) {
+      if (soll.art === 'denkt') weg();
+      return;
+    }
     if (s === 'thinks' || (s === 'waits' && uhr - meine.seit < 40)) zeig('denkt', T('{0} denkt nach', rolle(meine.to)));
     else if (s && uhr - meine.seit > 1.5) {
       const eigen = s === 'nobody' ? api.leerWort?.() : null;
@@ -198,7 +295,8 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     wo: null,
     /* what he points at while he asks */ platz: null,
     /* a place of its own for the words, beside the page that is being read */ aufAntwort: null,
-    /* somebody who reads it aloud */ aufZurueck: null,
+    /* somebody who reads it aloud */ woanders: null,
+    /* a world shows by itself how far a wish is */ aufZurueck: null,
     /* he has come back: what lay open can be opened again */ sagt(w) {
       if (!w) return;
       api.aufAntwort?.(w);
@@ -236,8 +334,17 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       if (hoert) zuruf.fertig();
     },
     still() {
+      frage = null;
       if (hoert) zuruf.ende();
     },
+    get fragt() {
+      return !!frage;
+    },
+    get lauscht() {
+      return !!frage?.offen && hoert;
+    },
+    imAnruf: null,
+    darfLauschen: null,
     get text() {
       return soll.text ?? '';
     },
@@ -272,11 +379,21 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         return true;
       }
       if (halle.jetzt?.id === r.id) meine = { nr: a.nr, to: a.to, seit: uhr };
+      if (soll.art === 'ich' && soll.text === t) {
+        const alt = soll.alter;
+        zeig('ich', t, soll.dauer, T('Ist angekommen'));
+        soll.alter = alt;
+      }
       return true;
     },
     // one ear for everything: what is a command of the room is carried out, "such nach …" looks on the net, the rest is meant for the agent
     sprich({ leise = false } = {}) {
-      if (hoert) {
+      if (frage) {
+        if (hoert && gehoert) return;
+        /* he is in the middle of answering */ frage = null;
+        if (hoert) zuruf.ende();
+        if (entwurf?.frage) entwurf = null;
+      } else if (hoert) {
         zuruf.ende();
         return;
       }
@@ -329,7 +446,13 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       });
     },
     bediene(z) {
-      if (!['antwort', 'leer'].includes(jetzt.art) || soll !== jetzt || da < 0.6 || !schrift.m.visible) return null;
+      if (
+        (!['antwort', 'leer'].includes(jetzt.art) && !(jetzt.art === 'ich' && entwurf?.frage)) ||
+        soll !== jetzt ||
+        da < 0.6 ||
+        !schrift.m.visible
+      )
+        return null;
       schrift.m.updateMatrixWorld();
       _a.copy(z.ort);
       schrift.m.worldToLocal(_a);
@@ -343,7 +466,14 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       zeigt = 0.15;
       if (z.start) {
         klang?.waehlt?.();
-        if (jetzt.art === 'antwort') {
+        if (jetzt.art === 'ich') {
+          const t = entwurf.text;
+          entwurf = null;
+          frage = null;
+          if (hoert) zuruf.ende();
+          api.sag(t);
+        } else if (frage) weg();
+        else if (jetzt.art === 'antwort') {
           blatt.shift();
           blaettere();
         } else weg();
@@ -356,7 +486,13 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         if (da <= 0.01) stelle(gast, blick, wesen);
       };
       mitHand = hand;
-      if (entwurf && !halle.an && (entwurf.t -= dt) < 0) schicke();
+      if (entwurf && !halle.an && (entwurf.t -= dt) < 0) {
+        if (entwurf.frage) {
+          entwurf = null;
+          if (frage) zeigFrage(T('Ich höre zu'));
+          else weg();
+        } else schicke();
+      }
       zeigt -= dt;
       nimm();
       if (halle.an && soll.art) {
@@ -378,10 +514,27 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
           blaettere();
         } else if (soll.art !== 'ich' || !meine) weg();
       }
+      if (frage) {
+        if (halle.an || stille.an || !api.moeglich) weg();
+        else if (!hoert) {
+          if (frage.bis === Infinity) {
+            if (soll.art !== 'antwort') frage = null;
+            else if (!api.darfLauschen?.()) frage.warte = 1.1;
+            else if (jetzt === soll && da > 0.9 && (frage.warte -= dt) < 0) {
+              frage.bis = uhr + FRAGE;
+              lausche();
+            }
+          } else if (uhr > frage.bis || !api.darfLauschen?.()) frageZu();
+          else if ((frage.pause -= dt) < 0) lausche();
+        } else if (uhr > frage.bis && !gehoert) frageZu();
+      }
       const wechselt = jetzt !== soll,
         an = !wechselt && jetzt.art !== '' && frei && !stille.an;
       da = klemm(da + (an ? dt / 0.5 : -dt / 0.3));
-      if (wechselt && (da <= 0 || (jetzt.art === soll.art && (soll.art === 'hoert' || soll.art === 'ich')))) {
+      if (
+        wechselt &&
+        (da <= 0 || (jetzt.art === soll.art && (soll.art === 'hoert' || soll.art === 'ich')) || (jetzt.art && jetzt.text === soll.text))
+      ) {
         const vorher = jetzt.art;
         jetzt = soll;
         if (jetzt.art && !stille.an) {
@@ -391,7 +544,7 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
             [
               ...(jetzt.art === 'denkt' ? [{ text: ' ', h: 0.17 }] : []),
               { text: jetzt.text, h, dick: jetzt.art === 'ich' ? 400 : 500, zart: jetzt.art === 'ich' ? 0.8 : zart },
-              ...(jetzt.dazu ? [{ text: jetzt.dazu, h: 0.062, luft: 0.035, zart: 0.7 }] : []),
+              ...(jetzt.dazu ? [{ text: jetzt.dazu, h: frage ? 0.078 : 0.062, luft: 0.035, zart: frage ? 1 : 0.7 }] : []),
             ],
             ((p) => (p ? (Number.isFinite(p) ? p : 0.98) : BREIT))(api.platz?.(_a)),
           );

@@ -128,7 +128,7 @@ const _c = new THREE.Color(),
 // ---- trees: grown once in three shapes of each sort, then planted as often as needed. Height 1, the foot at 0
 const pflanzen = new Map();
 function pflanze(sorte, nr, n) {
-  const key = sorte + nr;
+  const key = sorte + nr + '/' + n;
   if (pflanzen.has(key)) return pflanzen.get(key);
   const z = wuerfler(900 + nr * 37 + (sorte === 'fir' ? 5 : 0)),
     a = { p: new Float32Array(n * 3), m: new Float32Array(n * 3) /* trunk 0 .. leaf 1, brightness, sway */ };
@@ -421,10 +421,129 @@ const rauschen = (x, s = 0) => {
   return h(i) * (1 - u) + h(i + 1) * u;
 };
 const farbe = (d, a, b) => (d.color ? [C(d.color).multiplyScalar(0.45), C(d.color).lerp(C('#ffffff'), 0.25)] : [C(a), C(b)]);
+// The same mountains, worked out: the crests stay where they were. Spurs and gullies run down from them, they are lit by the moon of the sky, snow lies where it is not steep, and what a nearer chain
+// hides is hidden: behind the sparks stands a dark body, far away and hazy, the only kind of solid shape there may be. Built once as a net; sparks and body take their places from it
+const feineBerge = (d, z) => {
+  const s = d.detail,
+    NW = mobil ? 360 : s > 2 ? 900 : 640,
+    NU = mobil ? 16 : s > 2 ? 40 : 26,
+    R = (k) => 78 + k * 34,
+    kante = (x, r) => 1 - Math.abs(2 * rauschen(x, r) - 1),
+    N = NW * NU,
+    ort = new Float32Array(3 * N * 3),
+    art = new Float32Array(3 * N * 3),
+    idx = new Uint32Array(3 * NW * (NU - 1) * 6);
+  let j = 0;
+  const [a, h] = farbe(d, '#2c3a5c', '#b9c9ea');
+  for (let k = 0; k < 3; k++) {
+    const K = 2 - k;
+    /* from far to near */ for (let iw = 0; iw < NW; iw++) {
+      const w = (iw / NW - 0.5) * P2,
+        X = w * 9 + K * 40,
+        naht = klemm((Math.PI - Math.abs(w)) / 0.12),
+        g0 =
+          0.2 +
+          0.8 * Math.pow(0.55 * rauschen(X * 0.55, K) + 0.29 * rauschen(X * 1.6, K + 5) + 0.16 * rauschen(X * 4.1, K + 9), 1.3) +
+          0.05 * rauschen(X * 13, 2) +
+          0.05 * (kante(X * 6.3, K + 51) - 0.5) +
+          0.025 * (kante(X * 21, K + 4) - 0.5),
+        g = 0.42 + (g0 - 0.42) * weich(naht),
+        H = g * d.size * (0.7 + 0.5 * K);
+      for (let iu = 0; iu < NU; iu++) {
+        const u = Math.pow(iu / (NU - 1), 1.35),
+          v = X + 0.1 * (rauschen(u * 2.5 + X * 0.8, K + 21) - 0.5) * u,
+          rp =
+            (0.54 * kante(v * 2.6 + u * 0.7, K + 31) + 0.3 * kante(v * 6.7 - u * 1.5, K + 37) + 0.16 * kante(v * 17 + u * 3.1, K + 41)) *
+              naht +
+            0.5 * (1 - naht),
+          m = Math.min(1, u * 5),
+          r = R(K) - u * 30 - (rp - 0.3) * 11 * m * (1 - 0.4 * u),
+          o = ((2 - K) * N + iw * NU + iu) * 3;
+        ort[o] = Math.sin(w) * r;
+        ort[o + 1] = H * Math.pow(1 - u, 1.18) + (rp - 0.5) * H * 0.3 * m * (1 - u);
+        ort[o + 2] = Math.cos(w) * r;
+        art[o] = 1 - u;
+        art[o + 1] = g;
+        art[o + 2] = K;
+        if (iu < NU - 1) {
+          const p = (2 - K) * N + iw * NU + iu,
+            q = (2 - K) * N + ((iw + 1) % NW) * NU + iu;
+          idx[j++] = p;
+          idx[j++] = p + 1;
+          idx[j++] = q;
+          idx[j++] = q;
+          idx[j++] = p + 1;
+          idx[j++] = q + 1;
+        }
+      }
+    }
+  }
+  // sparks: every fourth lies on a crest, the others on the slopes, more of them high up
+  const n = (s > 2 ? 90000 : 60000) * VIEL,
+    t = topf(n);
+  for (let i = 0; i < n; i++) {
+    const K = i % 3,
+      linie = i % 4 === 0,
+      iw = Math.floor(z() * NW),
+      f = z(),
+      u = linie ? 0 : Math.pow(z(), 1.7) * 0.8 * (NU - 1),
+      iu = Math.floor(u),
+      o = ((2 - K) * N + iw * NU + iu) * 3,
+      q = ((2 - K) * N + ((iw + 1) % NW) * NU + iu) * 3,
+      x = ort[o] + (ort[q] - ort[o]) * f,
+      y = ort[o + 1] + (ort[q + 1] - ort[o + 1]) * f,
+      zz = ort[o + 2] + (ort[q + 2] - ort[o + 2]) * f,
+      hoch = 1 - iu / (NU - 1),
+      g = z();
+    misch(a, h, linie ? 0.6 + 0.4 * g : hoch * 0.9, (linie ? 0.16 + 1.1 * g * g * g : 0.05 + 0.55 * hoch * g * g * g) * (1 - 0.22 * K));
+    rein(
+      t,
+      x * 0.996,
+      y + 0.05,
+      zz * 0.996,
+      _c.r,
+      _c.g,
+      _c.b,
+      z(),
+      klemm((Math.abs(Math.atan2(x, zz)) / Math.PI) * 0.6 + 0.4 * (1 - hoch)),
+      0,
+      (linie ? 0.11 : 0.13) + 0.045 * K,
+    );
+  }
+  return { t, art: RUHT, dauer: 5.5, luft: true, koerper: { ort, art, idx, a, h } };
+};
+const fels = () =>
+  new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    fog: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      mond: geteilt.mond,
+      da: { value: 0 },
+      weg: { value: 0 },
+      hell: { value: 1 },
+      hebt: { value: 0 },
+      schon: { value: 0 },
+      ton: { value: C('#27406e') },
+      licht: { value: C('#c2d6ff') },
+    },
+    vertexShader: `attribute vec3 art; uniform float hebt; varying vec3 n,p,k; void main(){ n=normal; k=art; p=position; vec4 q=vec4(position,1.); q.y+=hebt; gl_Position=projectionMatrix*viewMatrix*q; }`,
+    fragmentShader: `uniform vec3 mond,ton,licht; uniform float da,weg,hell,schon; varying vec3 n,p,k;
+    float w(vec3 q){ return fract(sin(dot(q,vec3(127.1,311.7,74.7)))*43758.5453); }
+    float r(vec3 q){ vec3 i=floor(q), f=fract(q); f=f*f*(3.-2.*f); return mix(mix(mix(w(i),w(i+vec3(1,0,0)),f.x),mix(w(i+vec3(0,1,0)),w(i+vec3(1,1,0)),f.x),f.y),mix(mix(w(i+vec3(0,0,1)),w(i+vec3(1,0,1)),f.x),mix(w(i+vec3(0,1,1)),w(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    float fels(vec3 q){ return .55*r(q*.42)+.29*r(q*1.05+7.)+.16*r(q*2.6+3.); }
+    void main(){ vec3 N=normalize(n); if(N.y<0.) N=-N; vec3 q=p*vec3(1.,.55,1.); float f=fels(q); vec3 d=vec3(fels(q+vec3(.35,0,0))-f,fels(q+vec3(0,.35,0))-f,fels(q+vec3(0,0,.35))-f); N=normalize(N-d*1.5);
+      vec3 M=normalize(vec3(mond.x,max(.35,mond.y),mond.z)), S=normalize(vec3(-M.z,.55,M.x)); float l=pow(max(0.,dot(N,M)),1.4)*.75+pow(max(0.,dot(N,S)),2.2)*.62, h=k.x, s=smoothstep(.50,.78,h*(.50+.62*k.y)+(f-.5)*.60)*smoothstep(.34,.66,N.y);
+      vec3 c=ton*(.030+.34*l)*(.5+1.*f); c=mix(c,licht*(.028+.46*l),s*.85); c=mix(c,ton*.105,(1.-smoothstep(0.,.60,h))*.60+k.z*.20); /* haze gathers at the foot and with the distance */
+      float a=smoothstep(.0,.30,h)*(1.-.12*k.z)*max(schon,smoothstep(.15,.95,da*1.25-(1.-h)*.25))*(1.-weg); if(a<.01) discard; gl_FragColor=vec4(c*hell*.62,a); ${AUSGABE} }`,
+  });
 const MALT = {
   trees(d, z) {
     const n = d.count,
-      je = Math.min(JE, Math.floor((mobil ? 42000 : 130000) / n)),
+      fein = d.detail ?? 1,
+      voll = JE * fein,
+      je = Math.min(voll, Math.floor(((mobil ? 42000 : 130000) * fein) / n)),
       t = topf(n * je),
       [k, h] = farbe(d, '#0f5a4a', '#a8ffc0'),
       stamm = d.color ? C(d.color).multiplyScalar(0.5) : C('#6d6a9c'),
@@ -432,14 +551,14 @@ const MALT = {
     let i = 0;
     for (const [x, y, nr] of plaetze(n, d.at[0], mz, d.spread, n > 3 ? 3.4 : 1.2, z)) {
       const sorte = d.form === 'mixed' ? (z() < 0.6 ? 'fir' : 'leaf') : d.form,
-        a = pflanze(sorte, nr % 3, JE),
+        a = pflanze(sorte, nr % 3, voll),
         s = d.size * (0.62 + 0.62 * z()),
         dr = z() * P2,
         c = Math.cos(dr),
         q = Math.sin(dr),
         ton = z() * 0.35,
         fern = Math.hypot(x, y),
-        g = (0.013 + 0.0016 * fern) * Math.sqrt(d.size / 4.6),
+        g = (0.013 + 0.0016 * fern) * Math.sqrt(d.size / 4.6 / fein),
         ab = Math.floor(z() * a.n);
       for (let j = 0; j < je; j++) {
         const m = ((ab + j) % a.n) * 3,
@@ -895,6 +1014,7 @@ const MALT = {
     return { t, art: WEHT, dauer: 4 };
   },
   mountains(d, z) {
+    if (d.detail > 1) return feineBerge(d, z);
     const n = 64000 * VIEL,
       t = topf(n),
       [a, h] = farbe(d, '#27406e', '#c2d6ff');
@@ -1021,8 +1141,9 @@ const MALT = {
   shape(d, z) {
     const fl = d.parts.map(flaeche),
       summe = fl.reduce((a, b) => a + b, 0),
-      n0 = Math.min(26000, 5000 + d.parts.length * 900) * VIEL,
-      je = Math.max(900, Math.min(n0, (90000 * VIEL) / d.count)),
+      fein = d.detail ?? 1,
+      n0 = Math.min(26000, 5000 + d.parts.length * 900) * VIEL * fein,
+      je = Math.max(900, Math.min(n0, (90000 * fein * VIEL) / d.count)),
       t = topf(je * d.count + d.parts.length * d.count),
       grund = d.color ? C(d.color) : C('#a9c4ff'),
       H = d.at.length > 2 ? d.at[1] : 0,
@@ -1030,7 +1151,7 @@ const MALT = {
       Q = new THREE.Quaternion(),
       E = new THREE.Euler(),
       v = new V(),
-      g = Math.max(0.007, Math.min(0.05, d.size * 0.005)) + 0.0011 * Math.min(60, fern);
+      g = Math.max(0.007, Math.min(0.05, d.size * 0.005)) / Math.sqrt(fein) + (0.0011 * Math.min(60, fern)) / Math.sqrt(fein);
     let s = 0;
     for (const [x0, y0] of d.count > 1
       ? plaetze(d.count, d.at[0], d.at.at(-1), d.spread, 1.6 + d.size * 0.5, z)
@@ -1137,7 +1258,39 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
       szene.add(o);
       return { o, u: m.uniforms, g, n };
     },
+    koerper = (x, k, grund, schon) => {
+      const c = Math.cos(anker.gier),
+        s = Math.sin(anker.gier),
+        p = k.ort;
+      for (let i = 0; i < p.length; i += 3) {
+        const X = p[i],
+          Z = p[i + 2];
+        p[i] = anker.p.x + X * c - Z * s;
+        p[i + 1] += grund;
+        p[i + 2] = anker.p.z - X * s - Z * c;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      g.setAttribute('art', new THREE.BufferAttribute(k.art, 3));
+      g.setIndex(new THREE.BufferAttribute(k.idx, 1));
+      g.computeVertexNormals();
+      const m = fels();
+      for (const u of ['da', 'weg', 'hell', 'hebt']) m.uniforms[u] = x.u[u];
+      m.uniforms.schon.value = schon ? 1 : 0;
+      m.uniforms.ton.value = k.a;
+      m.uniforms.licht.value = k.h;
+      const o = new THREE.Mesh(g, m);
+      o.frustumCulled = false;
+      o.raycast = () => {};
+      o.renderOrder = 5.2;
+      x.o.add(o);
+      x.fest = o;
+    },
     fort = (x) => {
+      if (x.fest) {
+        x.fest.geometry.dispose();
+        x.fest.material.dispose();
+      }
       szene.remove(x.o);
       x.g.dispose();
       x.o.material.dispose();
@@ -1147,6 +1300,14 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
   rein(probe, 0, -50, 0, 0, 0, 0, 0, 0, 0, 0.01);
   const wach = baue(probe, 0);
   wach.o.visible = false;
+  {
+    const g = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'art']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3));
+    const o = new THREE.Mesh(g, fels());
+    o.frustumCulled = false;
+    o.raycast = () => {};
+    wach.o.add(o);
+  }
   {
     const l = [
         ['fir', 0],
@@ -1271,6 +1432,7 @@ export function baueErschaffen(szene, klang, { halle, server = true } = {}) {
     const grund = insFreie(t, d, t.luft, t.himmel),
       x = baue(t.t, t.art),
       alt = steht.get(d.id);
+    if (t.koerper) koerper(x, t.koerper, grund, !!alt?.x.fest);
     /* the moon he has named and the moon of the sky are one: where the light comes later, it comes exactly there */ const himmelsmond =
       d.kind === 'moon' && !!api.eigenerHimmel?.() && Math.hypot(d.at[0] - MOND.x, d.at.at(-1) - MOND.z) < 0.5;
     if (himmelsmond) {

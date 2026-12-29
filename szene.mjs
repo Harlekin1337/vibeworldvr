@@ -279,7 +279,7 @@ ${Object.entries(KINDS)
       `  ${k.padEnd(12)} ${v.name}${v.one ? ', nur einmal' : ''}: count ${v.count.join('/')}, size ${v.size.join('/')}, spread ${v.spread.join('/')}${v.forms ? `, form ${v.forms.join('|')}` : ''}`,
   )
   .join('\n')}
-Immer dazu: at [rechts, voraus] oder [rechts, hoch, voraus] in Metern von dort, wo der Mensch hereinkam; color "#rrggbb"; speed 0..4; glow .1..3; name.
+Immer dazu: at [rechts, voraus] oder [rechts, hoch, voraus] in Metern von dort, wo der Mensch hereinkam; color "#rrggbb"; speed 0..4; glow .1..3; name. Berge, Bäume und Formen: detail 1..3 (wie fein gezeichnet).
 Schritte: {"op":"add","kind":…} {"op":"change","id":…} {"op":"remove","id":…} {"op":"clear"} {"op":"undo"}. Höchstens ${MAX} Dinge.
 Alles andere ist kind "shape" aus Teilen (höchstens 48), p = ${PARTS.join('|')}; at und size der Teile gelten im Maßstab der Form (1 = size der Form), y = 0 ist der Boden, turn in Grad.
 Beispiel Haus: ${JSON.stringify({ op: 'add', kind: 'shape', name: 'Haus', size: 3, at: [0, 6], parts: FORMEN.haus.parts })}`;

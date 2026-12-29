@@ -91,6 +91,41 @@ test('a rule is data: what is unknown falls out, what breaks the game is found b
   const x = d.pruefeSpiel({ speed: 1e9, goal: 'x', verb: 'zerstören', blocks: { rings: 400, bombs: 3 }, rules: 'x' });
   assert.deepEqual([x.speed, x.goal, x.verb, x.blocks, x.rules], [48, 150, 'gather', { rings: 14 }, []]);
 });
+test('a dive falls where he looks, gives speed to climb with, never hits the ground, and he stays at the height he has flown to', () => {
+  for (const [floor, tiefst] of [
+    ['water', 8],
+    ['clouds', 30],
+  ]) {
+    const f = baueFlug(zufall(), 40),
+      h = d.pruefeSpiel({ floor, height: 260 });
+    f.beginne(h, { schwarm: 12 });
+    const fliege = (sek, tun) => {
+      let min = 1e9,
+        v = 0;
+      for (let i = 0; i < sek * 60; i++) {
+        f.schritt(1 / 60, h, tun);
+        min = Math.min(min, f.y);
+        v = Math.max(v, Math.hypot(f.vx, f.vy, f.vz));
+      }
+      return { min, v };
+    };
+    fliege(2, {});
+    assert.ok(Math.abs(f.y - 260) < 2);
+    const s = fliege(3.5, { dive: 1 });
+    assert.ok(260 - f.y > 90, `only ${(260 - f.y).toFixed(0)} m down`);
+    assert.ok(s.v > h.speed * 2.6, 'the dive gives no speed');
+    const unten = f.y;
+    fliege(3, { climb: 1 });
+    assert.ok(f.y - unten > 40, 'the speed does not carry him up');
+    fliege(3, {});
+    const hier = f.y;
+    fliege(8, {});
+    assert.ok(Math.abs(f.y - hier) < 12, 'he is pulled back to another height');
+    assert.ok(fliege(20, { dive: 1 }).min > tiefst, 'into the ground');
+  }
+  assert.equal(d.befehl('Sturzflug'), 'dive');
+  assert.equal(d.befehl('Ich will Sturzflug üben, wenn Ringe da sind'), null);
+});
 test('no bird ever passes through his body, his hands or the companion, and the flock is not uniform', () => {
   const f = baueFlug(zufall(), 400),
     h = d.pruefeSpiel({ speed: 20, wild: 0.6, close: 0.6 });
@@ -196,4 +231,31 @@ test('a late answer belongs to the sentence it was written for, not to the one h
   } finally {
     fs.rmSync(h, { recursive: true, force: true });
   }
+});
+
+test('what is said about a change comes from what has changed: the clouds never lift him, and what is not possible is said', () => {
+  const h = fs.mkdtempSync(join(os.tmpdir(), 'spiel-')),
+    id = 'flug';
+  fs.mkdirSync(join(h, 'raeume', id), { recursive: true });
+  const satz = 'die Wolken schweben direkt über Meer das sieht unrealistisch aus';
+  spiel.nimm(h, id, { stage: 'fly', game: d.GRUND() });
+  spiel.fragt(h, id, satz, 1);
+  const vor = spiel.lies(h, id).game,
+    r = spiel.antworte(h, id, { set: { height: 260, haze: 0.6 } }, 1);
+  assert.equal(r.set.height, undefined);
+  assert.ok(r.cannot);
+  const w = spiel.ehrlich(vor, r, 'Ich hebe die Wolken weit über das Meer.');
+  assert.match(w, /Dunst mehr/);
+  assert.match(w, /geht noch nicht/);
+  assert.doesNotMatch(w, /Ich hebe/);
+  spiel.fragt(h, id, 'ich will höher fliegen, über die Wolken', 3);
+  assert.equal(spiel.antworte(h, id, { set: { height: 260 } }, 3).set.height, 260);
+  spiel.fragt(h, id, 'mach Regen', 5);
+  const n = spiel.antworte(h, id, { cannot: 'Regen' }, 5);
+  assert.equal(spiel.ehrlich(vor, n, 'Es regnet jetzt. Soll es dunkler werden?'), 'Das geht noch nicht: Regen. Soll es dunkler werden?');
+  assert.equal(spiel.ehrlich(vor, null, 'Freut mich.'), null);
+  assert.equal(d.hoere(d.GRUND(), 'die Wolken sollen höher sein').set.height, undefined);
+  assert.ok(d.hoere(d.GRUND(), 'höher').set.height > 130);
+  for (const k of Object.keys(d.WERTE)) assert.ok(spiel.MEINT[k], k);
+  fs.rmSync(h, { recursive: true });
 });

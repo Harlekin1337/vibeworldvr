@@ -15,7 +15,9 @@ import { baueMenue } from './menue.js';
 import { baueWerkstatt } from './werkstatt.js';
 import { baueKarte } from './karte.js';
 import { bauePortal } from './portal.js';
-import { baueZuruf, befehle } from './zuruf.js';
+import { baueZuruf, befehle, deute as deuteSatz, ohrDazu } from './zuruf.js';
+import { baueMithoeren } from './mithoeren.js';
+import { SPRACHEN as OHREN, sprache as gesprochen } from './sprache.js';
 import { baueMusikwahl } from './musikwahl.js';
 import { baueHinweis } from './hinweis.js';
 import { baueUhr } from './uhr.js';
@@ -238,6 +240,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     tun = {
       vorlesen: (x) => vorlesenTun(x),
       heben: (x) => hebenTun(x),
+      mithoeren: (x) => mithoerenTun(x),
       dabei: (x) => dabeiTun(x),
       team: begleiter.menue,
       gestalt: (n) => {
@@ -440,6 +443,33 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       },
     },
   }); /* in the white room his sentence makes a new room, inside a room it goes to this room: satz.sprich knows which */
+  // during a call the room listens along and takes only what is meant for it (mithoeren.js, anrede.mjs). A command is carried out, everything else goes the way of every sentence
+  const mithoeren = baueMithoeren({
+    sprache: OHREN[gesprochen].hoert,
+    oeffne: ohrDazu,
+    wem: async (t) => {
+      const a = await fetch('./raeume', { method: 'POST', body: JSON.stringify({ do: 'whom', text: t }) });
+      return a.ok ? a.json() : null;
+    },
+    nimm: (t) => {
+      const d = deuteSatz(t, zuruf.gelernt);
+      klang?.tipp?.();
+      if (d?.art === 'befehl') d.tu();
+      else satz.sag(t);
+    },
+    melde: (z) => {
+      fetch('./leistung', { method: 'POST', body: JSON.stringify({ mithoeren: z }) }).catch(() => {});
+    },
+  });
+  werk.kehr.push(() => mithoeren.raus());
+  let hoertMit = false;
+  const mithoerenTun = (x) => {
+    if (x !== undefined) {
+      halle.daten.along = x;
+      fetch('./raeume', { method: 'POST', body: JSON.stringify({ do: 'along', on: x }) }).catch(() => {});
+    }
+    return halle.daten.along === true;
+  };
   // reading aloud: on as soon as the voice is installed, unless he has switched it off. Lifting the wrist, the pause and leaving the room all silence it at once, so the ear never hears the room's own voice
   const vorlesen = baueVorlesen(musik, { gestalt: () => ki.gestalt });
   let liest = lies('vorlesen', ''),
@@ -673,7 +703,23 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   // the white room with the doors: whatever is open comes to an end first. Through a door the room behind it takes on its own look
   halle.stimmung = stimmung;
   const knips = baueSchnappschuss(szene, maler),
-    DEINS = ['zeiger', 'haende', 'menue', 'uhr', 'raummenue', 'zuruf', 'hinweis', 'halle', 'kern', 'threads', 'gespraech'];
+    DEINS = [
+      'zeiger',
+      'haende',
+      'menue',
+      'uhr',
+      'raummenue',
+      'zuruf',
+      'hinweis',
+      'halle',
+      'kern',
+      'threads',
+      'gespraech',
+      'satz',
+      'einstieg',
+      'ki',
+      'funken' /* it comes along into the white room */,
+    ];
   halle.aufWechsel = (an, anfang) => {
     if (!an) return;
     if (!anfang && halle.jetzt && !halle.jetzt.guest) {
@@ -730,6 +776,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   zuruf.gelernt.unshift((t) => einstieg.befehl(t));
   gespraech.aufSatz = (t, wo) => welten.satz(t) || erschaffen.satz(t, wo);
   if (welten.welt.game) {
+    gespraech.woanders = (t) => (welten.drin && welten.art === 'game' ? welten.welt.game.zeigtStand(t) : false);
     welten.welt.game.sprich = () => gespraech.sprich();
     welten.welt.game.neige = (x) => gehen.zieh(0, x);
     Object.defineProperty(gehen, 'still', { configurable: true, get: () => !!welten.welt.game?.drin });
@@ -742,6 +789,22 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   erschaffen.eigenerHimmel = () => !!weite.soll;
   erschaffen.aufStimmung = () => halle.aufBetreten(halle.jetzt);
   erschaffen.aufHinweis = (t) => halle.aufHinweis(t); // nothing stands here yet: the being asks, in its voice. In a call Claude is talking to him anyway. Only without any voice a few words come, near him, and go by themselves, the first two times
+  gespraech.imAnruf = () => imAnruf;
+  gespraech.darfLauschen = () =>
+    !['wartet', 'startet', 'hoert'].includes(
+      mithoeren.stand,
+    ) /* the ear that listens along hears his answer too, and tells it from a sentence for the call */ &&
+    maler.xr.isPresenting &&
+    hebenAn &&
+    zuruf.kann &&
+    !vorlesen.spricht &&
+    !werden.schreibtMit &&
+    !kern.offen &&
+    !menue.offen &&
+    !threads.offen &&
+    !uhr.offen &&
+    !portal.fremd.length &&
+    !werkstatt.offen;
   erschaffen.aufLeer = () => {
     if (satz.belegt || einstieg.an || imAnruf || gespraech.hoert || halle.jetzt?.work || werkstatt.stufen.stufe === 'konzept') return;
     /* he has said it already */ if (liestVor()) {
@@ -847,7 +910,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       tu: () => {
         vorlesen.halt();
         werden.lass();
-        if (gespraech.hoert) gespraech.sprich();
+        if (gespraech.hoert && !gespraech.lauscht) gespraech.sprich();
         else gespraech.weg();
       },
     },
@@ -1551,6 +1614,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       begleiter,
       portal,
       zuruf,
+      mithoeren,
       gespraech,
       erschaffen,
       satz,
@@ -1714,7 +1778,9 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
           ? uhrKopf()
           : gespraech.hoert
             ? { text: gespraech.wort || (gespraech.art === 'hoert' ? T('Ich höre zu') : T('Moment …')), nur: true }
-            : threads.kopf(lage),
+            : mithoeren.stand === 'hoert'
+              ? { text: T('Der Raum hört mit'), wartet: false }
+              : threads.kopf(lage),
       zeiger.z.right,
       halle.an
         ? vorTueren.filter((p) => !p.da || p.da())
@@ -1753,9 +1819,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       darf:
         hebenAn &&
         zuruf.kann &&
-        (gespraech.moeglich || satz.moeglich) &&
-        !lage.stimme &&
-        !lage.anruf /* the call with Claude hears him already */ &&
+        (gespraech.moeglich || satz.moeglich) /* also during a call with Claude: whoever lifts the watch means the room */ &&
         !kern.offen &&
         !menue.offen &&
         !threads.offen &&
@@ -1775,13 +1839,50 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     vorlesen.bild(dt, stille.an && !dabei() ? stille.ki.m.position : ki.ki.mitte);
     uhr.hoert = gespraech.hoert || satz.hoert ? 0.2 + 0.8 * zuruf.laut : 0;
     {
-      const o = gespraech.hoert && gespraech.art === 'hoert' ? 'ja' : '';
+      const o = gespraech.hoert && (gespraech.art === 'hoert' || gespraech.lauscht) ? 'ja' : '';
       if (o !== oehrchen) {
         oehrchen = o;
         if (imVR && o) zeiger.puls(zeiger.z.left, 0.3, 40);
       }
     }
-    threads.bild(dt, kamera, gast, blick, uhr, menue.offen);
+    mithoeren.bild(dt, {
+      rede: lage.rede,
+      darf:
+        mithoerenTun() &&
+        lage.anruf &&
+        (imVR || !!tor?.classList.contains('weg')) &&
+        !stille.an &&
+        !kern.offen &&
+        !menue.offen &&
+        !gespraech.hoert &&
+        !satz.hoert &&
+        !satz.belegt &&
+        !zuruf.lauscht &&
+        !portal.offen.some((p) => p.id === 'zuruf'),
+    });
+    if (mithoeren.stand === 'hoert') {
+      uhr.hoert = Math.max(uhr.hoert, 0.14);
+      if (!hoertMit) {
+        hoertMit = true;
+        hinweis.zeige(
+          'mithoeren',
+          T('Der Raum hört mit'),
+          (p) => {
+            p.copy(gast).addScaledVector(blick, 1.2);
+            p.y -= 0.46;
+          },
+          { mal: 1e9, sek: 4 },
+        );
+      }
+    } else if (!lage.anruf) hoertMit = false;
+    /* said once in every call, and as long as the ear is open it stands on his watch */ threads.bild(
+      dt,
+      kamera,
+      gast,
+      blick,
+      uhr,
+      menue.offen,
+    );
     if (lage.fertig > 0.95) freude = 1;
     hoer.rede = api.fremd?.rede ?? Math.max(lage.rede, vorlesen.spricht ? vorlesen.laut : gespraech.redet);
     hoer.hoert = api.fremd?.hoert ?? Math.max(lage.hoert, gespraech.hoert || satz.hoert ? 0.9 : 0);

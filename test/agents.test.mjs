@@ -19,13 +19,14 @@ const form = {
 };
 const tmp = fs.mkdtempSync(join(os.tmpdir(), 'agents-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const falsch = (name, sagt) => {
+const falsch = (name, sagt, vorher = '') => {
   const f = join(tmp, `${name}.mjs`);
   fs.writeFileSync(
     f,
     `import fs from 'node:fs';
 const ein = fs.readFileSync(0, 'utf8'), a = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(f + '.log')}, JSON.stringify({ a, ein, cwd: process.cwd(), pwd: process.env.PWD, opencode: process.env.OPENCODE_CONFIG_CONTENT, dicht: process.env.OPENCODE_DISABLE_PROJECT_CONFIG }) + '\\n');
+${vorher}
 const j = (...l) => l.forEach((x) => console.log(JSON.stringify(x)));
 ${sagt}`,
   );
@@ -159,6 +160,36 @@ test('the real program behind the .cmd of npm is found', () => {
   fs.writeFileSync(join(d, 'codex.cmd'), '@ECHO off\r\n"%_prog%"  "%dp0%\\node_modules\\x\\codex.js" %*\r\n');
   assert.match(finde('codex', join(d, 'codex.cmd')).vor[0], /codex\.js$/);
   assert.equal(finde('codex', null, { PATH: join(d, 'nothing') }, false), null);
+});
+
+test('what he says while the AI still looks at a file is answered next', { timeout: 60000 }, async () => {
+  const ok = JSON.stringify({ answer: 'What matters to you about it?', points: [] }),
+    datei = falsch(
+      'slow',
+      `j({ type: 'item.completed', item: { type: 'agent_message', text: ${JSON.stringify(ok)} } }, { type: 'turn.completed' });`,
+      `if (/30 Sv/.test(ein) && !/SECRETWORD/.test(ein)) await new Promise((r) => setTimeout(r, 2500));`,
+    ),
+    da = (wort) => fs.existsSync(datei + '.log') && fs.readFileSync(datei + '.log', 'utf8').includes(wort),
+    raum = await pruefstand(),
+    env = { ...process.env, CODEX_BIN: datei };
+  let agent;
+  try {
+    const lauf = (...a) => new Promise((r) => spawn(process.execPath, a, { cwd: raum.ordner, env, stdio: 'ignore' }).on('close', r));
+    fs.writeFileSync(join(raum.ordner, 'agent.json'), JSON.stringify({ program: 'codex' }));
+    fs.writeFileSync(join(raum.ordner, 'note.txt'), 'The stream carries 30 Sv.');
+    await lauf('raeume.mjs', 'neu', 'Sea', '--worum', 'Understand the Gulf Stream', '--in', 'speech,text', '--out', 'map');
+    await lauf('raeume.mjs', 'gib', 'sea', 'note.txt');
+    const sende = (x) =>
+      raum.frag('/raeume', { method: 'POST', headers: { origin: `http://localhost:${raum.port}` }, body: JSON.stringify(x) });
+    await sende({ do: 'enter', room: 'sea' });
+    agent = spawn(process.execPath, ['agent.mjs'], { cwd: raum.ordner, env, stdio: 'ignore' });
+    assert.ok(await bis(() => da('30 Sv'), 20), 'the file did not arrive');
+    assert.equal((await sende({ do: 'ask', room: 'sea', text: 'I want to understand SECRETWORD' })).status, 200);
+    assert.ok(await bis(() => da('SECRETWORD'), 20), 'the sentence was lost');
+  } finally {
+    if (agent && agent.exitCode === null) await new Promise((r) => (agent.once('exit', r), agent.kill()));
+    await raum.zu();
+  }
 });
 
 for (const programm of ['codex', 'opencode'])

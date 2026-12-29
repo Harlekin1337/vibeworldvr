@@ -12,12 +12,12 @@ VibeWorldVR runs in Chrome on your PC. You see it in a Quest 3 or on a normal sc
 You start in the white room. Every door is a room you can go back to, and the empty one is for something new. The others are included so that you can look around.
 
 **What works today**
-- **Without an AI:** say "a small forest by the lake" and a rough version grows at once, put together from about twenty kinds of things. Your rooms are saved by themselves. You find them as doors, or in the history with a small picture. [Creating with words](docs/creating.md). On your first visit a short guide shows you how.
+- **Without an AI:** say "a small forest by the lake" and a rough version grows at once, put together from about twenty kinds of things. Your rooms are saved by themselves, as doors and in a history. [Creating with words](docs/creating.md).
 - **Coming back:** say "I have to study" in the white room, and the door that fits steps forward. After a break the companion tells you [where you stopped](docs/rooms.md#coming-back) and what you wanted to do next.
 - **With an agent working in this folder:** it can write new code while you are in the room. That is how Claude Code built a mountain landscape around me while I was wearing the headset.
-- **With the AI that answers inside the room:** the way from a sentence to an app is there, but it ran only with prepared answers. This AI has not built anything by itself yet.
+- **With the AI that answers inside the room:** Claude Code has put up a landscape there within seconds, asked a question about it and changed a game while I was flying. It puts together what the room knows, it does not write new code. The way from a sentence to an app ran only with prepared answers so far.
 
-What an agent builds new takes minutes, not seconds. The picture shows the first way, without an AI.
+New code takes minutes, not seconds. The picture shows the first way, without an AI.
 
 ![The sentence "A mountain lake in the moonlight" stands in the white room. Out of its sparks grow mountains, water and a moon. Then the room is done](docs/sentence.jpg)
 
@@ -62,7 +62,7 @@ You can talk to your AI in its own app, or let it answer inside: `node agent.mjs
 
 | | Works in this folder | Answers inside the room |
 |---|---|---|
-| Claude Code | yes, this project was built that way | not tried with real answers yet |
+| Claude Code | yes, this project was built that way | yes, briefly, in a real headset |
 | Codex, OpenCode | should work, only partly checked | runs with a made-up model behind it, not tried with a real one |
 | Others that read and write files | should work, not tried | needs [a small entry](docs/connect-an-agent.md#answer-inside-the-room) |
 
@@ -74,7 +74,7 @@ Others also create things in VR with words, and they are worth a look: [Vibe Cod
 
 Google calls its tool a workflow for rapid prototyping: a sentence becomes an app, in under a minute. If that is what you need, use it. The goal here is a place you go back to with something that matters to you. The AI asks before it builds, and the room knows where you were.
 
-**Today** a room keeps your notes, your files and what was built, and tells you where you stopped. That part is new and ran only in an emulated headset. No real AI has asked its questions inside a room so far. [The comparison in detail](ROADMAP.md#related-projects-and-a-different-goal).
+**Today** a room keeps what you made and tells you where you stopped, the latter only tried in an emulated headset. A real AI has asked one question inside a room so far. [The comparison in detail](ROADMAP.md#related-projects-and-a-different-goal).
 
 ## What you can do
 
@@ -92,7 +92,7 @@ Google calls its tool a workflow for rapid prototyping: a sentence becomes an ap
 
 ![The mind map with an example project](docs/mindmap.jpg)
 
-**The quiet room.** A quiet room in VR. The AI asks. The answers are yours. Everything disappears except one question. The [rules for the AI](docs/ask-me.md) work anywhere: use your words, suggest nothing unasked, stop when you have had enough.
+**The quiet room.** A quiet room in VR. The AI asks. The answers are yours. Everything disappears except one question. The [rules for the AI](docs/ask-me.md) work anywhere.
 
 **The study room.** Your PDFs, texts, tables and pictures stand around you as [readable pages](docs/sources.md), sorted by topic. A topic appears as a net of terms, a timeline, a scale or [a landscape](docs/landscape.md). Touch a paragraph and ask about it. A quotation lights up only if it really stands in the source.
 
@@ -135,7 +135,8 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 ## What has been tested
 
 - **In a real Quest 3**, through Virtual Desktop, on 28 December 2026: the white room, the universe, the music room, the study room, an empty new room with a landscape growing in it, and the raven on the hand. It mostly ran at 65 frames per second instead of 72, never below 60. I don't know why yet.
-- **Only in an emulated Quest 3:** everything else, such as creating with words, building an app, the game room, speaking to the watch, reading aloud, rounds, the quiet room and the English version.
+- **Again on 29 December**, in German: Claude Code answering inside a room, creating by voice, and the game room, 11 minutes at 61 to 65 frames per second. Speaking was the weak point: the room missed quiet sentences. That is [changed](CHANGELOG.md), but not tried in the headset again.
+- **Only in an emulated Quest 3:** everything else, such as building an app, coming back into a room, reading aloud, rounds, the quiet room and the English version.
 - **Hands or controllers:** both will always be possible, whichever fits the task. Hands work in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Windows, Linux and macOS:** with every change, [automatic tests](https://github.com/Harlekin1337/vibeworldvr/actions/workflows/tests.yml) start the server, open the room in Chrome without a headset and show a portal.
 
@@ -143,7 +144,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 
 - The server only accepts connections from your own PC. What is protected and what is not: [SECURITY.md](SECURITY.md).
 - `gast.json` stores where you are in the room and where you look. The `.log` files store frame rates and errors. Both stay in this folder.
-- Hand movements are recorded only if you [switch that on](docs/hands.md#recording), for 30 minutes at most, and never leave this folder.
+- Off until you switch it on: [listening along during a voice call](docs/calls.md) and [recording hand movements](docs/hands.md#recording). Both stay in this folder.
 - On Windows, `draht.ps1` measures how loud the app using your microphone is, so that the companion can move while your AI speaks. It does not record or send audio. To stop that, delete the file.
 - Your rooms, with the files you put in, what was said there and a small picture of each, are in `raeume/`. With `node agent.mjs` running, the provider of your AI receives what you say in a room and the files in it. OpenCode can use free models whose providers [may keep what you send](https://opencode.ai/docs/zen/), so choose the model yourself.
 - Portals open websites in a separate Chrome profile without your logins. Speech is recognised on your PC. "Search" sends the resulting text to DuckDuckGo, and looking for studies sends the search words to OpenAlex.

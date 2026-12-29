@@ -11,6 +11,7 @@ import { baueSchrift } from '../stille.js';
 import { baueHimmel } from './spielhimmel.js';
 import { baueFunkenfeld, baueVoegel, maleSpiel, baueStieben } from './spielding.js';
 import { baueFlug } from './spielflug.js';
+import { baueSchwingen } from './schwingen.js';
 import {
   pruefeWeg,
   pruefeSpiel,
@@ -91,7 +92,8 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     N = baueFunkenfeld(U, still, mobil ? 4000 : 12000, 'nah'),
     stieb = baueStieben(),
     nahStieb = baueStieben(mobil ? 300 : 800),
-    f = baueFlug(Math.random, mobil ? 220 : 600);
+    f = baueFlug(Math.random, mobil ? 220 : 600),
+    schwingen = baueSchwingen(U, still);
   // a soft dark breath behind the words, so that they can be read in front of a white cloud. It has no edge and is no plate
   const schatten = [];
   const SCH = new THREE.PlaneGeometry(1, 1),
@@ -334,7 +336,8 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     geladen = false,
     probeUhr = 0,
     zeigtRunde = 0,
-    wartetRaum = 0;
+    wartetRaum = 0,
+    listeAn = false;
   const frueher = new Set(); /* what he said in the concept */
   const auge = new V(0, 1.6, 0),
     blickL = new V(0, 0, -1),
@@ -362,6 +365,46 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
   const sage = (gross, klein = '', sek = 5, farbe = null) => {
     meldung = { gross, klein, farbe };
     meldeZeit = sek;
+  };
+  // ---- one small line while he flies: what he wished for, and how far it is. 'geht' = on its way · 'arbeit' = the AI has it · 'fertig' = what has really changed · 'teils' · 'nein' = not possible yet · 'nichts'
+  // what stands there as done is read from the game itself, never from the words of the AI
+  let bitte = null,
+    blickW = 0,
+    folgt = false;
+  const HALT = { fertig: 8, teils: 12, nein: 12, nichts: 9 },
+    melde = (text, stand, was = '', nicht = '') => {
+      bitte = { text, stand, was, nicht, t: 0 };
+    };
+  const standWort = (b) =>
+    b.stand === 'geht'
+      ? T('Wird übergeben …')
+      : b.stand === 'arbeit'
+        ? halle?.erreichbar === false
+          ? T('Gerade hört keine KI zu')
+          : T(b.t > 25 ? 'Die KI arbeitet noch daran' : 'Angekommen, die KI arbeitet daran')
+        : b.stand === 'fertig'
+          ? T('Fertig: {0}', b.was)
+          : b.stand === 'teils'
+            ? T('Geändert: {0}', b.was)
+            : b.stand === 'nein'
+              ? T('Geht noch nicht: {0}', b.nicht)
+              : b.nicht || T('Daran hat sich nichts geändert');
+  const pflege = (dt) => {
+    if (!bitte) return;
+    bitte.t += dt;
+    const r = halle?.jetzt?.id === raumId ? halle.jetzt.game : null;
+    if (bitte.stand === 'geht' && r?.asking) {
+      bitte.stand = 'arbeit';
+      bitte.t = 0;
+    } else if (bitte.stand === 'arbeit' && r && !r.asking && (bitte.leer = (bitte.leer ?? 0) + dt) > 0.6) {
+      D.waits = null;
+      if (bitte.frage) bitte = null;
+      else melde(bitte.text, 'nichts');
+    } else if ((bitte.stand === 'geht' && bitte.t > 20) || bitte.t > 180) {
+      D.waits = null;
+      melde(bitte.text, 'nichts', '', T('Dazu kam keine Antwort'));
+    }
+    if (bitte && HALT[bitte.stand] && bitte.t > HALT[bitte.stand]) bitte = null;
   };
   const beantwortet = (id) => !!D.answers[id]?.text,
     offene = () => weg.places.filter((p) => !beantwortet(p.id) || D.redo.includes(p.id)),
@@ -522,7 +565,9 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
   const insKonzept = (orte = null) => {
     if (soll === 0) return;
     soll = 0;
-    meldung = null;
+    meldung = bitte = null;
+    D.waits = null;
+    listeAn = false;
     D.stage = 'concept';
     D.advice = null;
     if (orte) D.redo = [...new Set([...D.redo, ...orte])];
@@ -553,7 +598,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
   const tagTeil = (h) => (h < 5 || h >= 21 ? 'Nacht' : h < 9 ? 'Morgen' : h < 16.5 ? 'Tag' : 'Abend'),
     sagtWas = (u) =>
       u
-        .slice(0, 3)
+        .slice(0, 4)
         .map((x) =>
           x.key === 'hour'
             ? T(tagTeil(D.game.hour))
@@ -564,7 +609,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
                   ? T(x.name) + ' ' + x.n
                   : T('ohne {0}', T(x.name))
                 : x.to !== undefined
-                  ? ''
+                  ? T({ floor: 'Untergrund', verb: 'Was du tust', steer: 'Lenkung' }[x.key] ?? x.name)
                   : T(x.name) + (x.up ? ' ↑' : ' ↓'),
         )
         .filter(Boolean)
@@ -574,7 +619,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       neu = wende(vor, d),
       fehler = neu.rules.length ? probe(neu) : null;
     if (fehler) {
-      sage(T('Die neue Regel passt noch nicht ins Spiel'), T('Dein Spiel läuft weiter wie bisher'), 6);
+      melde(text, 'nein', '', T('Die neue Regel passt noch nicht ins Spiel'));
       return false;
     }
     const u = unterschied(vor, neu);
@@ -582,7 +627,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     D.game = neu;
     const r = runde(text, level);
     messung = { r, t0 };
-    sage(T(LEVEL[level]), sagtWas(u), 4.5, level === 3 ? FERTIG : null);
+    melde(text, d.cannot ? 'teils' : 'fertig', sagtWas(u), d.cannot ?? '');
     [64, 69, 76].slice(0, level).forEach((m, i) => klang?.ton?.(m, 0.16, 0.2, i * 0.1));
     return true;
   };
@@ -594,6 +639,10 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     }
     if (b === 'undo') {
       zurueck();
+      return true;
+    }
+    if (b === 'dive') {
+      taucht = 2.6;
       return true;
     }
     if (b === 'concept') {
@@ -613,10 +662,16 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       zielZeit = -1;
       return true;
     }
-    if (istFrage(text)) return false;
+    if (istFrage(text)) {
+      if (hoertKi()) {
+        melde(text, 'geht');
+        bitte.frage = true;
+      }
+      return false;
+    }
     const h = b === 'more' && letzte ? hoere(D.game, letzte) : hoere(D.game, text);
     if (h.same) {
-      sage(T('Das ist schon so'), '', 3);
+      melde(text, 'nichts', '', T('Das ist schon so, weiter geht es nicht'));
       return true;
     }
     if (h.level === 0) {
@@ -641,7 +696,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       return true;
     }
     D.waits = { text, t0 };
-    sage(T('Das wird eine neue Regel'), T('Flieg weiter, sie kommt ins laufende Spiel'), 6, ARBEIT);
+    melde(text, 'geht');
     return false;
   };
   const entscheide = (zurueckZumKonzept) => {
@@ -688,6 +743,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       sichere();
     } else if (k > 0.5) {
       if (r.advice) {
+        bitte = null;
         const orte = (r.advice.places ?? []).filter((id) => weg.places.some((p) => p.id === id));
         if (orte.length) {
           const auch = new Set();
@@ -703,6 +759,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
           };
         }
       } else if (setze(r, text, r.rules?.length ? 3 : Object.keys(r.blocks ?? {}).length ? 2 : 1, t0)) zeiten.push(performance.now() - t0);
+      else if (r.cannot) melde(text, 'nein', '', r.cannot);
       else if (r.say) sage(kuerze(r.say, 60), '', 5);
     } else {
       D.game = wende(D.game, r);
@@ -1047,6 +1104,50 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     }
   };
 
+  // the line goes along with his eyes, slowly and only when he has really turned away, low enough to leave the flight free
+  const zeile = (dt, h) => {
+    const w = Math.atan2(blickL.x, -blickL.z),
+      ab = Math.atan2(Math.sin(w - blickW), Math.cos(w - blickW));
+    if (Math.abs(ab) > 0.38) folgt = true;
+    else if (Math.abs(ab) < 0.05) folgt = false;
+    if (!bitte || bitte.t < 0.05) blickW = bitte && bitte.t < 0.05 && !bitte.steht ? w : blickW;
+    if (bitte) bitte.steht = true;
+    if (folgt) blickW += ab * (1 - Math.exp(-dt * 3.5));
+    if (!bitte || D.advice || zielZeit >= 0) return;
+    const q = new V(auge.x + Math.sin(blickW) * 1.7, auge.y - 0.43, auge.z - Math.cos(blickW) * 1.7),
+      o = wort(
+        'stand',
+        [
+          { text: '„' + kuerze(bitte.text, 44) + '“', h: 0.048, zart: 0.9 },
+          { text: standWort(bitte), h: 0.06, dick: 600, luft: 0.01 },
+          ...(bitte.stand === 'teils' ? [{ text: T('Geht noch nicht: {0}', bitte.nicht), h: 0.06, dick: 600, luft: 0.006 }] : []),
+        ],
+        q,
+        { da: h, breit: 1.9, dunkel: 0.7 },
+      ),
+      lauft = bitte.stand === 'geht' || bitte.stand === 'arbeit',
+      c = lauft ? ARBEIT : bitte.stand === 'fertig' ? FERTIG : bitte.stand === 'nichts' ? BLASS : [1.15, 0.52, 0.2],
+      x = (o?.s.weite ?? 0.8) / 2 + 0.075,
+      p = q.clone();
+    p.x -= Math.cos(blickW) * x;
+    p.z -= Math.sin(blickW) * x;
+    kugel(p, 0.024, c, lauft ? 0.5 + 0.5 * Math.sin(U.time.value * 4) : 0.2, 0, h, 77, 26);
+    if (lauft)
+      for (let i = 0; i < 26; i++) {
+        const a = U.time.value * 3.2 - i * 0.16,
+          r = 0.045;
+        N.put(
+          p.x + Math.cos(blickW) * Math.cos(a) * r,
+          p.y + Math.sin(a) * r,
+          p.z + Math.sin(blickW) * Math.cos(a) * r,
+          c[0] * h * (1 - i / 26),
+          c[1] * h * (1 - i / 26),
+          c[2] * h * (1 - i / 26),
+          0.008,
+        );
+      }
+  };
+
   // ---- what stands beside him while he flies: little, and at the edge
   let zahlAlt = 0,
     zahlZeit = 0;
@@ -1069,16 +1170,30 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       );
     // on the left what he can do, on the right the rounds: only seen by whoever looks there
     const rechts = smooth(0.42, 0.75, blickL.x),
-      zeig = Math.max(rechts, clamp(zeigtRunde));
-    zeigtRunde -= dt;
+      zeig = listeAn ? 1 : 0;
+    if (D.rounds.length > 1 && !listeAn && rechts > 0.02) {
+      const q = new V(Math.sin(58 * W_) * 1.75, 1.16, -Math.cos(58 * W_) * 1.75),
+        n = punkt(
+          'runden',
+          q,
+          () => {
+            listeAn = true;
+          },
+          { halten: false, wink: 0.06 },
+        );
+      kugel(q, 0.026, HELL, n.an, 0, h * rechts, 5, 20);
+      wort('runden', [{ text: T('{0} Runden', D.rounds.length), h: 0.046, zart: 0.85 }], _a.set(q.x, q.y - 0.085, q.z), {
+        da: h * rechts,
+        sofort: true,
+      });
+    }
     if (D.rounds.length && zeig > 0.02) {
       const l = D.rounds.slice(-6),
-        w0 = rechts > 0.1 || zeigtRunde <= 0 ? 58 * W_ : 40 * W_;
+        w0 = 32 * W_;
       l.forEach((r, i) => {
         const q = new V(Math.sin(w0) * 1.75, 1.02 + (l.length - 1 - i) * -0.0 + i * 0.135, -Math.cos(w0) * 1.75),
           da = r.nr === D.now,
-          n = rechts > 0.4 && !da ? punkt('r-' + r.nr, q, () => geheZu(r.nr), { halten: false, wink: 0.05 }) : { an: 0, auf: 0 };
-        if (rechts < 0.1 && !da) return;
+          n = !da ? punkt('r-' + r.nr, q, () => geheZu(r.nr), { halten: false, wink: 0.05 }) : { an: 0, auf: 0 };
         kugel(q, 0.022, da ? HELL : [0.6, 0.58, 0.7], n.an, 0, h * zeig, r.nr * 9, 16);
         wort(
           'r-' + r.nr,
@@ -1095,25 +1210,8 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
         );
       });
     }
-    if (D.waits) {
-      const w = performance.now() - D.waits.t0,
-        q = new V(-0.62, 1.12, -1.6);
-      kugel(q, 0.035, ARBEIT, 0.5 + 0.5 * Math.sin(U.time.value * 2), 0, h, 77, 34);
-      if (w > 7000)
-        wort(
-          'wartet',
-          [
-            {
-              text: halle?.erreichbar === false ? T('Gerade hört keine KI zu') : T('Die KI schreibt noch an der Regel'),
-              h: 0.046,
-              zart: 0.85,
-            },
-          ],
-          _a.set(q.x, q.y - 0.085, q.z),
-          { da: h },
-        );
-      if (w > 180000) D.waits = null;
-    }
+    pflege(dt);
+    zeile(dt, h);
     // the recommendation: why, and two answers. He decides
     if (D.advice) {
       const a = D.advice,
@@ -1183,17 +1281,26 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
   };
 
   // ---- the hands as wings: tilt them and the flight turns, lift them and it climbs. Only when they are spread, so that pointing and speaking steer nothing
-  const steuer = { turn: 0, climb: 0, boost: 0, haende: [], tuerme: [], begleiter: null },
+  const steuer = { turn: 0, climb: 0, boost: 0, dive: 0, flap: 0, haende: [], tuerme: [], begleiter: null },
     hL = new V(),
     hR = new V();
-  let gespreizt = 0;
+  let gespreizt = 0,
+    angelegt = 0 /* wings folded to the body */,
+    hochAlt = 0,
+    hochRuhig = 0,
+    schlag = 0,
+    taucht = 0; /* seconds of a dive that was asked for in words */
   const lenke = (dt, tun) => {
     const L = zeiger.left,
       R = zeiger.right,
       frei = !D.advice && zielZeit < 0;
     let turn = 0,
-      climb = 0;
-    const da = L && R && L.alt < 0.25 && R.alt < 0.25;
+      climb = 0,
+      dive = 0;
+    const da = L && R && L.alt < 0.25 && R.alt < 0.25,
+      runter = -Math.asin(clamp(blickL.y, -1, 1));
+    taucht = Math.max(0, taucht - dt);
+    schlag = zu(schlag, 0, dt, 7);
     steuer.haende.length = 0;
     if (da) {
       hL.copy(L.ort);
@@ -1204,10 +1311,30 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
         const neig = Math.atan2(hL.y - hR.y, Math.max(0.3, weit)),
           schulter = auge.y - 0.26,
           hoch = (hL.y + hR.y) / 2 - schulter,
-          tot = (x, a) => (Math.abs(x) < a ? 0 : x - Math.sign(x) * a);
+          tot = (x, a) => (Math.abs(x) < a ? 0 : x - Math.sign(x) * a),
+          faellt = (hochAlt - hoch) / dt;
+        hochAlt = hoch;
+        hochRuhig = zu(hochRuhig, hoch, dt, 5);
+        if (faellt > 0.9 && faellt < 8) schlag = Math.min(1, schlag + (faellt - 0.9) * dt * 3.2);
+        /* a beat: both hands quickly down. It lifts and pushes, and the arm going up again takes nothing away */ dive = Math.max(
+          dive,
+          smooth(-0.28, -0.52, hochRuhig) * smooth(0.2, 0.62, runter),
+        );
         turn += clamp(tot(neig, 0.07) * 2.1, -1, 1) * gespreizt;
-        climb += clamp(tot(hoch, 0.08) * 3.2, -1, 1) * gespreizt;
+        climb += clamp(tot(hochRuhig, 0.08) * 3.2, -1, 1) * gespreizt;
       }
+      /* folded: both hands low at the body. Looking ahead he glides on, looking down he falls, the steeper he looks the steeper. So resting arms never throw anybody down */ angelegt =
+        zu(
+          angelegt,
+          weit < 0.74 &&
+            Math.max(hL.y, hR.y) < auge.y - 0.52 &&
+            [hL, hR].every((h) => _c.subVectors(h, auge).normalize().dot(blickL) < 0.9) /* whoever looks at his hand is reading his watch */
+            ? 1
+            : 0,
+          dt,
+          7,
+        );
+      if (D.game.steer === 'wings') dive = Math.max(dive, angelegt * smooth(0.16, 0.62, runter));
     } else gespreizt = zu(gespreizt, 0, dt, 6);
     if (D.game.steer === 'look') {
       const w = Math.atan2(blickL.x, -blickL.z),
@@ -1218,13 +1345,19 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     if (tun) {
       turn += tun.wert('steer');
       climb += tun.wert('climb');
+      if (tun.wert('climb') < -0.75 && tun.wert('boost') > 0.5) dive = 1;
     }
+    if (D.game.steer === 'look') dive = Math.max(dive, smooth(0.62, 1, runter));
+    if (taucht > 0) dive = Math.max(dive, smooth(0, 0.4, taucht));
     steuer.turn = clamp(turn, -1, 1);
     steuer.climb = clamp(climb, -1, 1);
     steuer.boost = tun ? tun.wert('boost') : 0;
+    steuer.dive = dive;
+    steuer.flap = schlag * gespreizt;
     if (!frei) {
       steuer.turn *= 0.35;
       steuer.climb *= 0.35;
+      steuer.dive = 0;
     }
     if (api.lenkt) Object.assign(steuer, api.lenkt);
     /* a test or a film flies */ steuer.tuerme = himmel.tuerme;
@@ -1360,6 +1493,25 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     get ziele_() {
       return zielAlt;
     },
+    /* the talk beside him keeps quiet while the line shows it. text = an answer has come: null = wait a moment, what belongs to it is still on its way */ zeigtStand(
+      text,
+    ) {
+      if (k < 0.5 || !bitte) return false;
+      if (text === undefined) return true;
+      if (/\?["“”»)]*\s*$/.test(text)) return false;
+      if (bitte.stand === 'arbeit' || bitte.stand === 'geht') {
+        if (bitte.frage) return false;
+        bitte.wort ??= bitte.t;
+        return bitte.t - bitte.wort < 1.5 ? null : false;
+      }
+      return bitte.stand !== 'nichts';
+    },
+    get bitte() {
+      return bitte;
+    },
+    get listeAn() {
+      return listeAn;
+    },
     fliege,
     insKonzept,
     nimmAntwort,
@@ -1373,6 +1525,14 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       speak: { da: () => !!api.sprich, tu: () => api.sprich() },
       undo: { da: () => D.rounds.length > 1 && D.rounds[0].nr !== D.now, tu: zurueck },
       'feels-good': { da: () => soll === 1 && !D.done, tu: gut },
+      rounds: {
+        da: () => soll === 1 && D.rounds.length > 1,
+        an: () => listeAn,
+        name: () => (listeAn ? T('Runden einklappen') : T('Runden zeigen')),
+        tu: () => {
+          listeAn = !listeAn;
+        },
+      },
       restart: {
         da: () => soll === 1,
         tu: () => {
@@ -1616,29 +1776,26 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       }
       voegel.zeige(f.schwarm, sicht);
       // light on the wings of his arms: two trails that say that the arms are what flies
-      if (fliegt && gespreizt > 0.05 && zeiger.left && zeiger.right)
-        for (const [h, s] of [
-          [zeiger.left.ort, -1],
-          [zeiger.right.ort, 1],
-        ])
-          for (let i = 0; i < 90; i++) {
-            const x = fest(i, 1),
-              z = fest(i, 2) ** 1.6 * 0.75,
-              a = gespreizt * (1 - z / 0.75) * 0.75;
-            _a.set(
-              lerp(s * 0.24, h.x, x ** 0.8),
-              lerp(auge.y - 0.3, h.y, x ** 0.8) - z * 0.12 + 0.02 * Math.sin(U.time.value * 3 + i),
-              lerp(-0.02, h.z, x ** 0.8) + z * (0.4 + 0.6 * x),
-            );
-            N.put(_a.x, _a.y, _a.z, HELL[0] * a, HELL[1] * a, HELL[2] * a, 0.008 + 0.006 * fest(i, 3));
-          }
+      schwingen.bild(dt, {
+        N,
+        da: fliegt && zeiger.left?.alt < 0.25 && zeiger.right?.alt < 0.25 && D.game.steer === 'wings' ? smooth(0.8, 1, k) * da : 0,
+        L: zeiger.left?.ort,
+        R: zeiger.right?.ort,
+        auge,
+        blick: blickL,
+        offen: gespreizt,
+        sturz: f.sturz,
+        tempo: Math.hypot(f.vx, f.vy, f.vz),
+        schlag,
+        richtung: _c.set(f.vx, f.vy, f.vz).transformDirection(U.welt.value),
+      });
       pruefeZeiger(dt);
       const kh = da * (1 - smooth(0.02, 0.22, k));
       konzept(dt, kh);
       flugWorte(dt, da * smooth(0.92, 1, k));
       if (k >= 1 && f.zeit < 9 && D.rounds.length < 2 && !meldung)
         maler.xr.isPresenting
-          ? sage(T('Breite die Arme aus'), T('Neigen lenkt, heben und senken steigt und sinkt'), 6)
+          ? sage(T('Breite die Arme aus'), T('Neigen lenkt. Arme anlegen und nach unten sehen ist der Sturzflug'), 6)
           : sage(T('Flieg zu den Lichtern'), T('A und D lenken, W und S steigen und sinken'), 6);
       if (meldung) {
         meldeZeit -= dt;

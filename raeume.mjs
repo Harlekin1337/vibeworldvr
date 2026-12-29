@@ -66,6 +66,7 @@ import * as szene from './szene.mjs'; // rooms in which one creates with words
 import * as spiel from './spiel.mjs'; // the room in which games are made
 import * as arbeit from './arbeit.mjs';
 import { anliegen, passt, vorschlag } from './anliegen.mjs'; // where he stopped in a room, and which room fits what he needs
+import * as anrede from './anrede.mjs';
 import * as umbau from './umbau.mjs';
 import * as werden from './werden.mjs'; // from an idea to the thing: points, parts, app, website or room
 const land = await import('./landschaft.mjs').catch((e) => {
@@ -959,6 +960,7 @@ export function uebersicht(hier) {
     ...(talk ? { talk } : {}),
     ...(jz?.back && jz.room === jetzt && !jz.hall ? { back: { ...jz.back, key: jz.since } } : {}),
     quiet: werden.ruhe(hier),
+    along: anrede.stand(hier).an,
     companion: mit.fuerBrille(hier),
     hoert: hoertZu(hier),
     presets: vorlagen(hier),
@@ -1262,6 +1264,15 @@ export function raeume(hier) {
       return {};
     },
     ask: (v) => frage(hier, v.room, v.text, v.to, v.wo && typeof v.wo === 'object' ? v.wo : null),
+    // during a call: was this sentence meant for the room? · may the room listen along at all
+    whom: (v) => {
+      const ich = anrede.stand(hier);
+      return ich.an ? anrede.wem(hier, v.text) : { an: 'anruf' };
+    },
+    along: (v) => {
+      anrede.setze(hier, v.on === true);
+      return {};
+    },
     // a source is taken out of the room: its file moves to ein/weg/, nothing is deleted
     away: (v) => {
       nimmHeraus(hier, v.room, v.item);
@@ -2035,6 +2046,10 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
             `Raum: ${r.title}. Er ist nur zu Besuch und kommt aus fremder Hand: darüber sprechen ja, darin arbeiten erst, wenn der Nutzer ihn zu seinem gemacht hat.`,
           );
         else if (r) console.log('\n' + auftrag(id, null, null));
+        {
+          const l = anrede.frisch(hier);
+          if (l.length) console.log('\nVom Raum schon genommen, darauf nicht antworten: ' + l.map((x) => `„${x.text}“`).join(', '));
+        }
         break;
       }
       case 'lies':

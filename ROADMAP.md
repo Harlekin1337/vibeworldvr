@@ -8,7 +8,7 @@ What works, what I want to do next, and what is still open. This is a side proje
 
 | | Used in a Quest 3 | Emulator only |
 |---|---|---|
-| Rooms | white room with doors, saved rooms, universe, study room, music room, an empty new room, a landscape growing around you | the door that fits what you need, being told where you stopped, creating things with words, a first guide, a sentence that turns into a room, from an idea to an app or website, topics in the study room, looking for studies, a game with constellations, thinking up a flying game and changing it while flying, handing a room on as a file, a style for each room, talking to the AI inside a room, answers read aloud |
+| Rooms | white room with doors, saved rooms, universe, study room, music room, an empty new room, a landscape growing around you, creating things with words, talking to the AI inside a room (Claude Code), thinking up a flying game and changing it while flying | the door that fits what you need, being told where you stopped, a first guide, from an idea to an app or website, topics in the study room, looking for studies, a game with constellations, handing a room on as a file, a style for each room, answers read aloud, listening along during a voice call |
 | Environments | Nebelsee with four moods | deep sea, black hole, salt flat, landscapes from data |
 | Companion | orb and raven, changing shape, moving along with the voice of the AI, raven landing on your hand | coming along into every room, teams, remembering what you ask for, raven showing you around, fetching objects |
 | Objects | create, grab, throw | resize with both hands |
@@ -19,17 +19,18 @@ What works, what I want to do next, and what is still open. This is a side proje
 ## Next
 
 - **Coming back, for real.** Say what you need and the right door steps forward, and a room [tells you where you stopped](docs/rooms.md#coming-back). Both are new. Missing: somebody who comes back after days with real work, and a real AI that keeps track of it.
-- **Understanding what you mean.** The AI in a room now [weighs a second reading](docs/intent.md) before it builds, and asks when a mistake would cost minutes. If the room turns something down, the AI hears why and [may correct it once](docs/repair.md). So far only a made-up AI has done either.
+- **Understanding what you mean.** The AI in a room now [weighs a second reading](docs/intent.md) before it builds, and asks when a mistake would cost minutes. If the room turns something down, the AI hears why and [may correct it once](docs/repair.md). A real AI has asked one question so far, and it was a fitting one. Correcting itself ran only with a made-up AI.
 - **Better controls.** The pause and the display of the controls are new and have to prove themselves in a real headset. Pointing still has to be too precise.
 - **Codex and OpenCode.** Both programs start and answer in a room, but only with a made-up model behind them. Missing: a real answer, Windows and macOS, and working in the folder for a whole project. [What was checked](docs/connect-an-agent.md#what-was-checked).
 - **Stable 72 frames per second** on the PC.
 - **Switching environments inside VR.** At the moment the page reloads, and the mood buttons keep the names from the Nebelsee.
-- **The game room in a real headset.** Its clouds are the most expensive picture in the project, and the frame rate there is unknown. New rules were only written by a stand-in, not by a real AI.
+- **The game room.** In a real headset it runs at 61 to 65 frames per second, not 72. The clouds look flat and lie on the sea, and there is no rain or wind yet. New rules were only written by a stand-in, not by a real AI.
+- **Something to see at once.** A wish stands there as a quick sketch, you go on, and the AI draws it finer in the background.
 - **Building an app with a real AI.** The way from an idea to an app ran only with prepared answers. Missing after that: several screens in one app, real data, publishing.
 - **Pointing while speaking:** "Make that one bigger." At the moment the last thing you named is meant.
 - **More languages.** Each one is a single file. The English voice commands still need testing with real voices.
 - **Study room with a real AI.** Reading, touching and looking up quotations are tested with example files, real questions and answers are not.
-- **Voice.** Lifting the wrist and reading aloud are new and were never tried with a real microphone in a headset. Neither was a [voice call](docs/voice-call.md) beside the room.
+- **Voice.** In a real headset the room missed quiet sentences, and having a [voice call](docs/voice-call.md) beside the room was awkward, because both listen. Both are [changed](docs/calls.md) and have to prove themselves. Reading aloud has not been tried there.
 
 ## Mind map and development
 
@@ -58,7 +59,7 @@ What I am after is a place for something that matters to you, whatever it is:
 | The goal | Today |
 |---|---|
 | **A place you go back to.** The room knows where you were and picks you up there | notes, files, map and what was built are kept, and the room says where you stopped. So far only in the emulator |
-| **The AI asks and thinks along** before it builds something | the questions and the rules for them are there. Inside a room only prepared answers have used them so far |
+| **The AI asks and thinks along** before it builds something | the questions and the rules for them are there. Inside a room a real AI has asked one question so far |
 | **Very different rooms**, one for each thing you do | study, music, quiet, a game, stars and empty ones. The one that fits steps forward when you say what you need |
 | **Your own agent** | Claude Code has worked in this folder for real. Codex and OpenCode are only partly checked |
 | **Hands or controllers**, whichever fits the task: controllers where precision counts, as in flying, hands for thinking, reading and pointing. Both always stay possible | controllers work in a real Quest 3. Hands work in the emulator and have not arrived through Virtual Desktop yet |

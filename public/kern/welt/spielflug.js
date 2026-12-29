@@ -20,6 +20,9 @@ export function baueFlug(z = Math.random, max = 600) {
     tempo: 0,
     schub: 0,
     zeit: 0,
+    sturz: 0 /* 0 = wings carry, 1 = wings folded, he falls */,
+    wucht: 0 /* speed that he brought along out of a dive, he can climb on it */,
+    ruhe: 130 /* the height he comes to rest at: where he has flown to himself */,
     was: [],
     lichter: [],
     ringe: [],
@@ -71,7 +74,7 @@ export function baueFlug(z = Math.random, max = 600) {
     k.d += 34 + 10 * z();
     k.w += k.b * 0.4;
     k.h += k.s;
-    return { x: p.x, y: Math.max(28, g.height + k.h), z: p.z, a: 0, u: z() * 9, dx: 0, dz: 0 };
+    return { x: p.x, y: Math.max(28, f.ruhe + k.h), z: p.z, a: 0, u: z() * 9, dx: 0, dz: 0 };
   };
   const neuerRing = (g, letzter) => {
     const d = letzter ? 95 + 50 * z() : 120,
@@ -82,7 +85,7 @@ export function baueFlug(z = Math.random, max = 600) {
     return {
       x: p.x,
       z: p.z,
-      y: Math.max(34, g.height + (z() - 0.5) * 60),
+      y: Math.max(34, f.ruhe + (z() - 0.5) * 60),
       yaw: letzter ? letzter.yaw + w : f.yaw,
       w,
       r: 11,
@@ -99,7 +102,7 @@ export function baueFlug(z = Math.random, max = 600) {
       t = lockt ? 7 + g.speed * 0.35 : 3;
     return {
       x: p.x,
-      y: Math.max(40, g.height + (z() - 0.5) * (lockt ? 30 : 60)),
+      y: Math.max(40, f.ruhe + (z() - 0.5) * (lockt ? 30 : 60)),
       z: p.z,
       r,
       a: 0,
@@ -163,10 +166,14 @@ export function baueFlug(z = Math.random, max = 600) {
       gefangen: 0,
       treffer: 0,
       schub: 0,
+      sturz: 0,
+      wucht: 0,
+      ruhe: g.height,
       form: null,
       helle: 0,
       regeln: regelwerk(),
     });
+    hoeheAlt = g.height;
     for (const l of [f.lichter, f.ringe, f.stuerme, f.winde, f.jaeger, f.sterne, f.spur, f.funkt, f.was, f.toene]) l.length = 0;
     kette = null;
     S.leer();
@@ -176,7 +183,8 @@ export function baueFlug(z = Math.random, max = 600) {
     f.was.push('start');
     start = true;
   };
-  let start = true;
+  let start = true,
+    hoeheAlt = 130;
   f.schritt = (dt, spiel, tun = {}) => {
     if (!(dt > 0)) return f;
     dt = Math.min(dt, 0.05);
@@ -202,11 +210,42 @@ export function baueFlug(z = Math.random, max = 600) {
       } else w.nah = 0;
     }
     const frei = f.steigt * (12 + g.speed * 0.62) + hub * 24 - g.weight * 7 * klemm(1.15 - f.tempo / g.speed, 0, 1),
-      mitte = Math.abs(f.steigt) < 0.12 && !hub ? klemm((g.height - f.y) * 0.16, -7, 7) : 0;
-    f.vy = zu(f.vy, frei + mitte, dt, 1.7);
-    if (f.y < 34 && f.vy < 0) f.vy = zu(f.vy, 4, dt, 5);
+      mitte = Math.abs(f.steigt) < 0.12 && !hub && f.wucht < 3 ? klemm((f.ruhe - f.y) * 0.16, -7, 7) : 0,
+      grund = g.floor === 'water' ? 9 : 34;
+    // the dive, as a falcon does it: wings to the body, and where he looks is where he falls. What he gains in speed stays with him when he spreads them again, and carries him up
+    f.sturz = zu(f.sturz, klemm(tun.dive ?? 0) * klemm((f.y - grund - 6) / 45), dt, tun.dive > f.sturz ? 2.6 : 3.6);
+    const neig = f.sturz * 1.12,
+      faellt = Math.sin(neig);
+    f.wucht = klemm(
+      f.wucht + (24 * faellt - f.wucht * (0.1 + 0.22 * (1 - f.sturz)) - Math.max(0, f.vy) * 0.55 * (1 - f.sturz)) * dt,
+      0,
+      16 + g.speed * 1.9,
+    );
+    if (g.height !== hoeheAlt) {
+      f.ruhe = hoeheAlt = g.height;
+    } else if (Math.abs(f.steigt) > 0.12 || f.sturz > 0.15 || hub || f.wucht > 3) f.ruhe = klemm(f.y, grund + 12, 560);
+    f.vy = zu(
+      f.vy,
+      (frei + mitte + Math.max(0, f.steigt) * f.wucht * 0.85) * (1 - f.sturz) - faellt * (g.speed + f.wucht),
+      dt,
+      1.7 + 1.6 * f.sturz,
+    );
+    f.vy += klemm(tun.flap ?? 0) * 26 * dt;
+    {
+      const tief = -Math.sqrt(Math.max(0, 2 * 26 * (f.y - grund)));
+      if (f.vy < tief) f.vy = tief;
+    }
+    /* nobody ever crashes: the air above the ground carries him out of it */ if (f.y < grund && f.vy < 4) f.vy = zu(f.vy, 4, dt, 5);
     if (f.y > 620 && f.vy > 0) f.vy = zu(f.vy, -3, dt, 3);
-    f.tempo = zu(f.tempo, g.speed * (1 + 0.55 * f.schub + 0.4 * klemm(tun.boost ?? 0, -0.7, 1)) - f.vy * g.weight * 1.1, dt, 1.3);
+    f.tempo =
+      zu(
+        f.tempo,
+        (g.speed * (1 + 0.55 * f.schub + 0.4 * klemm(tun.boost ?? 0, -0.7, 1)) + f.wucht) * Math.cos(neig) -
+          f.vy * g.weight * 1.1 * (1 - f.sturz),
+        dt,
+        1.3 + 1.2 * f.sturz,
+      ) +
+      klemm(tun.flap ?? 0) * 9 * dt;
     f.tempo = Math.max(2, f.tempo);
     let ax = -Math.sin(f.yaw) * f.tempo,
       az = -Math.cos(f.yaw) * f.tempo;

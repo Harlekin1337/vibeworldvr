@@ -251,6 +251,18 @@ test('in the conversation: the answer first, the correction after it', async () 
   assert.ok(dinge(x).includes('shape'));
   assert.equal(N.nachricht(x.h, x.id), '');
 });
+test('nobody could see it: the room says so instead of what the AI believes to have done', async () => {
+  const x = raum();
+  Z.aendere(x.h, x.id, [{ op: 'add', kind: 'mountains', detail: 3 }]);
+  let c = null;
+  const r = await sage(x, { answer: 'Ich habe die Berge verbreitert.', build: [{ op: 'change', id: 'mountains', spread: 40 }] }, (y) => {
+    c = y;
+  });
+  assert.match(r.wort, /Das kann ich hier nicht ändern.*Größe.*Feiner|I cannot change that here.*size.*finely/);
+  assert.equal(c, null);
+  const s = await sage(x, { answer: 'Sie sind höher.', build: [{ op: 'change', id: 'mountains', size: 26 }] });
+  assert.equal(s.wort, 'Sie sind höher.');
+}); // the room itself had already done what he said: the same number again is no failure
 test('it does not work out, or he has gone on: nothing is forced, and the AI hears it once with his next sentence', async () => {
   const x = raum(),
     c = { ops: [LEER], weg: [{ step: LEER, why: 'GRUND' }] };

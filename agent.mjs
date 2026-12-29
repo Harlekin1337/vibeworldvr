@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { liesRaum, offener, merkeStil, merkeGesagt, bauSchritt, bauNimm, bauKlemmt, merkeStand } from './raeume.mjs';
 import * as werden from './werden.mjs';
 import * as spiel from './spiel.mjs';
+import { worte as ENGLISCH } from './public/kern/sprachen/en.js';
 import { mitgebracht, zeigeAuf } from './begleiter.mjs';
 import { trage, ARTEN } from './konzept.mjs';
 import { tu as inStille, liesStille } from './stille.mjs';
@@ -22,8 +23,8 @@ import { suche, gebeten } from './papiere.mjs';
 import * as darstellung from './darstellung.mjs';
 import { lese } from './tuer.mjs';
 import { PROGRAMME, finde } from './agenten.mjs';
-import { aendere, hatSzene } from './szene.mjs';
-import { KINDS, PARTS } from './szene-daten.mjs';
+import { aendere, hatSzene, liesSzene, probiere } from './szene.mjs';
+import { KINDS, PARTS, ehrlich as ehrlichGebaut } from './szene-daten.mjs';
 import * as absicht from './absicht.mjs';
 import * as nach from './nachbessern.mjs';
 
@@ -117,6 +118,10 @@ export const FORM = {
           color: { type: 'string', description: '#rrggbb' },
           speed: { type: 'number' },
           glow: { type: 'number', description: '1 is usual, .1 to 3' },
+          detail: {
+            type: 'integer',
+            description: 'Only mountains, trees and shape: how finely it is drawn, 1 rough, 2 worked out, 3 the finest there is',
+          },
           spin: { type: 'number' },
           turn: { type: 'number' },
           form: { type: 'string', description: 'trees: mixed, fir, leaf. water: lake, river, fall' },
@@ -274,6 +279,8 @@ Pointing and remembering
 Creating with words
 - If the task says what stands in the room, the person creates here on the fly. The room itself has already put something rough there for the last sentence. You make it better in "build": right place, size, number, colour, and what was missing. Everything is drawn out of light and sparks.
 - What the room does not know is a "shape" made of parts: ten to forty parts, so that one recognises it at once from in front. A dragon is a chain of spheres that grow smaller, a cone for the head, two thin pyramids for the wings.
+- "Define it further", "more detail", "finer", "more beautiful" mean the thing itself: raise "detail" (mountains, trees, shape), give a shape more parts and better proportions. They do not mean wider, higher or more of it.
+- Only what the fields of "build" say can change. If a wish needs something they do not have, or the thing is already as fine as it gets, say so openly in your answer and name what is possible instead. Never say that something has changed when you sent no step for it.
 - Small steps, so that something is visible quickly. Change what is there instead of adding it a second time. Never clear away what they did not mention.
 - Say in one short sentence what you did, and offer one next step at most. Never list it.
 
@@ -491,19 +498,35 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
     a = await frage(id, ganz, null);
     m.n = 0;
   }
-  const wort = kurz(String(a.answer ?? '').replace(/[*_#`]/g, ''), 420);
+  let wort = kurz(String(a.answer ?? '').replace(/[*_#`]/g, ''), 420);
   if (!wort) throw new Error('leere Antwort');
   const sinn = absicht.nimm(hier, r, a, wort);
   if (r.type === 'game') {
     const bis = Number(/--auf (\d+)/.exec(text)?.[1] ?? NaN) || undefined;
     try {
-      spiel.antworte(hier, id, a.game, bis);
+      const stand = spiel.lies(hier, id),
+        neu = spiel.antworte(hier, id, a.game, bis);
+      if (stand.stage !== 'concept' && stand.stage)
+        wort = spiel.ehrlich(stand.game, neu, wort, { deutsch: deutsch(), worte: ENGLISCH }) ?? wort;
     } catch (e) {
       console.error('Spiel', e.message);
       if (a.game) bessere?.({ game: a.game, bis, weg: [{ why: nach.grund(e) }] });
     }
   }
-  /* first of all: he is flying */ const n = trageEin(hier, liesRaum(hier, id), a.points, `agent-${Date.now().toString(36)}`);
+  /* first of all: he is flying */ if (
+    sinn.build &&
+    Array.isArray(a.build) &&
+    a.build.length &&
+    hatSzene(hier, id) &&
+    (!r.type || r.type === 'map')
+  ) {
+    const satz = ehrlichGebaut(liesSzene(hier, id), probiere(hier, id, a.build, rolle), Math.min(24, a.build.length), !deutsch());
+    if (satz) {
+      wort = satz;
+      a.build = null;
+    }
+  }
+  const n = trageEin(hier, liesRaum(hier, id), a.points, `agent-${Date.now().toString(36)}`);
   for (const s of (Array.isArray(a.style) ? a.style : []).slice(0, 3)) merkeStil(hier, id, s);
   try {
     belege(hier, liesRaum(hier, id), rolle, a.evidence);
@@ -660,8 +683,23 @@ async function wache() {
   };
   const bessere = (id, rolle) => (x) => {
     const k = `${id} nachbessern`;
-    if (!nach.an(HIER)) return;
-    if (baut.size >= 2 || baut.has(k) || !nochmal()) return nach.merke(HIER, id, x.weg);
+    if (!nach.an(HIER)) {
+      if (x.game)
+        try {
+          spiel.antworte(HIER, id, { cannot: sagt('diese Regel', 'this rule') }, x.bis);
+        } catch {}
+      return;
+    }
+    const aufgeben = () => {
+      if (x.game)
+        try {
+          spiel.antworte(HIER, id, { cannot: sagt('diese Regel', 'this rule') }, x.bis);
+        } catch {}
+    };
+    /* he is flying and waits for it: it must not end without a word */ if (baut.size >= 2 || baut.has(k) || !nochmal()) {
+      aufgeben();
+      return nach.merke(HIER, id, x.weg);
+    }
     baut.set(k, x);
     nach
       .danach(HIER, id, rolle, x, (was, t) =>
@@ -673,8 +711,10 @@ async function wache() {
           : bauer(werden.RAUMTEIL(FORM.properties.build)))(id, t, null),
       )
       .then(
-        (ja) => log(`${sagt('Nachgebessert in', 'Corrected in')} ${id}: ${ja ? 'ok' : sagt('nicht gelungen', 'did not work')}`),
-        (e) => log(`${sagt('Nachbessern in', 'Correcting in')} ${id}: ${kurz(e.message, 160)}`),
+        (ja) =>
+          log(`${sagt('Nachgebessert in', 'Corrected in')} ${id}: ${ja ? 'ok' : sagt('nicht gelungen', 'did not work')}`) ??
+          (ja || aufgeben()),
+        (e) => aufgeben() ?? log(`${sagt('Nachbessern in', 'Correcting in')} ${id}: ${kurz(e.message, 160)}`),
       )
       .finally(() => baut.delete(k));
   };
@@ -702,8 +742,13 @@ async function wache() {
       denkt++;
       reihe = reihe
         .then(async () => {
-          const sag = (t) => raeume('sag', id, t, '--von', rolle);
-          while (wann.length && Date.now() - wann[0] > 3600000) wann.shift();
+          const nr = /--von \S+ --auf (\d+)/.exec(r.aus)?.[1] ?? '0',
+            sag = (t) => raeume('sag', id, t, '--von', rolle, '--auf', nr);
+          /* what he says while the AI still looks at a file is not answered by that answer: it comes next */ while (
+            wann.length &&
+            Date.now() - wann[0] > 3600000
+          )
+            wann.shift();
           if (wann.length >= jeStunde) {
             log(`${rolle}: ${jeStunde}/h`);
             return void (await sag(

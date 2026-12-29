@@ -372,7 +372,7 @@ export async function baueMenue(szene, tun) {
 
   // ---- what they hold; heights are counted from the upper edge of the tray
   const HOEHE = {
-      gestalt: tun.team ? 0.506 : tun.heben ? 0.346 : 0.262,
+      gestalt: tun.team ? 0.588 : tun.heben ? 0.428 : 0.262,
       erschaffen: 0.258,
       musik: 0.486,
       regler: 0.3,
@@ -411,11 +411,12 @@ export async function baueMenue(szene, tun) {
       ['dabei', T('Hier dabei')],
       ['heben', T('Handgelenk hört zu')],
       ['vorlesen', T('Liest vor')],
+      ['mithoeren', T('Hört im Anruf mit')],
     ].forEach(([n, t], i) =>
       in_('gestalt', {
         art: 3,
-        x: reihe(3, i, 0.335),
-        y: 0.29,
+        x: i > 2 ? 0 : reihe(3, i, 0.335),
+        y: i > 2 ? 0.372 : 0.29,
         w: 0.315,
         h: 0.072,
         r: 0.03,
@@ -441,7 +442,7 @@ export async function baueMenue(szene, tun) {
       const k = in_('gestalt', {
         art: 3,
         x: -0.335 + i * 0.285,
-        y: 0.372,
+        y: 0.454,
         w: 0.27,
         h: 0.072,
         r: 0.03,
@@ -457,7 +458,7 @@ export async function baueMenue(szene, tun) {
     in_('gestalt', {
       art: 0,
       x: 0.452,
-      y: 0.372,
+      y: 0.454,
       w: 0.1,
       h: 0.07,
       r: 0.024,
@@ -478,7 +479,7 @@ export async function baueMenue(szene, tun) {
       in_('gestalt', {
         art: 3,
         x: i === 0 ? -0.335 : i === 3 ? 0.335 : 0,
-        y: 0.452,
+        y: 0.534,
         w: 0.315,
         h: 0.072,
         r: 0.03,

@@ -63,6 +63,40 @@ test('what stands there can be changed, taken back and cleared', () => {
   tue(s, [{ op: 'undo' }]);
   assert.equal(s.things.length, 1);
 });
+test('"define it further" draws the same thing finer, and what cannot be seen is not done', () => {
+  const s = leer(),
+    sag = (t) => {
+      const d = deute(t, s);
+      tue(s, d.ops);
+      return d;
+    };
+  sag('Berge mit Nebel im Tal und ein Mond');
+  const berg = () => s.things.find((d) => d.kind === 'mountains'),
+    vorher = berg();
+  for (const t of [
+    'Mach die Berge genauer',
+    'Zeig mir mehr Details an den Bergen',
+    'Arbeite die Berge besser aus',
+    'Give the mountains more detail',
+  ])
+    assert.deepEqual(deute(t, s).ops, [{ op: 'change', id: 'mountains', detail: 2 }], t);
+  sag('Definier die Berge weiter aus');
+  assert.deepEqual({ ...berg(), by: 0 }, { ...vorher, by: 0, detail: 2 });
+  sag('Definier die Berge weiter aus');
+  assert.equal(berg().detail, 3); // nothing else has moved
+  for (const t of ['Definier die Berge weiter aus', 'Mach die Berge breiter', 'Bring die Berge näher', 'Definier den Mond weiter aus']) {
+    const d = deute(t, s);
+    assert.equal(d.ops.length, 0, t);
+    assert.equal(d.unknown, true, t);
+  }
+  assert.ok(deute('Mach die Berge höher', s).ops[0].size > berg().size);
+  assert.ok(deute('Mach den Nebel dichter', s).ops[0].count > 70);
+  const weg = [];
+  assert.equal(tue(s, [{ op: 'change', id: 'mountains', spread: 40 }], 'agent', weg).length, 0);
+  assert.match(weg[0].why, /nobody would see.*size, color, glow, detail.*finest.*openly/);
+  assert.equal(ding({ kind: 'moon', detail: 3 }).detail, undefined);
+  assert.equal(ding({ kind: 'trees', detail: 99 }).detail, 3);
+});
 test('a description is data: odd values are bent into shape, secrets and unknown things stay out', () => {
   assert.equal(ding({ kind: 'constructor' }), null);
   assert.equal(ding({ kind: 'trees', count: 1e9 }).count, 90);

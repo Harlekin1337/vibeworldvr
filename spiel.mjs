@@ -11,6 +11,8 @@ import {
   pruefeWeg,
   wende,
   probe,
+  unterschied,
+  eigeneHoehe,
   GRUND,
   WERTE,
   WORT,
@@ -96,7 +98,16 @@ export function antworte(h, id, x, bis = Infinity) {
     o = { set: {}, blocks: {}, rules: [], drop: [] };
   for (const [k, v] of Object.entries(klar(s.set)))
     if ((Object.hasOwn(WERTE, k) && Number.isFinite(v)) || (Object.hasOwn(WORT, k) && WORT[k].includes(v))) o.set[k] = v;
-  for (const [k, v] of Object.entries(klar(s.blocks))) if (Object.hasOwn(BAUSTEINE, k) && Number.isFinite(v)) o.blocks[k] = v;
+  if (kurz(s.cannot, 60)) o.cannot = kurz(s.cannot, 60);
+  if (t && Object.hasOwn(o.set, 'height') && !eigeneHoehe(t.text)) {
+    delete o.set.height;
+    if (/wolke|cloud/i.test(t.text))
+      o.cannot ??= /[äöüß]|\b(?:die|der|das|ich|und)\b/i.test(t.text)
+        ? 'die Wolken höher oder tiefer setzen'
+        : 'placing the clouds higher or lower';
+  }
+  /* never move him because of something he said about the clouds */ for (const [k, v] of Object.entries(klar(s.blocks)))
+    if (Object.hasOwn(BAUSTEINE, k) && Number.isFinite(v)) o.blocks[k] = v;
   for (const r of (Array.isArray(s.rules) ? s.rules : []).slice(0, 4)) {
     const q = pruefeRegel(r, g.rules.length + o.rules.length + 1);
     if (!q) throw new Error('A rule does not fit. Look at: node spiel.mjs show ' + id);
@@ -122,7 +133,8 @@ export function antworte(h, id, x, bis = Infinity) {
     !o.drop.length &&
     !o.say &&
     !o.advice &&
-    !o.answers
+    !o.answers &&
+    !o.cannot
   ) {
     fertig({});
     return null;
@@ -136,7 +148,15 @@ export function antworte(h, id, x, bis = Infinity) {
               at: new Date().toISOString(),
               text: t.text,
               ms: Date.now() - t.at,
-              how: o.rules.length ? 'rule' : Object.keys(o.blocks).length ? 'block' : Object.keys(o.set).length ? 'value' : 'said',
+              how: o.rules.length
+                ? 'rule'
+                : Object.keys(o.blocks).length
+                  ? 'block'
+                  : Object.keys(o.set).length
+                    ? 'value'
+                    : o.cannot
+                      ? 'cannot'
+                      : 'said',
             },
           ]
         : []),
@@ -144,6 +164,49 @@ export function antworte(h, id, x, bis = Infinity) {
   const reply = { nr, ...(t ? { for: t.text } : {}), ...o };
   fertig({ nr, reply, log });
   return reply;
+}
+// what is said about a change while he flies comes from what has really changed, never from what the AI believes it has done. null = nothing to put right, its own words stay
+const RICHTUNG = (u) =>
+  u.key === 'hour'
+    ? ['anders', 'different']
+    : u.block
+      ? u.n
+        ? [String(u.n), String(u.n)]
+        : ['weg', 'gone']
+      : u.rule
+        ? u.up
+          ? ['neu', 'new']
+          : ['weg', 'gone']
+        : u.up === undefined
+          ? ['anders', 'different']
+          : u.up
+            ? ['mehr', 'more']
+            : ['weniger', 'less'];
+export function ehrlich(vor, reply, wort, { deutsch = true, worte = {} } = {}) {
+  if (!reply) return null;
+  const g = pruefeSpiel(vor),
+    u = unterschied(g, wende(g, reply)),
+    i = deutsch ? 0 : 1,
+    name = (x) => {
+      const n = { floor: 'Untergrund', verb: 'Was du tust', steer: 'Lenkung' }[x.name] ?? x.name;
+      return i ? (worte[n] ?? n) : n;
+    };
+  if (!u.length && !reply.cannot) return null;
+  const frage = /[^.!?]*\?\s*$/.exec(wort)?.[0].trim() ?? '';
+  return [
+    u.length
+      ? (i ? 'Changed: ' : 'Geändert: ') +
+        u
+          .slice(0, 4)
+          .map((x) => `${name(x)} ${RICHTUNG(x)[i]}`)
+          .join(', ') +
+        '.'
+      : '',
+    reply.cannot ? (i ? 'Not possible yet: ' : 'Das geht noch nicht: ') + reply.cannot.replace(/[.!]+$/, '') + '.' : '',
+    frage,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 // what the headset gets. Only the room he stands in brings its whole game along
 export function fuerBrille(h, id, ganzes) {
@@ -165,7 +228,29 @@ The person is thinking out a small flying game, or is flying in it right now whi
 - While they are in the concept: ask for the place that is still open, one short question. If a sentence of theirs also answers another open place, put it into "game.answers", in their words. You may refine "game.set", "game.blocks" and "game.rules" so that the first flight feels like what they said.
 - While they fly: do what they asked for with "game". A number in "set" or a building block in "blocks" if that is enough, otherwise a rule: "when" one thing happens, "do" up to six others. "answer" is then at most twelve words, they are flying.
 - If it cannot be done with numbers, blocks and rules, or if it turns the idea of the game around, do not build half of it: use "game.advice" with the places of the concept that have to be thought over and one plain reason. They decide.
+- Never claim a change that you do not make with "game". What has no number, block or rule below cannot be done yet. The clouds always lie on the ground of the world: their height, their shape, rain and visible wind cannot be changed. Then name what is missing in "game.cannot", in their language, at most six words, and change nothing in its place unless it really brings them closer to what they asked for.
+- "height" is how high the person themselves flies, not where the clouds are. Change it only when they speak about their own flight.
 - Never say how long something will take.`;
+// what every number means. Without this an AI guesses from the name alone, and "height" once lifted the visitor instead of the clouds
+export const MEINT = {
+  speed: 'How fast the person flies, metres per second',
+  turn: 'How quickly the flight turns',
+  weight: 'How heavy the flight feels',
+  height: 'How high the PERSON flies above the clouds or the sea, metres. Not the height of the clouds',
+  hour: 'Time of day',
+  storm: 'Lightning and a darker sky. No rain',
+  haze: 'Mist in the distance',
+  clouds: 'How many cloud towers there are, not where',
+  lights: 'How many lights there are to collect',
+  size: 'Size of these lights',
+  drift: 'How much the lights evade',
+  birds: 'Birds that come with every light',
+  wild: 'How lively the flock moves',
+  close: 'Distance of the flock',
+  goal: 'Birds needed to reach the goal',
+  loss: 'Birds lost with a hit',
+  music: 'Loudness of the music',
+};
 export const AGENTFORM = {
   type: 'object',
   additionalProperties: false,
@@ -175,7 +260,9 @@ export const AGENTFORM = {
       type: 'object',
       additionalProperties: false,
       properties: {
-        ...Object.fromEntries(Object.entries(WERTE).map(([k, w]) => [k, { type: 'number', description: `${w[0]} to ${w[1]}` }])),
+        ...Object.fromEntries(
+          Object.entries(WERTE).map(([k, w]) => [k, { type: 'number', description: `${MEINT[k]}. ${w[0]} to ${w[1]}` }]),
+        ),
         ...Object.fromEntries(Object.entries(WORT).map(([k, l]) => [k, { enum: l }])),
       },
     },
@@ -234,6 +321,10 @@ export const AGENTFORM = {
           },
         },
       },
+    },
+    cannot: {
+      type: 'string',
+      description: 'What of their wish cannot be done yet, at most six words, in their language. Empty if everything could be done',
     },
     drop: { type: 'array', maxItems: 6, items: { type: 'string' }, description: 'Ids of rules that go' },
     answers: {

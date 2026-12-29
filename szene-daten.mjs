@@ -9,6 +9,7 @@ import { kurz, GEHEIM } from './raum-daten.mjs';
 const K = (name, en, o) => ({ name, en, count: [1, 1, 1], size: [1, 0.1, 10], spread: [6, 0.5, 60], at: [0, 6], ...o });
 export const KINDS = {
   trees: K('Bäume', 'trees', {
+    fine: true,
     count: [22, 1, 90],
     size: [4.6, 0.4, 16],
     spread: [15, 1, 60],
@@ -29,13 +30,40 @@ export const KINDS = {
   lanterns: K('Laternen', 'lanterns', { count: [16, 1, 80], size: [0.42, 0.1, 3], spread: [12, 1, 50], at: [0, 8] }),
   flowers: K('Blumen', 'flowers', { count: [110, 1, 320], size: [0.42, 0.1, 4], spread: [5, 0.5, 30], at: [0, 4] }),
   grass: K('Gras', 'grass', { one: true, count: [2600, 100, 5000], size: [0.34, 0.05, 2], spread: [9, 1, 30], at: [0, 3] }),
-  mountains: K('Berge', 'mountains', { one: true, size: [26, 4, 90], at: [0, 120] }),
+  mountains: K('Berge', 'mountains', { one: true, fine: true, size: [26, 4, 90], at: [0, 120] }),
   butterflies: K('Schmetterlinge', 'butterflies', { count: [14, 1, 80], size: [0.16, 0.05, 3], spread: [4, 1, 30], at: [0, 1.4, 3.4] }),
   birds: K('Vögel', 'birds', { count: [16, 1, 80], size: [0.7, 0.1, 8], spread: [16, 2, 60], at: [0, 8, 14] }),
   fish: K('Fische', 'fish', { count: [22, 1, 120], size: [0.4, 0.05, 14], spread: [6, 1, 40], at: [0, 1.6, 6] }),
   words: K('Worte', 'words', { count: [1, 1, 1], size: [0.16, 0.04, 3], at: [0, 1.6, 2.4] }),
-  shape: K('Form', 'shape', { count: [1, 1, 12], size: [1.6, 0.1, 40], spread: [4, 0.5, 60], at: [0, 5] }),
+  shape: K('Form', 'shape', { fine: true, count: [1, 1, 12], size: [1.6, 0.1, 40], spread: [4, 0.5, 60], at: [0, 5] }),
 };
+// numbers that change nothing one could see at this kind: mountains stand all around at a fixed distance, stars have no place. A wish that only moves these is not done, and nobody may say that it is
+export const STUMM = {
+  mountains: ['count', 'spread', 'at', 'speed'],
+  stars: ['size', 'spread', 'at'],
+  snow: ['size', 'spread', 'at'],
+  rain: ['size', 'spread', 'at'],
+  moon: ['count', 'spread'],
+  sun: ['count', 'spread'],
+  aurora: ['count', 'spread'],
+  mist: ['size'],
+  words: ['count', 'spread'],
+};
+const TUT = ['size', 'count', 'spread', 'at', 'color', 'speed', 'glow', 'form', 'detail'],
+  kann = (kind) =>
+    TUT.filter(
+      (f) =>
+        !(STUMM[kind] ?? []).includes(f) &&
+        (f !== 'form' || KINDS[kind].forms) &&
+        (f !== 'detail' || KINDS[kind].fine) &&
+        (f !== 'count' || !KINDS[kind].one || KINDS[kind].count[2] > 1),
+    );
+// what of a change nobody would see
+const umsonst = (alt, n) => {
+  const f = [...TUT, 'text', 'parts', 'name', 'turn', 'spin'].filter((k) => JSON.stringify(alt[k]) !== JSON.stringify(n[k]));
+  return f.length > 0 && f.every((k) => (STUMM[alt.kind] ?? []).includes(k));
+};
+export const FEINSTE = 3; // how finely mountains, trees and shapes can be drawn
 export const PARTS = ['sphere', 'box', 'cylinder', 'cone', 'pyramid', 'disc', 'ring', 'line', 'arch', 'spiral', 'heart', 'star', 'wave'],
   MAX = 40;
 const zahl = (x, [s, a, b]) => (Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : s),
@@ -72,6 +100,8 @@ export function ding(x) {
   d.spread = rund(zahl(x.spread, k.spread));
   d.speed = rund(zahl(x.speed, [1, 0, 4]));
   d.glow = rund(zahl(x.glow, [1, 0.1, 3]));
+  if (k.fine && x.detail > 1)
+    d.detail = Math.min(FEINSTE, Math.round(x.detail)); /* how finely it is drawn: 1 as the room puts it down, up to 3 */
   if (FARBE.test(x.color ?? '')) d.color = x.color.toLowerCase();
   if (k.forms) d.form = k.forms.includes(x.form) ? x.form : k.forms[0];
   if (x.kind === 'shape') {
@@ -131,7 +161,7 @@ export const willLeere = (satz) =>
 // weg: a list that is filled with what could not be done and why, for the AI (nachbessern.mjs)
 // gives back what has become of it: [{ was: 'add' | 'change' | 'remove' | 'clear' | 'undo', id, kind }]
 export function tue(s, ops, by = 'visitor', weg = []) {
-  const nein = (nr, step, why) => weg.push({ nr, step, why }),
+  const nein = (nr, step, why, mehr = {}) => weg.push({ nr, step, why, ...mehr }),
     da = () => s.things.map((d) => d.id).join(', ') || 'nothing',
     getan = [],
     vorher = structuredClone(s.things),
@@ -182,6 +212,15 @@ export function tue(s, ops, by = 'visitor', weg = []) {
       const n = ding({ ...alt, ...x, id: alt.id, kind: alt.kind, by });
       if (!n) {
         nein(nr, o, warum({ ...alt, ...x, kind: alt.kind }));
+        continue;
+      }
+      if (umsonst(alt, n)) {
+        nein(
+          nr,
+          o,
+          `nobody would see this change at ${alt.id}: ${alt.kind} can only be changed in ${kann(alt.kind).join(', ')}${KINDS[alt.kind].fine && (alt.detail ?? 1) >= FEINSTE ? ', and detail is already at its finest' : ''}. If that does not give what the person wants, say openly that it cannot be done here`,
+          { stumm: alt.kind },
+        );
         continue;
       }
       s.things[s.things.indexOf(alt)] = n;
@@ -499,6 +538,11 @@ const WEG = M('ohne|kein|keine[nrms]?|weg|entfern\\p{L}*|lösch\\p{L}*|nimm|with
       }),
     ],
   ];
+// „Definier die Berge weiter aus“ is neither wider nor more of them: it wants the same thing drawn finer
+const FEINER = M(
+  `(?:noch\\s+)?(?:viel\\s+|etwas\\s+|weiter\\s+)?(?:aus|heraus)?(?:definier\\p{L}*|zuarbeiten|arbeite\\p{L}*|gearbeitet\\p{L}*|gestalte\\p{L}*)(?:\\s+(?:weiter|besser|genauer|mehr))?|weiter\\s+aus|(?:mehr|weitere)\\s+(?:details?|einzelheiten|struktur|kontur\\p{L}*)|(?:viel\\s+)?(?:detaillierter|detailreicher|genauer|feiner|schärfer|plastischer|realistischer|schöner|deutlicher)\\p{L}*|(?:more\\s+)?(?:details?|detailed|defined|realistic|refined)|(?:flesh|work)\\s+out|refine|finer|sharper`,
+  'g',
+);
 const STIMMUNG = [
   [M('nacht|nachts|abend|dunkelheit|night|evening'), 'nacht'],
   [M('nebelig|neblig|foggy|misty'), 'nebel'],
@@ -552,6 +596,7 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
   const l = [];
   for (const f of funde) if (!l.length || f.von >= l.at(-1).bis) l.push(f);
   // "bei Mondschein", "im Regen" describe; what they need is there anyway. A word right after "wie" is only a comparison
+  let grenze_ = false;
   const nach = (f) => {
     const i = l.indexOf(f),
       a = i ? l[i - 1].bis : 0,
@@ -592,8 +637,20 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
         /^(?:\p{L}*baum|bäumchen|tree|eiche|birke|tanne|fichte|kiefer|pine|oak|glühwurm|blume|flower|vogel|bird|fisch|laterne|kerze|lantern|candle|schmetterling|butterfly|falter)$/iu.test(
           f.wort,
         );
-    const aend = AENDERT.filter(([re]) => re.test(um));
-    if (steht && (aend.length || (farbe && !M('noch|weitere\\p{L}*|another|more').test(davor)))) {
+    const fein = um.search(FEINER) >= 0,
+      rest = um.replace(FEINER, ' '),
+      aend = AENDERT.filter(([re]) => re.test(rest));
+    if (steht && fein) {
+      if (k.fine && (steht.detail ?? 1) < FEINSTE) aend.push([null, (d) => ({ detail: (d.detail ?? 1) + 1 })]);
+      else if (!aend.length && !farbe) {
+        grenze_ = true;
+        continue;
+      }
+    }
+    /* as fine as it gets: that is for an AI to say or to solve, the room does not pretend */ if (
+      steht &&
+      (aend.length || (farbe && !M('noch|weitere\\p{L}*|another|more').test(davor)))
+    ) {
       const v = { op: 'change', id: steht.id, ...(farbe ? { color: farbe } : {}) };
       for (const [, g] of aend) Object.assign(v, g({ ...steht, ...v }));
       ops.push(v);
@@ -658,15 +715,33 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
   if (!l.length && s.things.length) {
     const d = s.things.find((d) => d.id === s.last) ?? s.things.at(-1),
       farbe = FARBEN.find(([re]) => re.test(t))?.[1],
-      aend = AENDERT.filter(([re]) => re.test(t)),
+      fein = t.search(FEINER) >= 0,
+      rest = t.replace(FEINER, ' '),
+      aend = AENDERT.filter(([re]) => re.test(rest)),
       alle = M('alles|insgesamt|everything|all of it').test(t);
-    if (aend.length || (farbe && t.length < 60))
+    const mehr = (y) => fein && KINDS[y.kind].fine && (y.detail ?? 1) < FEINSTE;
+    if (aend.length || (farbe && t.length < 60) || (fein && t.length < 80 && (alle ? s.things : [d]).some(mehr)))
       for (const y of alle ? s.things : [d]) {
-        const v = { op: 'change', id: y.id, ...(farbe ? { color: farbe } : {}) };
+        const v = { op: 'change', id: y.id, ...(farbe ? { color: farbe } : {}), ...(mehr(y) ? { detail: (y.detail ?? 1) + 1 } : {}) };
+        if (!aend.length && !farbe && !v.detail) continue;
         for (const [, g] of aend) Object.assign(v, g({ ...y, ...v }));
         ops.push(v);
       }
     else if (WEG.test(t) && t.length < 40 && M('das|es|den|die|that|it|this').test(t)) ops.push({ op: 'remove', id: d.id });
+  }
+  for (let i = ops.length - 1; i >= 0; i--) {
+    const o = ops[i],
+      d = o.op === 'change' && s.things.find((d) => d.id === o.id);
+    if (!d) continue;
+    for (const f of STUMM[d.kind] ?? []) delete o[f];
+    if (!Object.keys(o).some((f) => !['op', 'id', 'kind'].includes(f))) {
+      ops.splice(i, 1);
+      grenze_ = true;
+    }
+  }
+  if (grenze_ && !ops.length) {
+    aus.unknown = true;
+    return aus;
   }
   const st = STIMMUNG.find(([re]) => re.test(t));
   if (st && (l.length || baut || frei)) aus.mood = st[1];
@@ -686,6 +761,30 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
     !/^\s*(?:ich (?:möchte|will|würde)|i (?:want|would like) to)(?!.*(?:bau|erschaff|build|creat))/iu.test(t);
   return aus;
 }
+// all that was sent would change nothing one could see: then the room says this instead of what the AI believed to have done. weg = from tue(), n = how many steps there were
+const HEISST = {
+  size: ['Größe', 'size'],
+  count: ['Anzahl', 'number'],
+  spread: ['Umkreis', 'spread'],
+  at: ['Ort', 'place'],
+  color: ['Farbe', 'color'],
+  speed: ['Tempo', 'speed'],
+  glow: ['Helligkeit', 'brightness'],
+  form: ['Form', 'form'],
+  detail: ['Feinheit', 'detail'],
+};
+export function ehrlich(s, weg, n, en = false) {
+  if (!n || weg.length < n || !weg.every((w) => w.stumm)) return null;
+  const kind = weg[0].stumm,
+    voll = (s.things.findLast((d) => d.kind === kind)?.detail ?? 1) >= FEINSTE,
+    l = kann(kind)
+      .filter((f) => f !== 'detail' || !voll)
+      .map((f) => HEISST[f][en ? 1 : 0]),
+    was = l.length > 1 ? `${l.slice(0, -1).join(', ')} ${en ? 'and' : 'und'} ${l.at(-1)}` : l[0];
+  return en
+    ? `I cannot change that here. For “${KINDS[kind].en}” I can change ${was}.${voll ? ' They are drawn as finely as it goes.' : ''}`
+    : `Das kann ich hier nicht ändern. Bei „${KINDS[kind].name}“ gehen ${was}.${voll ? ' Feiner zeichnen kann ich sie nicht.' : ''}`;
+}
 // in few words, for the line under what he said and for the reply to an AI
 export const benenne = (getan, s, en = false) => [
   ...new Set(
@@ -702,6 +801,6 @@ export const inWorten = (s) =>
   s.things
     .map(
       (d) =>
-        `${d.id}: ${d.name ?? KINDS[d.kind].name}${d.form && d.form !== 'mixed' ? ` (${d.form})` : ''}, Anzahl ${d.count}, Größe ${d.size}, Umkreis ${d.spread}, Ort ${JSON.stringify(d.at)}${d.color ? `, ${d.color}` : ''}${d.speed !== 1 ? `, Tempo ${d.speed}` : ''}${d.glow !== 1 ? `, Helligkeit ${d.glow}` : ''}${d.text ? `, „${d.text}“` : ''}${d.parts ? `, ${d.parts.length} Teile` : ''}, von ${d.by}`,
+        `${d.id}: ${d.name ?? KINDS[d.kind].name}${d.form && d.form !== 'mixed' ? ` (${d.form})` : ''}, Anzahl ${d.count}, Größe ${d.size}, Umkreis ${d.spread}, Ort ${JSON.stringify(d.at)}${d.color ? `, ${d.color}` : ''}${d.speed !== 1 ? `, Tempo ${d.speed}` : ''}${d.glow !== 1 ? `, Helligkeit ${d.glow}` : ''}${KINDS[d.kind].fine ? `, Feinheit ${d.detail ?? 1} von ${FEINSTE}` : ''}${d.text ? `, „${d.text}“` : ''}${d.parts ? `, ${d.parts.length} Teile` : ''}, von ${d.by}`,
     )
     .join('\n');

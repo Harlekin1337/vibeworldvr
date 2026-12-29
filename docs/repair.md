@@ -8,4 +8,4 @@ The room checks everything the AI builds and leaves out what does not work. It u
 
 `node nachbessern.mjs aus` switches it off, `an` switches it on, without a restart (`repair` in `agent.json`).
 
-Checked with `node --test` and a made-up AI that makes mistakes on purpose. No real AI has corrected anything here yet.
+Checked with `node --test` and a made-up AI that makes mistakes on purpose. It is not known yet how often a real AI needs it.

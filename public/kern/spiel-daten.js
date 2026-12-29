@@ -51,7 +51,7 @@ export const WERTE = {
   speed: [4, 48, 17, 'Tempo'],
   turn: [0.3, 2.4, 1, 'Wendigkeit'],
   weight: [0, 1, 0.12, 'Schwere'],
-  height: [40, 420, 130, 'Höhe über den Wolken'],
+  height: [40, 420, 130, 'Deine Flughöhe'],
   hour: [0, 24, 18.9, 'Tageszeit'],
   storm: [0, 1, 0, 'Gewitter'],
   haze: [0, 1, 0.3, 'Dunst'],
@@ -344,7 +344,7 @@ export function hoere(g, satz) {
   for (const [w, p] of FREMD) if (w.test(s) && !nein) foreign.push(p);
   if (bedingt && !foreign.length) return { set, blocks, deep, foreign, level: 3, rest: true, when: true };
   for (const [w, k, r] of ART) {
-    if (!w.test(s)) continue;
+    if (!w.test(s) || (k === 'height' && !eigeneHoehe(s))) continue;
     if (k === '*') {
       if (hat(set, 'weight') || (/fliegen|flight/.test(s) && /leichter|lighter/.test(s))) continue;
       for (const [a, b] of [
@@ -438,6 +438,10 @@ const NUR = (s) =>
     'iu',
   );
 const BEFEHL = [
+  [
+    'dive',
+    NUR('(?:in den |geh in den |mach (?:einen |nen )?|ich will (?:einen |in den )?)?sturzflug(?: machen)?|(?:lets |let us )?(?:nose)?dive'),
+  ],
   [
     'undo',
     NUR('(?:(?:mach|nimm) )?(?:das |es )?(?:wieder |nochmal )?(?:zurück|rückgängig)(?: machen| nehmen)?|(?:undo|take (?:that|it) back)'),
@@ -604,6 +608,16 @@ export function ausAntworten(antworten, g = GRUND()) {
   return wende(g, d);
 }
 
+// "the clouds should be higher" is not about how high he himself flies. That is only changed when he speaks about his own flight
+export const eigeneHoehe = (satz) => {
+  const s = ' ' + String(satz ?? '').toLowerCase() + ' ',
+    fliegt = /flieg|flug|fly|flight/.test(s) || /(?:über|näher an|above|over|closer to) (?:den |die |the )?(?:wolken|clouds)/.test(s);
+  return (
+    fliegt ||
+    (!/wolke|himmel|nebel|dunst|cloud|sky|fog|haze/.test(s) &&
+      /höhe|höher|hoch|tief|niedrig|oben|unten|hinauf|hinunter|steig|sink|altitude|height|high|low|climb|descend|\bup\b|\bdown\b/.test(s))
+  );
+};
 // what has changed, as pieces for the display: [{ name, from, to }]
 export const unterschied = (a, b) => [
   ...Object.keys(WERTE)
