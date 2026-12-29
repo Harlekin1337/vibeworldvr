@@ -2,6 +2,11 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 29 December 2026, 0.10.1
+- Fixed: `node handspur.mjs spiele` stopped with an error on Node 20.
+- On the screen the list of controls stands in the lower left corner and no longer covers the name of a door or what the companion says.
+- "Thanks" or "That is enough for me" no longer becomes the name of a room.
+
 ## 29 December 2026, 0.10.0
 - **Coming back.** A room knows the open page, what you were at and the next step. After a break of 15 minutes or more the companion tells you in a few words. [How it works](docs/rooms.md#coming-back).
 - **Say what you need.** "I have to study" or "Where was I?" in the white room brings the door that fits to the front. If there is none, a new room is offered. This works without an AI.

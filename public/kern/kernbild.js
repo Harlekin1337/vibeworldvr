@@ -275,10 +275,16 @@ export function baueKernbild(szene) {
           _v.subVectors(gast, w.m.position);
           w.m.scale.setScalar(klemm(_v.length() / 0.5, 0.7, 1.6) * 0.5);
         } else {
-          _v.copy(blick);
-          w.m.position.copy(gast).addScaledVector(_v, 1.2);
-          w.m.position.y -= kurz.hell ? 0.7 : 0.56;
+          /* on the screen in the lower left corner: in the middle stand the words of the door or of the companion */ const k = kurz.kamera,
+            hoch = Math.tan((k.fov * Math.PI) / 360) * 1.2,
+            quer = hoch * k.aspect;
+          w.m.position
+            .set(-Math.max(0, quer - 0.29), -hoch * (kurz.halle ? 0.8 : 0.55), -1.2)
+            .applyQuaternion(k.getWorldQuaternion(_q))
+            .add(gast);
           w.m.scale.setScalar(1.5);
+          w.m.quaternion.copy(_q);
+          return;
         }
         w.m.lookAt(gast);
       });

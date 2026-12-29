@@ -461,6 +461,8 @@ export function baueKern(welt, szene, { zeiger, haende, klang }, haken = {}) {
           ? {
               zeilen: kurzZeilen(d),
               vr,
+              kamera: welt.camera,
+              halle: raum.type === 'hall',
               L,
               R,
               haelt: uhrOffen() ? 0 : klemm(zeigt),

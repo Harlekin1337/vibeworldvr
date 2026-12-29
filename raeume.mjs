@@ -413,6 +413,21 @@ export function raeumeWeg(hier, id, weg = true) {
   r.archived = weg;
   return sichere(hier, r);
 }
+// a word that only answers („Das genügt mir.“, "Next question, please.", „Danke“) says nothing about what a room is for: it names no room. The buttons of the quiet room say such sentences too
+const ANTWORT = new Set(
+  (
+    'ja nein doch ok okay gut schön super prima toll danke dankeschön bitte weiter fertig genug genügt reicht stopp stop halt moment warte alles klar das es ist war mir uns für heute jetzt erstmal erst mal so und nächste frage hallo hi hey hm äh ähm ' +
+    'yes yeah no nope fine great thanks thank you please continue go on next question done enough that is it for me us now today wait hello well'
+  ).split(' '),
+);
+export const nurAntwort = (t) => {
+  const w = String(t ?? '')
+    .toLowerCase()
+    .replace(/['’]s\b/g, ' is')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  return w.length > 0 && w.length <= 10 && w.every((x) => ANTWORT.has(x));
+};
 export function sage(hier, id, satz) {
   let r = brauche(hier, id);
   const t = String(satz ?? '')
@@ -421,7 +436,7 @@ export function sage(hier, id, satz) {
   if (!t) throw new Error('Kein Text');
   const x = gibHinein(hier, id, erkenne(t));
   r = brauche(hier, id);
-  if (r.unnamed && x.kind === 'text') {
+  if (r.unnamed && x.kind === 'text' && !nurAntwort(t)) {
     const g = errate(t);
     r.title = titelAus(t) || r.title;
     r.purpose = kurz(t, 200);
@@ -1800,8 +1815,9 @@ export function frage(hier, id, text, to = null, wo = null) {
   const t = satzAus(text, 1000);
   const gelenkt = lenke(hier, r, t);
   if (gelenkt) return gelenkt;
-  const ohneNamen = r.unnamed && !werden.anDich(t),
-    weg = aufDemWeg(hier, r, t),
+  const blos = r.unnamed && nurAntwort(t),
+    ohneNamen = r.unnamed && !blos && !werden.anDich(t),
+    weg = blos ? null : aufDemWeg(hier, r, t),
     stilwort = weg && ohneNamen ? null : stil.gemeint(t);
   /* a word about the style creates nothing */ if (ohneNamen) r = sage(hier, id, t);
   let punkte = null;

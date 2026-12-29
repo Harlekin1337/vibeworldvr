@@ -1,5 +1,6 @@
 // Plays a recording of the hands (handspur.mjs) through the real public/kern/hand.js, without a headset and without a browser, and counts what it recognises. The same recording always gives the same answer.
 import { liesSpur, zurZeit, GELENKE } from '../public/kern/handspur.js';
+globalThis.navigator ??= { userAgent: '' }; // Node 20 has none
 const laut = console.log;
 console.log = () => {};
 const { THREE } = await import('../public/vendor/iwsdk.js'),
