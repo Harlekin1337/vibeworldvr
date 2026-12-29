@@ -24,7 +24,7 @@ What works, what I want to do next, and what is still open. This is a side proje
 - **Codex and OpenCode.** Both programs start and answer in a room, but only with a made-up model behind them. Missing: a real answer, Windows and macOS, and working in the folder for a whole project. [What was checked](docs/connect-an-agent.md#what-was-checked).
 - **Stable 72 frames per second** on the PC.
 - **Switching environments inside VR.** At the moment the page reloads, and the mood buttons keep the names from the Nebelsee.
-- **The game room.** In a real headset it runs at 61 to 65 frames per second, not 72. The clouds look flat and lie on the sea, and there is no rain or wind yet. New rules were only written by a stand-in, not by a real AI.
+- **The game room.** In a real headset it ran at 61 to 65 frames per second, not 72. Since then it has clouds with a body, rain and lightning, which nobody has seen in a headset yet. Snow and wind you can see are missing. New rules were only written by a stand-in, not by a real AI.
 - **Something to see at once.** A wish stands there as a quick sketch, you go on, and the AI draws it finer in the background.
 - **Building an app with a real AI.** The way from an idea to an app ran only with prepared answers. Missing after that: several screens in one app, real data, publishing.
 - **Pointing while speaking:** "Make that one bigger." At the moment the last thing you named is meant.

@@ -255,6 +255,26 @@ test('what is said about a change comes from what has changed: the clouds never 
   assert.equal(spiel.ehrlich(vor, n, 'Es regnet jetzt. Soll es dunkler werden?'), 'Das geht noch nicht: Regen. Soll es dunkler werden?');
   assert.equal(spiel.ehrlich(vor, null, 'Freut mich.'), null);
   assert.equal(d.hoere(d.GRUND(), 'die Wolken sollen höher sein').set.height, undefined);
+  {
+    const m = { ...d.GRUND(), floor: 'water' },
+      H = (x) => d.hoere(d.pruefeSpiel(m), x).set,
+      a = H('Die Wolken sollen höher sein');
+    assert.ok(a.base > 340);
+    assert.equal(a.height, undefined);
+    assert.ok(H(satz).base > 340);
+    assert.ok(H('die Wolken tiefer').base < 340);
+    const u = H('ich möchte viel mehr Wolken haben und richtiges Wetter');
+    assert.ok(u.clouds > 1 && u.rain > 0.5 && u.storm > 0.5);
+    assert.equal(H('ich will höher fliegen').base, undefined);
+    const k = d.pruefeSpiel({ ...m, rain: 0.6 });
+    assert.equal(d.hoere(k, 'kein Regen').set.rain, 0);
+    spiel.nimm(h, id, { stage: 'fly', game: m });
+    spiel.fragt(h, id, satz, 7);
+    const q = spiel.antworte(h, id, { set: { height: 260 } }, 7);
+    assert.equal(q.set.height, undefined);
+    assert.ok(q.set.base > 340);
+    assert.equal(q.cannot, undefined);
+  }
   assert.ok(d.hoere(d.GRUND(), 'höher').set.height > 130);
   for (const k of Object.keys(d.WERTE)) assert.ok(spiel.MEINT[k], k);
   fs.rmSync(h, { recursive: true });

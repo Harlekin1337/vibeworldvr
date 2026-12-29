@@ -55,7 +55,9 @@ export const WERTE = {
   hour: [0, 24, 18.9, 'Tageszeit'],
   storm: [0, 1, 0, 'Gewitter'],
   haze: [0, 1, 0.3, 'Dunst'],
-  clouds: [0, 1, 0.55, 'Wolkentürme'],
+  clouds: [0, 2, 0.55, 'Wolken'],
+  base: [120, 900, 340, 'Höhe der Wolken'],
+  rain: [0, 1, 0, 'Regen'],
   lights: [4, 70, 22, 'Lichter'],
   size: [0.5, 3.5, 1.2, 'Größe der Lichter'],
   drift: [0, 1, 0.15, 'Lichter weichen aus'],
@@ -232,7 +234,19 @@ const ART = [
   ['tiefer|niedriger|näher an (?:den|die) wolken|weiter unten|lower|closer to the clouds', 'height', -1],
   ['mehr nebel|mehr dunst|nebliger|dunstiger|foggier|more fog|hazier', 'haze', 1],
   ['weniger nebel|weniger dunst|klarer\\p{L}*|less fog|clearer', 'haze', -1],
-  ['mehr (?:wolken|wolkentürme|türme)|more (?:clouds|towers)|größere wolken|bigger clouds', 'clouds', 1],
+  [
+    'wolken (?:\\p{L}+ ){0,4}(?:direkt|knapp|zu nah|dicht) (?:über|überm|am|auf)|wolken (?:\\p{L}+ ){0,6}(?:höher|weiter oben|weiter hinauf|zu tief)|höhere wolken|clouds (?:\\p{L}+ ){0,6}(?:higher|too low)|higher clouds',
+    'base',
+    1,
+  ],
+  [
+    'wolken (?:\\p{L}+ ){0,6}(?:tiefer|niedriger|zu hoch)|tiefere wolken|clouds (?:\\p{L}+ ){0,6}(?:lower|too high)|lower clouds',
+    'base',
+    -1,
+  ],
+  ['weniger regen|less rain', 'rain', -1],
+  ['mehr regen|stärker\\p{L}* regen|regnen|regen|regnet|more rain|rain', 'rain', 1],
+  ['mehr (?:\\p{L}+ )?(?:wolken|wolkentürme|türme)|more (?:clouds|towers)|größere wolken|bigger clouds', 'clouds', 1],
   ['weniger (?:wolken|wolkentürme|türme)|fewer (?:clouds|towers)', 'clouds', -1],
   ['mehr lichter|mehr licht(?= zum| zu )|more lights', 'lights', 1],
   ['weniger lichter|fewer lights', 'lights', -1],
@@ -289,7 +303,8 @@ const BLOCK = [
   ['stars', 'sternschnuppen?|meteore?n?|shooting stars?|meteors?'],
 ].map(([k, w]) => [k, re(w)]);
 const STURM = re('gewitter|sturm|stürme|blitze?|thunderstorms?|storms?|lightning'),
-  WETTER = re('kein (?:gewitter|sturm)|no storm|gutes wetter|clear sky|klarer himmel');
+  WETTER = re('kein (?:gewitter|sturm)|no storm|gutes wetter|clear sky|klarer himmel'),
+  UNWETTER = re('(?:richtig\\p{L}*|echt\\p{L}*|schlecht\\p{L}*|mehr|real|bad|proper|more) (?:\\p{L}+ )?(?:wetter|weather)|unwetter');
 // what a game rests on. Found while the game already runs, it is a matter for the concept
 const TIEF = {
   verb: [
@@ -315,8 +330,8 @@ const FREMD = [
   [re('rätsel\\p{L}*|puzzles?|geschichte erzählen|story|dialoge?'), 'do'],
 ];
 
-const schritt = { speed: 1.35, turn: 1.4, birds: 1.5, lights: 1.45, size: 1.35, close: 1.4, goal: 1.5, height: 1.5 },
-  plus = { weight: 0.2, storm: 0.35, haze: 0.25, clouds: 0.25, wild: 0.25, drift: 0.2, music: 0.2 };
+const schritt = { speed: 1.35, turn: 1.4, birds: 1.5, lights: 1.45, size: 1.35, close: 1.4, goal: 1.5, height: 1.5, base: 1.4 },
+  plus = { weight: 0.2, storm: 0.35, haze: 0.25, clouds: 0.4, rain: 0.5, wild: 0.25, drift: 0.2, music: 0.2 };
 const rueck = (g, k, r, kraft) =>
     hat(schritt, k)
       ? wert(k, g[k] * (r > 0 ? 1 + (schritt[k] - 1) * kraft : 1 / (1 + (schritt[k] - 1) * kraft)))
@@ -388,8 +403,22 @@ export function hoere(g, satz) {
             ? klemm(Math.ceil(da * (MEHR.test(s) || n ? 1.6 : 1)), 1, b.n[1])
             : b.start;
   }
-  if (WETTER.test(s)) set.storm = 0;
-  else if (!hat(set, 'storm') && !hat(blocks, 'storms') && STURM.test(s)) set.storm = nein ? 0 : Math.max(g.storm, 0.7);
+  if (hat(set, 'base')) {
+    delete set.height;
+    if (g.floor !== 'water') delete set.base;
+  }
+  if (g.floor === 'none') delete set.rain; // "the clouds higher" is about the clouds, not about him
+  if (hat(set, 'rain') && nein && !/nicht mehr/.test(s)) set.rain = 0;
+  if (UNWETTER.test(s) && !nein) {
+    set.storm ??= Math.max(g.storm, 0.6);
+    set.rain ??= Math.max(g.rain, 0.7);
+    set.haze ??= Math.max(g.haze, 0.45);
+    set.clouds ??= Math.max(g.clouds, 1.5);
+  } // "real weather" is one wish with four numbers, and it counts beside "more clouds" in the same sentence
+  if (WETTER.test(s)) {
+    set.storm = 0;
+    set.rain = 0;
+  } else if (!hat(set, 'storm') && !hat(blocks, 'storms') && STURM.test(s)) set.storm = nein ? 0 : Math.max(g.storm, 0.7);
   if (/mit den armen|flügeln|flügel(?! )|with my arms|like wings/.test(s) && !nein) set.steer = 'wings';
   else if (/mit dem (?:blick|kopf)|wohin ich (?:schaue|gucke|sehe)|where i look|with my (?:head|eyes)/.test(s)) set.steer = 'look';
   {

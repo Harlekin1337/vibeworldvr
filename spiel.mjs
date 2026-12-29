@@ -101,10 +101,10 @@ export function antworte(h, id, x, bis = Infinity) {
   if (kurz(s.cannot, 60)) o.cannot = kurz(s.cannot, 60);
   if (t && Object.hasOwn(o.set, 'height') && !eigeneHoehe(t.text)) {
     delete o.set.height;
-    if (/wolke|cloud/i.test(t.text))
-      o.cannot ??= /[äöüß]|\b(?:die|der|das|ich|und)\b/i.test(t.text)
-        ? 'die Wolken höher oder tiefer setzen'
-        : 'placing the clouds higher or lower';
+    if (/wolke|cloud/i.test(t.text) && g.floor === 'water')
+      o.set.base ??= Math.min(900, Math.max(120, Math.round(g.base * (s.set.height > g.height ? 1.4 : 0.72))));
+    else if (/wolke|cloud/i.test(t.text))
+      o.cannot ??= /[äöüß]|\b(?:die|der|das|ich|und)\b/i.test(t.text) ? 'die Wolken vom Boden lösen' : 'lifting the clouds off the ground';
   }
   /* never move him because of something he said about the clouds */ for (const [k, v] of Object.entries(klar(s.blocks)))
     if (Object.hasOwn(BAUSTEINE, k) && Number.isFinite(v)) o.blocks[k] = v;
@@ -228,7 +228,7 @@ The person is thinking out a small flying game, or is flying in it right now whi
 - While they are in the concept: ask for the place that is still open, one short question. If a sentence of theirs also answers another open place, put it into "game.answers", in their words. You may refine "game.set", "game.blocks" and "game.rules" so that the first flight feels like what they said.
 - While they fly: do what they asked for with "game". A number in "set" or a building block in "blocks" if that is enough, otherwise a rule: "when" one thing happens, "do" up to six others. "answer" is then at most twelve words, they are flying.
 - If it cannot be done with numbers, blocks and rules, or if it turns the idea of the game around, do not build half of it: use "game.advice" with the places of the concept that have to be thought over and one plain reason. They decide.
-- Never claim a change that you do not make with "game". What has no number, block or rule below cannot be done yet. The clouds always lie on the ground of the world: their height, their shape, rain and visible wind cannot be changed. Then name what is missing in "game.cannot", in their language, at most six words, and change nothing in its place unless it really brings them closer to what they asked for.
+- Never claim a change that you do not make with "game". What has no number, block or rule below cannot be done yet. Over the sea the clouds hang at a height of their own (base), apart from the height at which the person flies (height); with the floor "clouds" they always rise out of it. The shape of a single cloud, snow and visible wind cannot be changed. Then name what is missing in "game.cannot", in their language, at most six words, and change nothing in its place unless it really brings them closer to what they asked for.
 - "height" is how high the person themselves flies, not where the clouds are. Change it only when they speak about their own flight.
 - Never say how long something will take.`;
 // what every number means. Without this an AI guesses from the name alone, and "height" once lifted the visitor instead of the clouds
@@ -238,9 +238,11 @@ export const MEINT = {
   weight: 'How heavy the flight feels',
   height: 'How high the PERSON flies above the clouds or the sea, metres. Not the height of the clouds',
   hour: 'Time of day',
-  storm: 'Lightning and a darker sky. No rain',
+  storm: 'Lightning that burns inside the clouds and a darker sky. Rain is a number of its own',
+  base: 'How high the CLOUDS hang above the sea, metres. Only over the sea',
+  rain: 'Rain, 0 none. Not in empty space',
   haze: 'Mist in the distance',
-  clouds: 'How many cloud towers there are, not where',
+  clouds: 'How many clouds there are, above 1 they close to a cover',
   lights: 'How many lights there are to collect',
   size: 'Size of these lights',
   drift: 'How much the lights evade',

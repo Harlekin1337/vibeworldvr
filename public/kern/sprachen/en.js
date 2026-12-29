@@ -1123,6 +1123,8 @@ export const worte = {
   Wendigkeit: 'Agility',
   Schwere: 'Weight',
   'Deine Flughöhe': 'Your flight height',
+  'Höhe der Wolken': 'Height of the clouds',
+  Wolken: 'Clouds',
   Untergrund: 'Ground',
   Lenkung: 'Steering',
   'Wird übergeben …': 'Passing it on …',

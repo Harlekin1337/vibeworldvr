@@ -86,7 +86,7 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
     /* right after the dark of the door, see halle.js: earlier, and the door stays black */ gruppe.add(o);
     return o;
   };
-  const himmel = await baueHimmel(maler, gruppe, U, still),
+  const himmel = await baueHimmel(maler, gruppe, U, still, szene),
     voegel = baueVoegel(U, still, mobil ? 220 : 600),
     F = baueFunkenfeld(U, still, mobil ? 9000 : 26000, 'welt'),
     N = baueFunkenfeld(U, still, mobil ? 4000 : 12000, 'nah'),
@@ -1749,26 +1749,11 @@ export async function baueSpielraum(maler, szene, { klang = null, halle = null, 
       himmel.zellen = fliegt ? f.stuerme.map((s) => ({ x: s.x, y: s.y, z: s.z, w: s.r * 2.6 * s.a, v: s.v, f: 1 })) : [];
       const zeigtWelt = da > 0.01 && (k > 0 || wuchs.turm > 0.01);
       U.da.value = helligkeit * (k > 0 ? 1 : wuchs.turm);
-      {
-        const b = S.storm;
-        bruch -= dt;
-        if (b > 0.05 && fliegt && bruch < 0) {
-          bruch = lerp(9, 1.6, b) * (0.4 + Math.random());
-          const w = Math.random() * TAU,
-            d = 400 + 900 * Math.random();
-          U.blitz.value.set(f.x + Math.cos(w) * d, 120, f.z + Math.sin(w) * d, 1);
-        }
-        U.blitz.value.w = Math.max(f.helle * 0.8, U.blitz.value.w * Math.exp(-dt * 5) * (Math.random() < 0.12 ? 0.3 : 1));
-        if (f.helle > 0.5) {
-          U.blitz.value.x = f.x;
-          U.blitz.value.y = f.y;
-          U.blitz.value.z = f.z - 60;
-        }
-      }
-      himmel.bild(S, _n, zeigtWelt);
+      himmel.bild(S, _n, zeigtWelt, 7600, dt);
       grund = clamp(U.konzept.value < 0.5 ? 0.16 + 0.6 * smooth(0.2, 0.7, himmel.licht.decke[2]) : 0);
       F.leer();
       N.leer();
+      himmel.wetter.bild(dt, { S, f, wolken: himmel.wolken, F, fliegt: fliegt && k > 0.97, zeigt: zeigtWelt, auge: U.augeW.value });
       const sicht = smooth(0.8, 1, k) * da;
       if (sicht > 0.01) {
         maleSpiel(F, f, f.g ?? D.game, U.time.value, sicht);

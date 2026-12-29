@@ -2,6 +2,12 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 29 December 2026, 0.10.6
+- **Clouds you can fly through** in the game room. They have a body, hang at their own height above the sea, and begin as a sketch that fills in. "The clouds higher" now moves the clouds.
+- **Rain, and lightning inside the clouds.** "Real weather" or "make it rain" works at once and without an AI.
+- **Never more than three flashes a second**, however hard the storm is. Until now this was only a rule in the text, now the room enforces it and a test checks it.
+- Seen on the screen only, not in a real headset. What the clouds cost there in frames per second is not known.
+
 ## 29 December 2026, 0.10.5
 - Fixed: "Move the trees further away" removed the trees. Now they move further away.
 - "Work the mountains out further" and "Define the mountains further" draw the mountains finer, instead of adding a second range.
