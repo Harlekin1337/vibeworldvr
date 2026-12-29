@@ -44,6 +44,30 @@ What works, what I want to do next, and what is still open. There are no dates, 
 - A place to share rooms. Handing on a file works already.
 - Two people in the same room. Not looked into yet.
 
+## What this project is waiting for
+
+Part of what I imagine depends on technology that other people are building right now. It is on its way, and I look forward to it. None of it is built into the room yet, unless it says so here. As of 29 December 2026:
+
+| What is coming | What it could change here | Where it stands |
+|---|---|---|
+| **WebGPU in VR**, a newer way for a web page to use the graphics card | more light and particles at the same frame rate | in the browser of the Quest [since version 156](https://developers.meta.com/horizon/downloads/package/browser/156.0/). In Chrome [still behind experimental switches](https://xrblocks.github.io/docs/manual/WebGPU/), and this room runs in Chrome |
+| **Whole places generated from a sentence or a picture** | a room could begin as a real-looking place instead of a sketch | they can be [exported and shown in a web page](https://docs.worldlabs.ai/marble/export/gaussian-splat/index.md), on a paid plan. Missing: a test of the frame rate in a headset, and things in them that react |
+| **Decision models**, small AIs that only choose between given options | the room would understand at once whether you want to change something, ask something or leave | [the first open ones are out](https://thenewstack.io/nvidia-nemotron-decision-model/). The ones I looked at are too large to run beside VR on my graphics card, or not proven in German |
+| **Teams of agents** that divide the work and check each other | see below | [experimental in Claude Code](https://code.claude.com/docs/en/agent-teams), switched off by default |
+| **More written in [Blood](https://github.com/anomalyco/blood)** | lighter parts. There is already [a small browser without Chrome](https://github.com/context-dot-dev/blood-browser) that might show the websites in the portals one day | the flight of the sparks is written in it today. The browser is at a very early stage, can't do VR, and on Windows it can't be controlled from outside yet |
+
+### From one agent to many
+
+Today there is basically one agent. When you say something in a room, your AI program is asked once and answers. While it builds an app, it works on two parts at a time at most. The roles of a team are different instructions for the same program, and they don't talk to each other.
+
+What I would like to get to, step by step:
+1. **A quick decision first.** Something small sorts what you said, and only what needs thinking goes to the large AI.
+2. **One that plans, several that build, one that checks.** You still talk to a single companion, which brings you a result or one question.
+3. **Building blocks that stay.** What was made for one room and turned out well gets a description and can be used in the next one.
+4. **Libraries that grow.** Out of the rooms and building blocks people keep, and later the ones they share.
+
+More agents also cost more and make more mistakes together. So each step has to show that it is better than one good agent before it stays.
+
 ## Open questions
 
 - When is a mind map in VR more useful than one on a screen?

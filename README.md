@@ -124,7 +124,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 
 ## Contributing
 
-The [roadmap](ROADMAP.md) lists what I have in mind. If you have an idea of your own, open an issue, send a pull request or fork the project. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+The [roadmap](ROADMAP.md) lists what I have in mind, and which [new technologies](ROADMAP.md#what-this-project-is-waiting-for) it is waiting for. If you have an idea of your own, open an issue, send a pull request or fork the project. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
 ## What it is written in
 

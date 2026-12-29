@@ -79,7 +79,7 @@ Zeig auf die Gestalt und drück den Trigger, dann öffnet sich das Bedienfeld. W
 
 ## Mitmachen
 
-Die [Roadmap](ROADMAP.md) zeigt, was ich vorhabe, und sie kann sich ändern. Hast du eine eigene Idee, mach ein Issue auf (gern auf Deutsch), schick einen Pull Request oder forke das Projekt. Näheres steht in [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte nicht als Issue, sondern [so](SECURITY.md). Ich bin gespannt, wohin dieses Projekt führt.
+Die [Roadmap](ROADMAP.md) zeigt, was ich vorhabe und auf welche [neuen Technologien](ROADMAP.md#what-this-project-is-waiting-for) das Projekt wartet. Sie kann sich ändern. Hast du eine eigene Idee, mach ein Issue auf (gern auf Deutsch), schick einen Pull Request oder forke das Projekt. Näheres steht in [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte nicht als Issue, sondern [so](SECURITY.md). Ich bin gespannt, wohin dieses Projekt führt.
 
 ## Womit es geschrieben ist
 
