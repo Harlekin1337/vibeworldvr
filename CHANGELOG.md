@@ -2,6 +2,14 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 29 December 2026, 0.10.0
+- **Coming back.** A room knows the open page, what you were at and the next step. After a break of 15 minutes or more the companion tells you in a few words. [How it works](docs/rooms.md#coming-back).
+- **Say what you need.** "I have to study" or "Where was I?" in the white room brings the door that fits to the front. If there is none, a new room is offered. This works without an AI.
+- **Correcting once.** When the room turns down something the AI wants to build, the AI is told why and may correct it once, instead of believing that it stands there. [How it works](docs/repair.md).
+- **Hands of any size:** the gestures adapt to how large your hand is. To look into a gesture that goes wrong, hand movements can be recorded and replayed. That is off unless you switch it on. [Hands](docs/hands.md#recording).
+- Fixed: the second reading of a sentence now also reaches the room through Codex and OpenCode in the source itself.
+- Not tried in a real headset, with real hands or with a real AI yet.
+
 ## 29 December 2026, 0.9.9
 - **A sentence turns into a room.** In the white room your words stand before you, fall apart into sparks, and out of the same sparks grows what you named. One light shows whether the room is listening, building or done. [Creating with words](docs/creating.md).
 - **A guide for the first visit:** say a sentence, watch it grow, change it. "Skip" ends it at once, "How it works" at the doors brings it back.

@@ -13,6 +13,7 @@ Du beginnst im weißen Raum. Jede Tür führt in einen Raum, in den du zurückke
 
 **Was heute geht**
 - **Ohne KI:** Sag „ein kleiner Wald am See“, und sofort wächst eine grobe Fassung, zusammengesetzt aus rund zwanzig Arten von Dingen. Deine Räume speichern sich von selbst. Du findest sie als Tür oder im Verlauf mit einem kleinen Bild ([Anleitung](docs/creating.md), englisch). Beim ersten Besuch zeigt dir ein kurzer Einstieg, wie es geht.
+- **Zurückkommen:** Sag im weißen Raum „Ich muss lernen“, und die passende Tür tritt nach vorn. Nach einer Pause sagt dir die Gestalt, [wo du aufgehört hast](docs/rooms.md#coming-back) (englisch) und was du als Nächstes vorhattest.
 - **Mit einem Agenten, der in diesem Ordner arbeitet:** Er kann neuen Code schreiben, während du im Raum bist. So hat Claude Code eine Berglandschaft um mich herum gebaut, während ich die Brille aufhatte.
 - **Mit der KI, die im Raum antwortet:** Der Weg vom Satz zur App ist da, lief aber nur mit vorbereiteten Antworten. Diese KI hat noch nichts selbst gebaut.
 
@@ -21,9 +22,8 @@ Was ein Agent neu baut, dauert Minuten, nicht Sekunden. Das Bild zeigt den erste
 ![Der Satz „A mountain lake in the moonlight“ steht im weißen Raum. Aus seinen Funken wachsen Berge, Wasser und ein Mond, dann ist der Raum fertig](docs/sentence.jpg)
 
 **Was geplant ist**
-- Du sagst „Ich muss lernen“, und der passende Raum kommt zu dir. Heute suchst du die Tür selbst aus.
-- Ein Raum sagt dir, wo du aufgehört hast und was als Nächstes kommt.
-- Die KI im Raum baut Dinge, die es noch nicht gibt. Mehr in der [Roadmap](ROADMAP.md) (englisch).
+- Die KI im Raum baut Dinge, die es noch nicht gibt.
+- Mehrere Agenten teilen sich die Arbeit, und du redest nur mit einem. Mehr in der [Roadmap](ROADMAP.md) (englisch).
 
 **[Trailer ansehen](docs/trailer.mp4)** (100 Sekunden, mit Ton, englische Untertitel) oder [in 4K auf YouTube](https://youtu.be/bcrTLWctf5w). Er zeigt den See hinter der ersten Tür und ist älter als der weiße Raum. Aufgenommen wurde er mit einer simulierten Quest 3, das Projekt ist erfunden, die Antworten sind vorbereitet.
 
@@ -50,7 +50,7 @@ Auch andere erschaffen in VR Dinge mit Worten, und es lohnt sich, sie anzusehen:
 
 Google nennt sein Werkzeug einen Ablauf für schnelle Prototypen: Aus einem Satz wird eine App, in weniger als einer Minute. Wenn du das brauchst, nimm es. Hier ist das Ziel ein Ort, an den du mit einem Anliegen zurückkehrst. Die KI fragt, bevor sie baut, und der Raum weiß, woran du warst.
 
-**Heute** behält ein Raum deine Notizen, deine Dateien und das Gebaute. Er sagt dir noch nicht, wo du aufgehört hast, und im Raum hat bisher keine echte KI ihre Fragen gestellt. [Der Vergleich im Einzelnen](ROADMAP.md#related-projects-and-a-different-goal) (englisch).
+**Heute** behält ein Raum deine Notizen, deine Dateien und das Gebaute und sagt dir, wo du aufgehört hast. Das ist neu und lief nur in einer simulierten Quest 3. Im Raum hat bisher keine echte KI ihre Fragen gestellt. [Der Vergleich im Einzelnen](ROADMAP.md#related-projects-and-a-different-goal) (englisch).
 
 Hände und Controller sollen beide immer möglich bleiben, je nach Aufgabe. Hände sind bisher nur in einer simulierten Quest 3 geprüft, über Virtual Desktop kamen bis jetzt nur die Controller an.
 

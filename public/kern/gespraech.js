@@ -82,7 +82,12 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     gehoert = false,
     entwurf = null,
     mitHand = false,
-    stellFuer = null;
+    stellFuer = null,
+    geholt = null,
+    vorweg = [];
+  try {
+    geholt = localStorage.getItem('abgeholt');
+  } catch {}
   const ort = new V(),
     _a = new V(),
     _b = new V(),
@@ -118,6 +123,19 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
         );
       else weg();
     };
+  // he comes back: the companion says where he stopped. true = he is still in the doorway, everything that is to be said waits for that
+  const holAb = () => {
+    const h = halle.daten.back;
+    if (!h || halle.an || h.key === geholt) return false;
+    if (halle.offen || hoert || entwurf) return true;
+    geholt = h.key;
+    try {
+      localStorage.setItem('abgeholt', h.key);
+    } catch {}
+    api.aufZurueck?.(h);
+    if (h.text && !stille.an) vorweg = [h.text];
+    return false;
+  };
   const nimm = () => {
     const r = halle.jetzt,
       t = r && halle.daten.talk;
@@ -127,22 +145,35 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
       meine = null;
       const l = t?.lines.findLast((x) => x.by !== 'visitor');
       gesehen = l && t.since && l.at > t.since && !t.state ? l.nr - 1 : (t?.lines.at(-1)?.nr ?? 0);
+      vorweg = [];
     }
-    if (!t) return;
+    if (holAb()) return;
+    const zeigVorweg = () => {
+      if (!vorweg.length) return;
+      const w = vorweg.join(' ');
+      vorweg = [];
+      api.aufAntwort?.(w);
+      blatt = seiten(w);
+      blaettere();
+    };
+    if (!t) return zeigVorweg();
     const neu = t.lines.filter((x) => x.by !== 'visitor' && x.nr > gesehen);
     if (neu.length && !hoert && !halle.an) {
       gesehen = neu.at(-1).nr;
       meine = null;
-      api.aufAntwort?.(neu.map((x) => x.text).join(' '));
+      const vor = vorweg;
+      vorweg = [];
+      api.aufAntwort?.([...vor, ...neu.map((x) => x.text)].join(' '));
       klang?.tipp?.();
       if (stille.an && !neu.at(-1).note) {
         weg();
         return;
       }
-      blatt = neu.flatMap((x) => seiten(x.text));
+      blatt = [...vor, ...neu.map((x) => x.text)].flatMap((x) => seiten(x));
       blaettere();
       return;
     }
+    zeigVorweg();
     if (!meine || t.last !== meine.nr || hoert) return;
     const s = t.state;
     if (soll.art === 'ich' && soll.alter < soll.dauer) return;
@@ -167,7 +198,14 @@ export function baueGespraech(szene, klang, { halle, stille, zuruf, portal }) {
     wo: null,
     /* what he points at while he asks */ platz: null,
     /* a place of its own for the words, beside the page that is being read */ aufAntwort: null,
-    /* somebody who reads it aloud */ get moeglich() {
+    /* somebody who reads it aloud */ aufZurueck: null,
+    /* he has come back: what lay open can be opened again */ sagt(w) {
+      if (!w) return;
+      api.aufAntwort?.(w);
+      blatt = seiten(w);
+      blaettere();
+    },
+    get moeglich() {
       const r = halle.jetzt;
       return !!r && !r.guest && !halle.an && halle.erreichbar;
     },

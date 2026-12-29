@@ -29,6 +29,7 @@ const LESEN = [
   '/stimme',
   '/quellen.json',
   '/quellen/schluessel',
+  '/handspur',
 ];
 const LEITUNGEN = ['/draht', '/ereignisse', '/werkstatt', '/konzept', '/stille', '/landschaft', '/raeume', '/quellen'];
 const SCHREIBEN = [
@@ -47,8 +48,11 @@ const SCHREIBEN = [
     '/quellen',
     '/quellen/text',
     '/quellen/schluessel',
+    '/handspur',
   ],
 ];
+// how much is too much: a page of a source and a recording of the hands are larger than the rest
+const GROSS = { '/quellen/text': 13e6, '/handspur': 300000 };
 const status = async (...a) => (await frag(...a)).status;
 
 test('nobody in the same network reaches the server', async () => {
@@ -176,11 +180,7 @@ test('too much, unreadable or odd input gets an answer and the server goes on', 
   for (const weg of SCHREIBEN) {
     for (const body of ['', 'x', '5', 'null', '[]', '"x"'])
       assert.equal(await status(weg, { method: 'POST', body }), 400, `${weg} ${body}`);
-    assert.equal(
-      await status(weg, { method: 'POST', body: JSON.stringify({ x: 'x'.repeat(weg === '/quellen/text' ? 13e6 : 70000) }) }),
-      413,
-      weg,
-    );
+    assert.equal(await status(weg, { method: 'POST', body: JSON.stringify({ x: 'x'.repeat(GROSS[weg] ?? 70000) }) }), 413, weg);
     for (const f of felder) assert.ok((await status(weg, { method: 'POST', body: JSON.stringify({ [f]: krumm }) })) < 500, `${weg} ${f}`);
   }
   assert.ok(raum.lebt(), raum.klage());

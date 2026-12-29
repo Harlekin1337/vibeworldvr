@@ -160,7 +160,8 @@ export function baueQuellen(maler, szene, klang, draht, { halle, portal = null, 
     zeigtAuf = null,
     zeigtBis = 0,
     lese = null,
-    neu = false;
+    neu = false,
+    noch = null;
   const grosse = baueBlatt(szene, 8.4),
     kopf = worte(szene, 1.5, 0.34, 620),
     notiz = worte(szene, 0.98, 1.5, 560),
@@ -821,13 +822,32 @@ export function baueQuellen(maler, szene, klang, draht, { halle, portal = null, 
     seite: (n) => lese && seite(n),
     nimm,
     hole,
+    // where he stopped reading: { room, source, page, text, auto }. auto = it lay open when he went, so it lies there again. Otherwise one word opens it, also from the overview of the topics
+    merkeNoch(x) {
+      noch = x;
+    },
+    get kannAnknuepfen() {
+      return !!noch && !!raum && !zuBesuch && !(lese?.id === noch.source);
+    },
+    knuepfAn() {
+      if (!noch) return;
+      if (noch.room === raum) noch.auto = true;
+      else {
+        noch.auto = true;
+        thema_.waehle(noch.room);
+      }
+    },
     get wo() {
       if (!lese || da < 0.5 || zuBesuch) return null;
       const w = lese.wahl;
       return { source: lese.id, page: lese.seite, box: w?.box ?? null, text: w ? kurz(w.text) : '' };
     },
     platz(o) {
-      if (!lese?.mass || da < 0.5) return false;
+      if (!lese?.mass && themen.vorn && themen.ansicht === 'themen' && anker) {
+        o.set(anker.ort.x - Math.sin(anker.w) * 2.3, anker.hoch - 1.02, anker.ort.z - Math.cos(anker.w) * 2.3);
+        return 1.9;
+      }
+      /* the topics lie before him: what is said stands under them, never over one */ if (!lese?.mass || da < 0.5) return false;
       const [x, y] = spalte();
       return welt(x, y, 0.03, o);
     },
@@ -993,6 +1013,16 @@ export function baueQuellen(maler, szene, klang, draht, { halle, portal = null, 
       uhr += dt;
       if (warte.length) lade();
       const an = hier && !!raum && raum === halle.jetzt?.id;
+      if (noch?.auto && an && noch.room === raum && !lese && !(halle.offen && halle.an)) {
+        if (gewaehlt !== raum) {
+          gewaehlt = raum;
+          themen.zeig(null);
+        } else if (!themen.vorn && da > 0.5 && regal.has(noch.source)) {
+          const o = noch;
+          noch = { ...o, auto: false };
+          oeffne(o.source, o.page, o.text || null);
+        }
+      }
       gastJetzt = gast;
       blickJetzt = blick;
       if (halle.an || (halle.jetzt && halle.jetzt.type !== 'study')) {

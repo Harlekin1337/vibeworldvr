@@ -265,6 +265,20 @@ export const worte = {
   'darauf zeigen, Trigger': 'point at it, trigger',
   // the empty room in which one creates with words
   'eben hier': 'just now',
+  'Dafür hast du noch keinen Raum. Soll einer entstehen?': 'You have no room for this yet. Shall we make one?',
+  'Zuletzt warst du hier: {0}.': 'You were here last: {0}.',
+  'Dafür passt am besten: {0}.': 'This one fits best: {0}.',
+  'Dafür hast du schon einen Raum: {0}.': 'You already have a room for this: {0}.',
+  '{0}, Thema {1}': '{0}, topic {1}',
+  'Lieber neu': 'Make a new one',
+  'Alle Türen': 'All doors',
+  'Vorlage ansehen': 'See a template',
+  'Als Nächstes: {0}': 'Next: {0}',
+  'Offen: {0}': 'Open: {0}',
+  'Zuletzt: {0}': 'Last: {0}',
+  'Abgehakt.': 'Done.',
+  'Gemerkt. Damit fangen wir beim nächsten Mal an.': 'Noted. We will start with that next time.',
+  'Hier ist noch nichts offen.': 'Nothing is open here yet.',
   'Liegt im Papierkorb. Über den Verlauf holst du ihn zurück.': 'It is in the bin. You can bring it back from the history.',
   'Er liegt im Verlauf.': 'It is in the history.',
   '„{0}“ hat jetzt eine feste Tür.': '“{0}” now has a door of its own.',
@@ -547,6 +561,7 @@ export const worte = {
   '{0} von {1}': '{0} of {1}',
   'Neue Fassung beim nächsten Öffnen': 'New version next time you open the room',
   '{0} Bilder/s': '{0} fps',
+  'Handbewegungen werden aufgezeichnet': 'Hand movements are being recorded',
   'Die Sprache wechselt, sobald du VR verlässt': 'The language changes as soon as you leave VR',
 
   // ---- music
@@ -1176,6 +1191,7 @@ export const saetze = {
   quelleZu: /^(?:close|put away|put back)(?: (?:the|this))?(?: (?:source|page))$|^put (?:it|this) (?:back|away)$/i,
   quelleOeffnen: /^(?:open|show(?: me)?|read|take)\s+(?:the\s+)?(?:source|file|text|pdf|document|table)\s+(.+)$/i,
   landschaftFrage: /^(?:why|what|how|which|who|when|is|are|does|do|can|could|explain)\b(?!.*\b(?:to|at|were|was)\s+-?\d)/i,
+  weiterDa: /^(?:(?:ok(?:ay)?|yes|please)[, ]+)?(?:continue|go on|keep reading|carry on|resume)(?: please| there| reading)?$/i,
   stille: /^(?:(?:go|take me|switch)\s+)?(?:(?:in|to|into)\s+)?(?:the\s+)?(?:quiet(?:\s+room)?|silence|ask me)$/i,
   raeume:
     /^(?:(?:go|take me|show(?: me)?|back|open)\s+)?(?:(?:to|into)\s+)?(?:(?:all|my|the|all my|all the)\s+)?(?:rooms|main menu|white room|hub)$/i,

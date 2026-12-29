@@ -97,6 +97,22 @@ Three short sentences at most, they stand in the air. In a quiet room it is one 
 
 Who works in a room follows from the formats. `document` in and `page` out needs a researcher (document to map) and a builder (map to page). Publishing always needs an explicit yes from the visitor.
 
+## Coming back
+
+Every room knows where the visitor stopped: the open page of a source, what the two of you were at, the next step. After a break of 15 minutes or more the companion says it on entering, in three short sentences at most, also when only the headset was off. It says nothing in a quiet room, when the visitor wants quiet, and in rooms that are visiting. It lies in `raeume/<id>/arbeit.json`, is private and never part of a room file.
+
+```
+node raeume.mjs stand <room>                                       where he stopped here
+node raeume.mjs stand <room> --woran "…" --schritt "…"             note it; --erledigt takes the next step away
+node raeume.mjs finde "I need to learn"                            which room fits a need
+```
+
+No agent replaces a next step the visitor has named. An agent in the room writes the state with the field `state` of its answer.
+
+In the white room a need ("I need quiet", "Where was I?") brings the door that fits to the front. If there is none, a new room is offered.
+
+![The white room after "I have to study": the door of the study room stands in front, with "Last: Why the current slows down, 2 days ago". Beside it "Make a new one" and "All doors"](coming-back.jpg)
+
 ## The surrounding of a room
 When somebody asks for a landscape, a meadow or "a place", they almost always want to stand in it. That is `umgebung.mjs`, not `landschaft.mjs` (which shows data as a model).
 

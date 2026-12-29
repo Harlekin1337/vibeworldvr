@@ -88,6 +88,15 @@ export function ding(x) {
   d.by = kurz(x.by, 30) || 'visitor';
   return d;
 }
+// why ding() gives back null
+const warum = (x) =>
+  !Object.hasOwn(KINDS, x.kind ?? '')
+    ? `kind “${kurz(x.kind, 30)}” does not exist. There is: ${Object.keys(KINDS).join(', ')}`
+    : x.kind === 'shape'
+      ? `a shape needs “parts”, each with p (${PARTS.join(', ')}), at and size`
+      : x.kind === 'words' && !kurz(x.text, 120)
+        ? 'words need “text”'
+        : 'this text looks like a password or a key and is not shown';
 export const leer = () => ({ nr: 0, last: null, things: [], before: [] });
 export function pruefe(roh) {
   const s = leer();
@@ -119,27 +128,43 @@ export const willLeere = (satz) =>
       : null;
 
 // ---- changing it. Every way goes through here: his words, his hand, an AI. ops: { op: 'add', … } { op: 'change', id, … } { op: 'remove', id } { op: 'clear' } { op: 'undo' } { op: 'ideas', on }
+// weg: a list that is filled with what could not be done and why, for the AI (nachbessern.mjs)
 // gives back what has become of it: [{ was: 'add' | 'change' | 'remove' | 'clear' | 'undo', id, kind }]
-export function tue(s, ops, by = 'visitor') {
-  const getan = [],
+export function tue(s, ops, by = 'visitor', weg = []) {
+  const nein = (nr, step, why) => weg.push({ nr, step, why }),
+    da = () => s.things.map((d) => d.id).join(', ') || 'nothing',
+    getan = [],
     vorher = structuredClone(s.things),
     finde = (o) =>
       s.things.find((d) => d.id === o.id) ??
       (o.id && Object.hasOwn(KINDS, o.id) ? s.things.findLast((d) => d.kind === o.id) : null) ??
       (!o.id && Object.hasOwn(KINDS, o.kind ?? '') ? s.things.findLast((d) => d.kind === o.kind) : null);
-  for (const o of (Array.isArray(ops) ? ops : []).slice(0, 24)) {
-    if (!o || typeof o !== 'object') continue;
+  for (const [nr, o] of (Array.isArray(ops) ? ops : []).entries()) {
+    if (nr >= 24) {
+      nein(nr, o, 'too many steps at once, 24 at most');
+      continue;
+    }
+    if (!o || typeof o !== 'object') {
+      nein(nr, o, 'not a step');
+      continue;
+    }
     const { op, ...x } = o;
     delete x.by;
     if (op === 'add') {
       const alt = s.things.find((d) => d.id === x.id) ?? (KINDS[x.kind]?.one ? s.things.find((d) => d.kind === x.kind) : null),
         n = ding({ ...(alt ?? {}), ...x, by });
-      if (!n) continue;
+      if (!n) {
+        nein(nr, o, warum(x));
+        continue;
+      }
       if (alt) {
         n.id = alt.id;
         s.things[s.things.indexOf(alt)] = n;
       } else {
-        if (s.things.length >= MAX) continue;
+        if (s.things.length >= MAX) {
+          nein(nr, o, `the room is full, ${MAX} things at most: change or remove one of ${da()}`);
+          continue;
+        }
         n.id = null;
         let i = 1;
         do n.id = `${n.kind}${i > 1 ? '-' + i : ''}`;
@@ -150,14 +175,21 @@ export function tue(s, ops, by = 'visitor') {
       getan.push({ was: alt ? 'change' : 'add', id: n.id, kind: n.kind });
     } else if (op === 'change') {
       const alt = finde(x);
-      if (!alt) continue;
+      if (!alt) {
+        nein(nr, o, `there is nothing with this id. There is: ${da()}`);
+        continue;
+      }
       const n = ding({ ...alt, ...x, id: alt.id, kind: alt.kind, by });
-      if (!n) continue;
+      if (!n) {
+        nein(nr, o, warum({ ...alt, ...x, kind: alt.kind }));
+        continue;
+      }
       s.things[s.things.indexOf(alt)] = n;
       s.last = n.id;
       getan.push({ was: 'change', id: n.id, kind: n.kind });
     } else if (op === 'remove') {
       const l = x.all ? s.things.filter((d) => d.kind === x.kind) : [finde(x)].filter(Boolean);
+      if (!l.length) nein(nr, o, `there is nothing like this to remove. There is: ${da()}`);
       for (const d of l) {
         s.things.splice(s.things.indexOf(d), 1);
         getan.push({ was: 'remove', id: d.id, kind: d.kind });
@@ -179,7 +211,7 @@ export function tue(s, ops, by = 'visitor') {
       s.ideas = x.on !== false;
       if (!s.ideas) delete s.ideas;
       getan.push({ was: 'ideas' });
-    }
+    } else nein(nr, o, 'op must be add, change or remove');
   }
   if (getan.length) {
     s.nr++;

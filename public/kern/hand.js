@@ -6,6 +6,8 @@
 //   haende.zoom : null | { faktor, mitte, dreh, neu }, only while somebody sets haende.zoomFrei      haende.karte : true while the left palm carries the map
 import { THREE } from '../vendor/iwsdk.js';
 import { geteilt, wuerfler, AUSGABE } from './luft.js';
+import { miss, folge } from './handmass.js';
+import { baueSpur } from './handspur.js';
 const V = THREE.Vector3,
   Q = THREE.Quaternion,
   klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
@@ -16,7 +18,8 @@ const V = THREE.Vector3,
 const FINGER = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'].map((f) =>
   ['phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map((t) => f + '-' + t),
 );
-// all measures in metres, seconds and degrees; they were set without a real hand and are meant to be tuned from the lines in leistung.log
+// all measures in metres, seconds and degrees; they were set without a real hand and are meant to be tuned from the lines in leistung.log and from a recording (handspur.mjs).
+// Those that belong to the hand itself (MIT_HAND in handmass.js) hold for an average hand and are fitted to the one that is there: h.groesse
 export const MASS = {
   zu: 0.017,
   zuMitBrille: 0.03,
@@ -39,7 +42,9 @@ const PUNKTE = 40,
   RING = 170,
   FADEN = 150;
 
-export function baueHaende(welt, szene, klang) {
+export function baueHaende(welt, szene, klang, { spur: mitSpur = true } = {}) {
+  const spur = mitSpur ? baueSpur() : null,
+    hatBrille = { left: false, right: false };
   const neu = (seite) => ({
     seite,
     quelle: null,
@@ -68,6 +73,9 @@ export function baueHaende(welt, szene, klang) {
     engste: 1,
     zange: 0,
     offen: false,
+    groesse: 1,
+    rohOrt: new V(),
+    rohRicht: new V(0, 0, -1),
     teller: new V(),
     aussen: new V(),
     finger: new V(),
@@ -94,6 +102,7 @@ export function baueHaende(welt, szene, klang) {
     _b = new V(),
     _c = new V(),
     _q = new Q(),
+    rigDreh = new Q(),
     rig = new THREE.Matrix4(),
     kehr = new THREE.Matrix4(),
     kopf = new V(),
@@ -141,6 +150,8 @@ export function baueHaende(welt, szene, klang) {
     return Number.isFinite(h.m[12]) && h.m[15] !== 0;
   };
   const deute = (h, dt) => {
+    h.groesse = folge(h.groesse, miss(h.m, h.nr), dt, h.zu);
+    const s = h.groesse;
     p(h, 'wrist', h.gelenk);
     p(h, 'index-finger-phalanx-proximal', _a);
     p(h, 'pinky-finger-phalanx-proximal', _b);
@@ -174,20 +185,23 @@ export function baueHaende(welt, szene, klang) {
     h.enge = _a.distanceTo(h.finger);
     h.kniff.copy(_a).lerp(h.finger, 0.5);
     h.lang = lang;
-    h.offen = lang > (h.offen ? 0.84 : 0.9) && h.enge > 0.045;
-    h.zange = klemm((0.062 - h.enge) / 0.044);
+    h.offen = lang > (h.offen ? 0.84 : 0.9) && h.enge > 0.045 * s;
+    h.zange = klemm((0.062 * s - h.enge) / (0.044 * s));
   };
   // Meta's own judgement and the measured distance of the fingertips together; a closed fist is no pinch
   const kneift = (h, brille) => {
-    if (h.zu) return !(h.enge > MASS.aufSicher || (h.enge > MASS.auf && !brille));
-    if (h.finger.distanceTo(h.teller) < MASS.handteller) return false;
-    return h.enge < MASS.zu || (brille && h.enge < MASS.zuMitBrille);
+    const s = h.groesse;
+    if (h.zu) return !(h.enge > MASS.aufSicher * s || (h.enge > MASS.auf * s && !brille));
+    if (h.finger.distanceTo(h.teller) < MASS.handteller * s) return false;
+    return h.enge < MASS.zu * s || (brille && h.enge < MASS.zuMitBrille * s);
   };
 
   // ---- a calmer ray: still when the hand is still, quick when it is quick. Closing the fingers tears the ray away, so the choice is made where it pointed a moment earlier.
   const strahle = (h, z, dt) => {
     _a.copy(z.ort).applyMatrix4(kehr);
     _b.copy(z.richt).transformDirection(kehr);
+    h.rohOrt.copy(_a);
+    h.rohRicht.copy(_b);
     if (!h.hatStrahl) {
       h.ort.copy(_a);
       h.richt.copy(_b);
@@ -279,6 +293,7 @@ export function baueHaende(welt, szene, klang) {
           seiten[s] = {
             ...rest,
             engsteMm: rest.kniffe ? +((engste / rest.kniffe) * 1000).toFixed(1) : null,
+            groesse: +H[s].groesse.toFixed(2),
             art: q?.profiles?.[0],
             tasten: q?.gamepad?.buttons.length ?? 0,
             gelenke: H[s].orte?.length ?? 0,
@@ -303,6 +318,7 @@ export function baueHaende(welt, szene, klang) {
     get redet() {
       return redeUhr > 0;
     },
+    spur,
     // lage: { imVR, redet, halte: [{ id, geht, tu, nurHand }] }; the first entry that can be stopped is meant. Without one the flat hand is just a hand.
     bild(dt, z, { imVR, redet = false, halte = [] } = {}) {
       rig.copy(welt.player.matrixWorld);
@@ -310,6 +326,7 @@ export function baueHaende(welt, szene, klang) {
       welt.camera.getWorldPosition(kopf).applyMatrix4(kehr);
       welt.camera.getWorldQuaternion(kq);
       blick.set(0, 0, -1).applyQuaternion(kq).transformDirection(kehr);
+      const spricht = redet;
       redeUhr = redet ? 1.2 : redeUhr - dt;
       redet = redeUhr > 0;
       api.haltbar = imVR ? (halte.find((x) => x.geht()) ?? null) : null;
@@ -317,7 +334,7 @@ export function baueHaende(welt, szene, klang) {
         const h = H[s],
           a = z[s];
         a.kurz = false;
-        const brille = a.druck,
+        const brille = (hatBrille[s] = a.druck),
           war = h.da,
           nackt = imVR && a.da && a.hand;
         h.da = nackt && lies(h);
@@ -408,6 +425,8 @@ export function baueHaende(welt, szene, klang) {
         }
         h.bWar = b;
       }
+
+      spur?.bild(dt, imVR, H, hatBrille, kopf, _q.copy(kq).premultiply(rigDreh.setFromRotationMatrix(kehr)), spricht);
 
       // ---- both hands: larger, smaller, turned
       const L = z.left,
@@ -539,6 +558,7 @@ export function baueHaende(welt, szene, klang) {
       licht.visible = da || u.faden.value > 0.02;
     },
     raus() {
+      spur?.ende();
       berichte('Tausch');
       szene.remove(licht);
       g.dispose();

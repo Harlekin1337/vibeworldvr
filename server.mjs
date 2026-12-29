@@ -60,6 +60,8 @@ import { threads } from './threads.mjs';
 const inThreads = threads(HIER);
 import { stimme } from './stimme.mjs';
 const inStimme = stimme(HIER);
+import { handspur } from './handspur.mjs';
+const anHandspur = handspur(HIER);
 const hoerer = new Set();
 fs.mkdirSync(DINGE, { recursive: true });
 fs.mkdirSync(MUSIK, { recursive: true });
@@ -148,6 +150,7 @@ http
     if (inLandschaft(weg, q, r)) return;
     if (inQuellen(weg, q, r)) return;
     if (inStimme(weg, q, r)) return;
+    if (anHandspur(weg, q, r)) return;
     if (q.method !== 'GET' && q.method !== 'HEAD') return nein(405);
     // one line carries the news of both, wire and workshop: a browser opens only six lines to one server, and every window of the room holds its lines for good
     if (amDraht(weg, q, r)) {

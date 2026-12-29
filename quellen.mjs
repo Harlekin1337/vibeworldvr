@@ -8,7 +8,8 @@
 //   node quellen.mjs beleg <source> <page> "quotation" [--von <role>]    what an answer rests on: the place lights up, he opens it himself
 import fs from 'node:fs';
 import { join, extname, basename } from 'node:path';
-import { liesRaum, offener, gibHinein, tauf } from './raeume.mjs';
+import { liesRaum, offener, gibHinein, tauf, imWeissen } from './raeume.mjs';
+import * as arbeit from './arbeit.mjs';
 import * as themen from './themen.mjs';
 import * as darstellung from './darstellung.mjs';
 import { DATEI, kurz } from './raum-daten.mjs';
@@ -301,7 +302,9 @@ export function quellen(hier, { seite = null } = {}) {
           join(hier, 'raeume', w.id, 'liest.json'),
           x ? { source: x.id, title: x.title, page: Number(l.page) || 1, text: putz(l.text, 600), at: new Date().toISOString() } : null,
         );
-        return sende(r, 200, {});
+        if (!w.guest && (x || !imWeissen(hier)))
+          arbeit.liest(hier, w.id, x ? { source: x.id, title: x.title, page: Number(l.page) || 1, text: putz(l.text, 200) } : null);
+        /* going out closes the sheet as well, that is not putting it away */ return sende(r, 200, {});
       }
       if (typeof v.view === 'boolean') {
         darstellung.stelle(hier, w, v.view);

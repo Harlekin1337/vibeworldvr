@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { liesRaum, offener, merkeStil, merkeGesagt, bauSchritt, bauNimm, bauKlemmt } from './raeume.mjs';
+import { liesRaum, offener, merkeStil, merkeGesagt, bauSchritt, bauNimm, bauKlemmt, merkeStand } from './raeume.mjs';
 import * as werden from './werden.mjs';
 import * as spiel from './spiel.mjs';
 import { mitgebracht, zeigeAuf } from './begleiter.mjs';
@@ -25,6 +25,7 @@ import { PROGRAMME, finde } from './agenten.mjs';
 import { aendere, hatSzene } from './szene.mjs';
 import { KINDS, PARTS } from './szene-daten.mjs';
 import * as absicht from './absicht.mjs';
+import * as nach from './nachbessern.mjs';
 
 const HIER = import.meta.dirname,
   schlaf = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -177,6 +178,26 @@ export const FORM = {
         step: { type: 'string', description: 'How it starts, only if they said so. Otherwise empty' },
       },
     },
+    state: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['now', 'next', 'done'],
+      description:
+        'Where things stand in this room, so that the person can go on here another day. Only when it has changed with this sentence, otherwise leave it out',
+      properties: {
+        now: {
+          type: 'string',
+          description:
+            'One sentence, at most 140 characters, in their language, spoken to them: what the two of you were at. Empty if nothing has changed',
+        },
+        next: {
+          type: 'string',
+          description:
+            'The next step, at most 120 characters. Word for word from their sentence if they named one, otherwise your suggestion, otherwise empty',
+        },
+        done: { type: 'boolean', description: 'true only when the person said that the step they had set themselves is done' },
+      },
+    },
     style: {
       type: 'array',
       maxItems: 3,
@@ -255,6 +276,10 @@ Creating with words
 - What the room does not know is a "shape" made of parts: ten to forty parts, so that one recognises it at once from in front. A dragon is a chain of spheres that grow smaller, a cone for the head, two thin pyramids for the wings.
 - Small steps, so that something is visible quickly. Change what is there instead of adding it a second time. Never clear away what they did not mention.
 - Say in one short sentence what you did, and offer one next step at most. Never list it.
+
+Coming back
+- The person leaves and comes back days later. The task may say where they stopped. Do not repeat it, they have just heard it; go on from there.
+- When a sentence changes what the two of you are at, or what comes next, fill in "state". Only what they said or what is visible in the task. Nothing private about other people, no passwords.
 
 When something is being built
 - The task then says which app, website or room is coming into being and which of its parts are there. Another part of you builds it, piece by piece, while you talk. You cannot start, stop or publish it.
@@ -450,30 +475,34 @@ export function schliesseAb(hier, id, a) {
   if (Array.isArray(a.beside) && a.beside.length === 2) inStille(hier, { tat: 'neben', bezug: a.beside.map(String) });
   return false;
 }
-export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude') {
+export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude', bessere = null) {
   const r = liesRaum(hier, id);
   if (!r || r.guest) return null;
+  const ganz = text + nach.nachricht(hier, id);
   const merk = join(hier, 'raeume', id, `agent-${rolle}.json`),
     m = lies(merk) ?? {};
   let a;
   const alt = m.session && (m.art ?? 'claude') === art && (m.n ?? 0) < WAS.NEU ? m.session : null,
     at = Date.now();
   try {
-    a = await frage(id, text, alt, m.at ?? 0);
+    a = await frage(id, ganz, alt, m.at ?? 0);
   } catch (e) {
     if (!e.resume) throw e;
-    a = await frage(id, text, null);
+    a = await frage(id, ganz, null);
     m.n = 0;
   }
   const wort = kurz(String(a.answer ?? '').replace(/[*_#`]/g, ''), 420);
   if (!wort) throw new Error('leere Antwort');
   const sinn = absicht.nimm(hier, r, a, wort);
-  if (r.type === 'game')
+  if (r.type === 'game') {
+    const bis = Number(/--auf (\d+)/.exec(text)?.[1] ?? NaN) || undefined;
     try {
-      spiel.antworte(hier, id, a.game, Number(/--auf (\d+)/.exec(text)?.[1] ?? NaN) || undefined);
+      spiel.antworte(hier, id, a.game, bis);
     } catch (e) {
       console.error('Spiel', e.message);
+      if (a.game) bessere?.({ game: a.game, bis, weg: [{ why: nach.grund(e) }] });
     }
+  }
   /* first of all: he is flying */ const n = trageEin(hier, liesRaum(hier, id), a.points, `agent-${Date.now().toString(36)}`);
   for (const s of (Array.isArray(a.style) ? a.style : []).slice(0, 3)) merkeStil(hier, id, s);
   try {
@@ -491,10 +520,12 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
     fs.writeFileSync(merk, JSON.stringify({ session: a.session, art, at, n: a.session === m.session || alt ? (m.n ?? 0) + 1 : 1 }));
   if (sinn.build && Array.isArray(a.build) && a.build.length && hatSzene(hier, id) && (!r.type || r.type === 'map'))
     try {
-      aendere(hier, id, a.build, rolle);
+      const { weg } = aendere(hier, id, a.build, rolle);
+      if (weg.length) bessere?.({ ops: a.build, weg });
     } catch (e) {
       console.error('Szene', e.message);
     }
+  if (a.state && typeof a.state === 'object') merkeStand(hier, id, { now: a.state.now, next: a.state.next, done: a.state.done === true });
   if (typeof a.show === 'string' && a.show) zeigeAuf(hier, id, a.show);
   for (const t of (Array.isArray(a.remember) ? a.remember : []).slice(0, 2)) merkeGesagt(hier, id, t);
   if (werden.ruhe(hier)) werden.spaeter(hier, id, a.later);
@@ -502,9 +533,11 @@ export async function antworte(hier, id, rolle, text, frage, sag, art = 'claude'
 }
 
 // one piece of building work, beside the conversation: the same program, the same rights, another form. bauer(form) gives the function that asks it
-export async function baue(hier, a, bauer) {
+// darf: may there be a further run, when the room turns something down? Without it everything is as it comes
+export async function baue(hier, a, bauer, darf = null) {
   const form = a.job === 'plan' ? werden.PLAN : a.kind === 'room' ? werden.RAUMTEIL(FORM.properties.build) : werden.TEIL;
-  return bauNimm(hier, a, await bauer(form)(a.room, a.text, null));
+  const frage = (t) => bauer(form)(a.room, t, null);
+  return bauNimm(hier, a, darf ? await nach.einmal(hier, a, frage, darf) : await frage(a.text));
 }
 
 // he has told an idea at the doors and has not gone in yet: the companion of that room listens there as well, for a while
@@ -584,11 +617,11 @@ async function wache() {
     gesagt = '',
     fehlt = '',
     ordnet = false;
-  const bauer = (form) =>
+  const bauer = (form, regeln = werden.REGELN) =>
       mit(
         wo,
         { ...(typeof wahl.model === 'string' ? { model: wahl.model } : {}), effort: typeof wahl.effort === 'string' ? wahl.effort : 'low' },
-        { form, regeln: werden.REGELN },
+        { form, regeln },
       ),
     baut = new Map(),
     pech = new Map();
@@ -618,6 +651,33 @@ async function wache() {
       return n && n !== seit && Date.now() - n > 4000 && (!(denkt || ordnet || baut.size) || Date.now() - n > 90000);
     };
   let denkt = 0;
+  // something was turned down: one more run, if enough of the hour is left. Counted like every other one
+  const nochmal = () => {
+    if (wann.filter((t) => Date.now() - t < 3600000).length >= jeStunde * 0.8) return false;
+    wann.push(Date.now());
+    log(sagt('Der Raum konnte etwas nicht übernehmen, einmal nachbessern', 'The room could not take something, correcting it once'));
+    return true;
+  };
+  const bessere = (id, rolle) => (x) => {
+    const k = `${id} nachbessern`;
+    if (!nach.an(HIER)) return;
+    if (baut.size >= 2 || baut.has(k) || !nochmal()) return nach.merke(HIER, id, x.weg);
+    baut.set(k, x);
+    nach
+      .danach(HIER, id, rolle, x, (was, t) =>
+        (was === 'game'
+          ? bauer(
+              { type: 'object', additionalProperties: false, required: ['game'], properties: { game: FORM.properties.game } },
+              werden.REGELN + spiel.REGELN,
+            )
+          : bauer(werden.RAUMTEIL(FORM.properties.build)))(id, t, null),
+      )
+      .then(
+        (ja) => log(`${sagt('Nachgebessert in', 'Corrected in')} ${id}: ${ja ? 'ok' : sagt('nicht gelungen', 'did not work')}`),
+        (e) => log(`${sagt('Nachbessern in', 'Correcting in')} ${id}: ${kurz(e.message, 160)}`),
+      )
+      .finally(() => baut.delete(k));
+  };
   const hoere = async (id, rolle, w) => {
     while (!w.aus) {
       const p = laufe(process.execPath, [join(HIER, 'raeume.mjs'), 'warte', id, rolle, '540']);
@@ -656,7 +716,7 @@ async function wache() {
           wann.push(Date.now());
           await raeume('denkt', id, '--von', rolle);
           try {
-            const a = await antworte(HIER, id, rolle, r.aus, frage, sag, wo.art);
+            const a = await antworte(HIER, id, rolle, r.aus, frage, sag, wo.art, bessere(id, rolle));
             if (a) log(`${rolle} in ${id}: ${((Date.now() - t0) / 1000).toFixed(1)} s, ${a.n} ${sagt('Punkte', 'points')}`);
           } catch (e) {
             log(`${rolle} in ${id}: ${kurz(e.message, 160)}`);
@@ -739,7 +799,7 @@ async function wache() {
       baut.set(k, a);
       wann.push(Date.now());
       const t0 = Date.now();
-      baue(HIER, a, bauer)
+      baue(HIER, a, bauer, nochmal)
         .then(
           () => {
             if (pech.delete(a.room)) bauKlemmt(HIER, a.room, null);

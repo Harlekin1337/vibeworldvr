@@ -640,6 +640,47 @@ export function reinige(a) {
   }
   return { html, css: heil && tief === 0 ? css : '', js };
 }
+// the same look at it beforehand: what would be left out below, and why, in words for the AI (nachbessern.mjs). all = nothing of the answer could be used
+export function maengel(a, job) {
+  const l = [],
+    nein = (why, all = false) => l.push({ why, ...(all ? { all } : {}) });
+  if (job.job === 'plan') {
+    const p = (Array.isArray(a?.parts) ? a.parts : []).filter((x) => (kennung(x?.id) || kennung(x?.title)) && kurz(x?.title, 32));
+    if (!p.length) nein('there is no part with an id and a title', true);
+    if (job.kind === 'room') return l;
+    const L = a?.look ?? {},
+      falsch = Object.keys(STIL).filter((k) => !FARBE.test(L[k] ?? ''));
+    if (falsch.length) nein(`colours that are not #rrggbb: ${falsch.join(', ')}. None of the colours is used`);
+    else
+      for (const k of ['background', 'surface']) {
+        const n = abstand(L.ink, L[k]);
+        if (n < 4.5)
+          nein(
+            `nobody could read ink ${L.ink} on ${k} ${L[k]}: contrast ${n.toFixed(1)}, at least 4.5 is needed. None of the colours is used`,
+          );
+      }
+    return l;
+  }
+  const x = reinige(a);
+  if (leeresTeil(x)) nein('the part is empty: there is nothing in html that one could see', true);
+  if (String(a?.css ?? '').trim() && !x.css) nein('the braces in css do not match, so all of css is left out');
+  if (/<(?:script|style)\b/i.test(a?.html ?? ''))
+    nein('script and style elements do not work in html: their content belongs into js and css');
+  for (const [k, n] of [
+    ['html', 40000],
+    ['css', 30000],
+    ['js', 30000],
+  ])
+    if (String(a?.[k] ?? '').length > n) nein(`${k} is too long and is cut off after ${n} characters`);
+  if (x.js)
+    try {
+      new Function('el', 'app', x.js); /* only read, never run */
+    } catch (e) {
+      nein(`js cannot be read, so nothing in the part would react: ${kurz(e.message, 160)}`);
+    }
+  return l;
+}
+const leeresTeil = (x) => x.html.replace(/<[^>]*>/g, '').trim().length + (/<(?:svg|canvas|input|button)\b/i.test(x.html) ? 9 : 0) < 3;
 export function nimmPlan(h, r, a, stamp, { sicher = false } = {}) {
   if (!Array.isArray(a?.parts) || !a.parts.length) throw new Error('kein Plan');
   return aendere(h, r.id, (w) => {
@@ -738,8 +779,7 @@ export function nimmPlan(h, r, a, stamp, { sicher = false } = {}) {
 // done: what the room itself built for a part (kind room); otherwise the part is taken out of the answer
 export function nimmTeil(h, r, a, job, { done = false } = {}) {
   const rein = done ? null : reinige(a);
-  if (rein && rein.html.replace(/<[^>]*>/g, '').trim().length + (/<(?:svg|canvas|input|button)\b/i.test(rein.html) ? 9 : 0) < 3)
-    throw new Error('leeres Teil');
+  if (rein && leeresTeil(rein)) throw new Error('leeres Teil');
   return aendere(h, r.id, (w) => {
     const p = w.parts.find((x) => x.id === job.part);
     if (!p || (p.v ?? 0) !== job.v) return { late: true };

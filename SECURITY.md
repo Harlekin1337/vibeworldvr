@@ -18,6 +18,7 @@ The room is a small web server on your own PC, and an agent that writes files be
 - **Companions** are names, roles and a manner of speaking, never code. They remember only sentences you said yourself.
 - **Answers inside a room** (`agent.mjs`), and building there: the AI program gets no commands, no writing and no internet, only the files of that one room and what you asked your companion to remember. How this is enforced for each program: [connect an agent](docs/connect-an-agent.md#answer-inside-the-room).
 - **Speech** is recognised in Chrome on your PC and read aloud on your PC. If the words for your language are missing there, nothing is sent anywhere. The voice you can add (`stimme/`) is a program by others and runs with your rights.
+- **Recording of hand movements** is off until you switch it on in a terminal, ends after 30 minutes at the latest, and the room shows that it runs. The files stay in `handspuren/`.
 - **Room files from others** are data. Scripts, permissions and unknown fields are dropped.
 - **No dependencies to install.** What comes from others is in `public/vendor` and listed in [CREDITS.md](CREDITS.md).
 

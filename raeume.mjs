@@ -21,6 +21,8 @@
 //   node raeume.mjs gibweiter <room> <file.json> [--als "your name"] [--lizenz CC-BY-4.0]      how this room works, as a file for somebody else (never what lies in it)
 //   node raeume.mjs nimmauf <file.json>                                  adds a room from such a file, as a guest
 //   node raeume.mjs verknuepfe <room> <other> --weil "…"                   node raeume.mjs suche "words"
+//   node raeume.mjs finde "Ich muss lernen"                               which of his rooms fits what he needs (anliegen.mjs)
+//   node raeume.mjs stand <room> [--woran "…"] [--schritt "…"] [--erledigt]     where he stopped there and what comes next (arbeit.mjs). Private, never part of a room file
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { join, extname, basename, resolve } from 'node:path';
@@ -62,6 +64,8 @@ import * as mit from './begleiter.mjs';
 import * as verlauf from './verlauf.mjs'; // what he has made, found again
 import * as szene from './szene.mjs'; // rooms in which one creates with words
 import * as spiel from './spiel.mjs'; // the room in which games are made
+import * as arbeit from './arbeit.mjs';
+import { anliegen, passt, vorschlag } from './anliegen.mjs'; // where he stopped in a room, and which room fits what he needs
 import * as umbau from './umbau.mjs';
 import * as werden from './werden.mjs'; // from an idea to the thing: points, parts, app, website or room
 const land = await import('./landschaft.mjs').catch((e) => {
@@ -455,12 +459,166 @@ const benenne = (hier, r) => {
   inKarte(hier, r.map, [{ app: r.title }]);
   return r;
 };
+// where things stand in a room, read again only when something in it has changed
+const stehtDa = new Map();
+const themenVon = (hier, r, alle = null) =>
+  r.type === 'study' && !r.topic ? [r, ...(alle ?? alleRaeume(hier)).filter((x) => x.topic === r.id && !x.archived)] : null;
+const standVon = (hier, r, { seit = null, alle = null } = {}) =>
+  arbeit.stand(hier, r, { karte: karteVon(hier, r), seit, themen: themenVon(hier, r, alle) });
+const zeileVon = (hier, r, alle) => {
+  if (r.guest || r.unnamed) return null;
+  const von = [r, ...(themenVon(hier, r, alle) ?? []).slice(1)],
+    t =
+      von
+        .map((x) =>
+          [
+            zeit(P(hier, x.id)),
+            ...['gespraech.jsonl', 'arbeit.json', 'werk.json', 'spiel.json'].map((f) => zeit(join(D(hier), x.id, f))),
+          ].join(),
+        )
+        .join() + zeit(join(hier, 'konzept', r.map + '.jsonl')),
+    a = stehtDa.get(r.id);
+  if (a?.t === t) return a.z;
+  let z = null;
+  try {
+    z = arbeit.zeile(standVon(hier, r, { alle }), werden.deutsch(hier));
+  } catch (e) {
+    console.error('Arbeitsstand', e.message);
+  }
+  stehtDa.set(r.id, { t, z });
+  return z;
+};
+export const imWeissen = (hier) => lies(join(D(hier), 'jetzt.json'))?.hall === true;
+// when he was really here last. A headset that was taken off, or a computer that was switched off, leaves no step into the white room: then the last trace counts
+const zuletztDa = (hier, r, j) => {
+  const ab = arbeit.lies(hier, r.id).off;
+  if (ab) return ab;
+  const jetzt = Date.now(),
+    spur = Math.max(
+      Date.parse(j.since) || 0,
+      Date.parse(saetze(hier, r.id).at(-1)?.at) || 0,
+      Date.parse(arbeit.lies(hier, r.id).read?.at) || 0,
+    );
+  return new Date(jetzt - spur > 6 * 36e5 ? spur : jetzt).toISOString();
+};
+// what the companion says when he comes back into a room, or null. Never in the quiet room (his own question stands there), never when he wants quiet, never to a guest
+function holAb(hier, r, vorher) {
+  if (r.guest || r.type === 'quiet') return null;
+  try {
+    const l = saetze(hier, r.id),
+      neu = l.some((x) => x.by !== 'visitor' && vorher && x.at > vorher),
+      g = arbeit.gruss(standVon(hier, r, { seit: vorher }), r, werden.deutsch(hier), { neu });
+    if (!g) return null;
+    const kurzWeg = !vorher || Date.now() - Date.parse(vorher) < arbeit.PAUSE,
+      still = werden.ruhe(hier);
+    if (!kurzWeg && !still) return g;
+    return g.open?.auto ? { open: g.open } : null; /* the page he left open lies there again, without a word */
+  } catch (e) {
+    console.error('Arbeitsstand', e.message);
+    return null;
+  }
+}
+// the headset is taken off inside a room, and put on again there
+export function brille(hier, an) {
+  const p = join(D(hier), 'jetzt.json'),
+    j = lies(p),
+    r = liesRaum(hier, j?.room);
+  if (!r || j.hall) return;
+  if (!an) {
+    arbeit.brilleAb(hier, r.id);
+    return;
+  }
+  const ab = arbeit.brilleAuf(hier, r.id);
+  if (!ab) return;
+  r.seen = new Date().toISOString();
+  sichere(hier, r);
+  const back = holAb(hier, r, ab);
+  schreibe(p, { ...j, since: r.seen, before: ab, back });
+}
+export function wieStehts(hier, id) {
+  const r = brauche(hier, id);
+  return standVon(hier, r);
+}
+// an AI writes down where things stand. What it calls his own step has to be found in his own words
+export function merkeStand(hier, id, { now = '', next = '', done = false, person = false } = {}) {
+  const r = liesRaum(hier, id);
+  if (!r || r.guest) return null;
+  try {
+    return arbeit.merke(hier, id, { now, next, done, person: person || (!!next && selbstGesagt(hier, id, next)) });
+  } catch {
+    return null;
+  }
+}
+// what he needs → the rooms that fit, best first, or an offer. null = the sentence is meant for something else
+export function finde(hier, satz) {
+  const s = String(satz ?? '').slice(0, 400),
+    a = anliegen(s, { bau: !!werden.vorhaben(s) || szene.istDing(s) });
+  if (!a) return null;
+  const alle = alleRaeume(hier).filter((r) => !r.archived && !(r.unnamed && !inhalt(hier, r))),
+    tuer = (r) => (r.topic && alle.some((x) => x.id === r.topic) ? r.topic : r.id),
+    als = (r, why) => ({
+      id: tuer(r),
+      ...(tuer(r) !== r.id ? { enter: r.id, topic: r.title } : {}),
+      title: liesRaum(hier, tuer(r)).title,
+      why,
+    });
+  if (a.was === 'last') {
+    const da = alle.filter((r) => r.seen && !r.guest),
+      j = lies(join(D(hier), 'jetzt.json')),
+      r = da.find((r) => r.id === j?.room) ?? da[0];
+    return r ? { was: 'last', rooms: [als(r, 'last')] } : null;
+  }
+  const g = passt(
+    s,
+    alle.map((r) => ({
+      id: r.id,
+      type: r.type,
+      title: r.title,
+      purpose: r.purpose,
+      worte: [
+        ...r.inputs.map((i) => i.title),
+        ...(karteVon(hier, r)?.punkte ?? []).filter((p) => p.id !== 'kern').map((p) => p.titel),
+        ...beispielWorte(hier, r),
+      ].join(' '),
+      gesagt: saetze(hier, r.id)
+        .filter((x) => x.by === 'visitor')
+        .slice(-12)
+        .map((x) => x.text)
+        .join(' '),
+      opened: r.opened,
+      hidden: r.hidden === true,
+      guest: r.guest === true,
+    })),
+  );
+  const rooms = [];
+  for (const x of g.rooms) {
+    const y = als(liesRaum(hier, x.id), x.why);
+    if (!rooms.some((z) => z.id === y.id)) rooms.push(y);
+  }
+  if (rooms.length) return { was: 'need', rooms };
+  if (!a.offen) return null;
+  const v = vorschlag(a.kreise);
+  return {
+    was: 'need',
+    rooms: [],
+    offer:
+      v && fs.existsSync(join(hier, 'beispiele', 'raeume', v + '.json'))
+        ? { preset: v, title: lies(join(hier, 'beispiele', 'raeume', v + '.json'), 65536)?.title ?? '' }
+        : {},
+  };
+}
+// the example in a study room has its name in both languages, and he may use either
+const beispielWorte = (hier, r) => {
+  if (!r.sample || !NAME.test(r.sample)) return [];
+  const d = lies(join(hier, 'beispiele', 'quellen', r.sample, 'thema.json'), 8192);
+  return d ? [d.de, d.en].filter((x) => typeof x === 'string') : [];
+};
 export function inHalle(hier) {
   const p = join(D(hier), 'jetzt.json'),
     j = lies(p),
     r = liesRaum(hier, j?.room);
   if (!r || j.hall) return;
-  r.seen = new Date().toISOString();
+  r.seen = zuletztDa(hier, r, j);
   benenne(hier, sichere(hier, r));
   schreibe(p, { ...j, hall: true });
   werden.verberge(hier, r.id);
@@ -470,7 +628,8 @@ export function betritt(hier, id) {
   inHalle(hier);
   for (const x of alleRaeume(hier)) if (x.keep === 'ask' && x.id !== id) sichere(hier, { ...x, keep: 'later' });
   /* no answer counts as later */ const r = brauche(hier, id),
-    vorher = r.seen ?? r.opened;
+    vorher = r.seen ?? r.opened,
+    war = !!r.seen;
   r.opened = r.seen = new Date().toISOString();
   if (r.archived) delete r.archived;
   if (r.unnamed && !r.like && !r.type && !r.guest && !szene.hatSzene(hier, id)) {
@@ -488,11 +647,14 @@ export function betritt(hier, id) {
     inKarte(hier, r.map, [{ app: r.title }]);
   }
   const n = sichere(hier, r);
+  arbeit.brilleAuf(hier, id);
+  const back = war ? holAb(hier, n, vorher) : null;
   if (zumErschaffen(hier, n)) werden.mitte(hier, n);
   /* the map of this room is there from the beginning, with nothing but its middle */ schreibe(join(D(hier), 'jetzt.json'), {
     room: id,
     since: n.opened,
     before: vorher,
+    ...(back ? { back } : {}),
   });
   const still = n.type === 'quiet';
   mit.kommtMit(hier, id, still || n.look.company === false);
@@ -780,6 +942,7 @@ export function uebersicht(hier) {
     now: jetzt,
     ...(sz ? { scene: sz, ...(szene.hatUmgebung() ? { surrounding: true } : {}) } : {}),
     ...(talk ? { talk } : {}),
+    ...(jz?.back && jz.room === jetzt && !jz.hall ? { back: { ...jz.back, key: jz.since } } : {}),
     quiet: werden.ruhe(hier),
     companion: mit.fuerBrille(hier),
     hoert: hoertZu(hier),
@@ -808,6 +971,7 @@ export function uebersicht(hier) {
         ...(r.archived ? { archived: true } : {}),
         ...(r.hidden ? { hidden: true } : {}),
         ...(r.pinned ? { pinned: true } : {}),
+        ...((z) => (z ? { left: z } : {}))(zeileVon(hier, r, alle)),
         ...(braucht.has(r.id) ? { needs: braucht.get(r.id) } : {}),
         ...((w) => (w ? { work: { ...w, asks: fragtNoch(hier, r.id) } } : {}))(werden.lage(hier, r)),
         ...((u) => (u ? { rework: u } : {}))(umbau.fuerBrille(hier, r.id)),
@@ -978,6 +1142,11 @@ export function raeume(hier) {
       if (r.type !== 'game') throw new Error('In diesem Raum entsteht kein Spiel');
       spiel.nimm(hier, r.id, v.state);
       return { room: r.id };
+    },
+    find: (v) => finde(hier, v.text) ?? { rooms: null },
+    headset: (v) => {
+      brille(hier, v.on === true);
+      return {};
     },
     companion: (v) => {
       if (v.tat === 'note') {
@@ -1507,6 +1676,20 @@ function lenke(hier, r, t) {
     const how = umbau.wort(t, { offen: !!umbau.liesUmbau(hier, r.id), alt: !!umbau.hatVorher(hier, r.id) });
     if (how) return { listens: true, nr: 0, to: null, did: entscheide(hier, r.id, how) };
   }
+  if (/\b(?:wo|where)\b/i.test(t) && anliegen(t)?.was === 'last')
+    return {
+      listens: true,
+      nr: 0,
+      to: null,
+      did: 'where',
+      say: r.type === 'quiet' ? '' : (arbeit.gruss(standVon(hier, r), r, werden.deutsch(hier))?.text ?? ''),
+    };
+  if (arbeit.ERLEDIGT.test(t) && (themenVon(hier, r) ?? [r]).some((x) => arbeit.erledige(hier, x.id)))
+    return { listens: true, nr: 0, to: null, did: 'settled' };
+  /* the step he had set himself is done */ {
+    const n = r.unnamed || r.type === 'quiet' ? null : arbeit.fuerSpaeter(t);
+    if (n && merkeStand(hier, r.id, { next: n, person: true })) return { listens: true, nr: 0, to: null, did: 'noted' };
+  }
   const b = werden.befehl(t);
   if (!b) return null;
   if (b.was === 'ruhe') {
@@ -1763,7 +1946,8 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
           .filter(Boolean),
       }) +
       (werden.liesWerk(hier, id)?.kind === 'app' || werden.liesWerk(hier, id)?.kind === 'page' ? '' : szene.alsAuftrag(hier, id)) +
-      werden.fuerGespraech(hier, r, saetze(hier, id))
+      werden.fuerGespraech(hier, r, saetze(hier, id)) +
+      (r.guest ? '' : arbeit.alsAuftrag(standVon(hier, r)))
     );
   };
   try {
@@ -2076,6 +2260,29 @@ if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])
           r.links = r.links.filter((x) => x.room !== f[1]);
           if (!o.weg) r.links.push({ room: f[1], why: o.weil ?? '' });
         });
+        break;
+      }
+      case 'stand': {
+        const w = (x) => (typeof x === 'string' ? x : '');
+        if (o.woran || o.schritt || o.erledigt) {
+          const x = merkeStand(hier, brauche(hier, f[0]).id, { now: w(o.woran), next: w(o.schritt), done: !!o.erledigt });
+          if (!x) throw new Error('Das lässt sich nicht festhalten');
+          fs.writeFileSync(join(D(hier), 'puls'), '');
+        }
+        console.log(
+          arbeit.gruss(wieStehts(hier, f[0]), brauche(hier, f[0]), true)?.text ?? 'Hier ist noch nichts, woran man anknüpfen könnte.',
+        );
+        break;
+      }
+      case 'finde': {
+        const g = finde(hier, f.join(' '));
+        console.log(
+          !g
+            ? 'Das klingt nicht nach einem Anliegen.'
+            : g.rooms.length
+              ? g.rooms.map((x) => `${x.title} (${x.enter ?? x.id})${x.topic ? ', Thema: ' + x.topic : ''}`).join('\n')
+              : `Dafür gibt es noch keinen Raum.${g.offer.title ? ' Passende Vorlage: ' + g.offer.title : ''}`,
+        );
         break;
       }
       case 'suche': {

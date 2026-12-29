@@ -83,7 +83,10 @@ export function baueWerden({ halle, karte, gespraech, zuruf, vorlesen, portal, k
     },
     // what the server made of his sentence: he has said how it goes on
     sagt(a) {
-      if (['concept', 'anyway', 'before'].includes(a?.did)) nun(a.did);
+      if (a?.did === 'settled') sage(T('Abgehakt.'), true);
+      else if (a?.did === 'noted') sage(T('Gemerkt. Damit fangen wir beim nächsten Mal an.'), true);
+      else if (a?.did === 'where') gespraech.sagt(a.say || T('Hier ist noch nichts offen.'));
+      else if (['concept', 'anyway', 'before'].includes(a?.did)) nun(a.did);
       else if (a?.did === 'build') {
         lass();
         stufen()?.setze('entwickeln');

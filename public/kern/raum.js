@@ -184,6 +184,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       { melde: (d) => fetch('./leistung', { method: 'POST', body: JSON.stringify(d) }).catch(() => {}) },
     ),
   );
+  const nachher = [];
   zeiger.auf.zieh = gehen.zieh;
   let gewaermt = !!erbe,
     sorte = null,
@@ -209,6 +210,19 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     maler.xr.addEventListener('sessionstart', () => {
       geteilt.zeit.value %= 1000;
     }); // a clock that has run for many hours counts in coarse steps on the card, and all motion begins to judder; putting on the headset is the moment nobody sees it jump
+  {
+    const brille = (on) => () => {
+        if (!halle.an && halle.jetzt && !halle.jetzt.guest) halle.sende({ do: 'headset', on });
+      },
+      ab = brille(false),
+      auf = brille(true);
+    maler.xr.addEventListener('sessionend', ab);
+    maler.xr.addEventListener('sessionstart', auf);
+    nachher.push(() => {
+      maler.xr.removeEventListener('sessionend', ab);
+      maler.xr.removeEventListener('sessionstart', auf);
+    });
+  } // he takes it off in the middle of something and comes back tomorrow: from then on he was away
   if (!erbe)
     maler.xr.addEventListener('sessionend', () =>
       fetch('./leistung', { method: 'POST', body: JSON.stringify({ austritt: 1 }) }).catch(() => {}),
@@ -338,7 +352,7 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
     if (e.code === 'KeyX' || e.code === 'Delete') xTaste = true;
   };
   addEventListener('keydown', taste);
-  werk.kehr = [() => removeEventListener('keydown', taste)];
+  werk.kehr = [() => removeEventListener('keydown', taste), ...nachher];
   // A version that cannot come live is taken over by itself: when the visitor takes off the headset, or when nobody has touched the page for ten minutes. Never in the headset, and never while something created still stands here.
   let regung = performance.now();
   const regt = () => {
@@ -557,6 +571,24 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
   };
   // a landscape grows in front of the visitor: whatever else stood there closes first. In the concept stage the map steps back, and comes again when the landscape is gone
   // the study room: a question takes along what he reads, the answer stands beside it
+  halle.aufSagt = (t) => {
+    if (liestVor() && !imAnruf) vorlesen.lies(t);
+  };
+  halle.sagSatz = (t) => satz.sag(t);
+  zuruf.gelernt.unshift((t) =>
+    halle.an && halle.vorgestellt && (SAETZE.ja.test(t.toLowerCase()) || SAETZE.nein.test(t.toLowerCase()))
+      ? () => halle.antworte(SAETZE.ja.test(t.toLowerCase()))
+      : null,
+  );
+  gespraech.aufZurueck = (h) => quellen.merkeNoch(h.open ?? null);
+  zuruf.gelernt.unshift((t) =>
+    quellen.kannAnknuepfen && SAETZE.weiterDa?.test(t)
+      ? () => {
+          gespraech.weg();
+          quellen.knuepfAn();
+        }
+      : null,
+  );
   gespraech.wo = () => quellen.wo;
   gespraech.platz = (o) => quellen.platz(o);
   quellen.fragen = () => gespraech.sprich();
@@ -1591,6 +1623,15 @@ export async function baueRaum(platz, sage = () => {}, erbe = null) {
       (kern.zweiHaende ||
         (karte.offen && !karte.haeltPunkt && !menue.offen && !portal.haelt(zeiger.z.left) && !portal.haelt(zeiger.z.right)));
     haende.bild(dt, zeiger.z, { imVR, redet: hoer.hoert > 0.3, halte: raummenue.offen ? [] : halte });
+    if (haende.spur?.nimmNeu())
+      hinweis.zeige(
+        'handspur',
+        T('Handbewegungen werden aufgezeichnet'),
+        (p) => {
+          p.copy(gast).addScaledVector(blick, 1.2);
+        },
+        { mal: Infinity },
+      );
     kern.vor(dt);
     const gdt = kern.offen ? 0 : dt;
     /* nobody walks while the pause stands there */ _m.copy(gehen.rig.matrixWorld).invert();

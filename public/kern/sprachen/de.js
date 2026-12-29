@@ -71,6 +71,8 @@ export const saetze = {
     /^(?:(?:die )?(?:quelle|seite) (?:schließen|zu|weg|zurücklegen)|leg(?:e)? (?:sie|es|das|die (?:quelle|seite)) (?:zurück|weg))$/i,
   quelleOeffnen:
     /^(?:öffne|zeig(?:e)?(?: mir)?|lies|nimm)\s+(?:mal\s+)?(?:(?:die|das|den)\s+)?(?:quelle|datei|text|pdf|dokument|tabelle)\s+(.+)$/i,
+  // where he stopped
+  weiterDa: /^(?:(?:ok(?:ay)?|ja|gut|bitte)[, ]+)?(?:(?:mach(?:e|en wir)?|lies|lesen wir) )?weiter(?:lesen|machen)?(?: bitte| da| dort)?$/i,
   stille: /^(?:(?:geh(?:e)?|bring mich|wechsle?)\s+)?(?:(?:in|zu[mr]?)\s+)?(?:(?:den|die)\s+)?(?:stille[nr]?(?:\s+raum)?|ruhe|frag mich)$/i,
   // back to all the rooms · begin a new one · into a room by its name (group 1)
   raeume:

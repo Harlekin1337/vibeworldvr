@@ -18,6 +18,7 @@ The code of this room is MIT licensed (see `LICENSE`). These parts come from oth
 | Clouds of the game room, calculated by this project | `public/welten/spielraum` | MIT |
 | Example sources on the Atlantic, the bee colony and the way into space: own texts and pictures, heights from ETOPO1 (NOAA) and GMTED2010 (USGS) | `beispiele/quellen` | CC0, heights public domain |
 | Studies: [OpenAlex](https://openalex.org) | asked by `papiere.mjs` when you look for studies, nothing of it is contained here | CC0, the papers belong to their publishers |
+| Recording and replaying hands: method and parts after [XR Blocks](https://github.com/google/xrblocks) 0.26.0, `src/addons/session-replay`, Copyright 2025 XR Blocks Authors | `public/kern/handspur.js`, changed for this room, the changes are named at the top of the file | Apache-2.0, text in `docs/licenses/Apache-2.0.txt` |
 | Voice for reading aloud: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 and the model Supertonic 3 by Supertone Inc. | **not included**, you load it yourself: `docs/voice.md` | Apache-2.0, model OpenRAIL-M, which forbids some uses |
 | Style file of a room | written by `stil.mjs` in the open format [DESIGN.md](https://github.com/google-labs-code/design.md) | nothing of it is contained here |
 | Radio stations | `public/sender.json` | only links to the public streams of the stations; nothing of them is contained here |

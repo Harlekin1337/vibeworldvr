@@ -9,6 +9,7 @@ import * as I from '../absicht.mjs';
 import * as R from '../raeume.mjs';
 import * as A from '../agent.mjs';
 import * as w from '../werden.mjs';
+import { ausText } from '../agenten.mjs';
 import { liesSzene } from '../szene.mjs';
 const leer = () => {
     const h = fs.mkdtempSync(join(os.tmpdir(), 'absicht-'));
@@ -100,6 +101,11 @@ test('an AI that does not know the field is treated as before', async () => {
   const x = raum();
   await sage(x, { answer: 'Sterne.', build: STERNE });
   assert.ok(dinge(x).includes('stars'));
+});
+test('programs that answer in plain text hand the reading on as well', () => {
+  const a = ausText('Here it is: ' + JSON.stringify({ intent: intent('ask'), answer: FRAGE, points: [] }));
+  assert.equal(a.intent.act, 'ask');
+  assert.equal('intent' in ausText('{"answer":"Gut.","intent":null}'), false);
 });
 test('asking twice in a row, asking without a question and asking in the quiet hold nothing up', async () => {
   const x = raum();

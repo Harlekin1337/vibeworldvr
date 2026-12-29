@@ -13,6 +13,7 @@ You start in the white room. Every door is a room you can go back to, and the em
 
 **What works today**
 - **Without an AI:** say "a small forest by the lake" and a rough version grows at once, put together from about twenty kinds of things. Your rooms are saved by themselves. You find them as doors, or in the history with a small picture. [Creating with words](docs/creating.md). On your first visit a short guide shows you how.
+- **Coming back:** say "I have to study" in the white room, and the door that fits steps forward. After a break the companion tells you [where you stopped](docs/rooms.md#coming-back) and what you wanted to do next.
 - **With an agent working in this folder:** it can write new code while you are in the room. That is how Claude Code built a mountain landscape around me while I was wearing the headset.
 - **With the AI that answers inside the room:** the way from a sentence to an app is there, but it ran only with prepared answers. This AI has not built anything by itself yet.
 
@@ -21,9 +22,8 @@ What an agent builds new takes minutes, not seconds. The picture shows the first
 ![The sentence "A mountain lake in the moonlight" stands in the white room. Out of its sparks grow mountains, water and a moon. Then the room is done](docs/sentence.jpg)
 
 **What is planned**
-- Say "I have to study" and the right room comes to you. Today you choose the door yourself.
-- A room tells you where you stopped and what comes next.
-- The AI inside the room builds things that do not exist yet. More in the [roadmap](ROADMAP.md).
+- The AI inside the room builds things that do not exist yet.
+- Several agents that divide the work, while you talk to one. More in the [roadmap](ROADMAP.md).
 
 [![You talk and your AI agent maps the idea as points of light. It asks a question and shows what each answer would change. You mark a spot on the first result and say what should be different. The next round hangs beside the last one.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
@@ -74,7 +74,7 @@ Others also create things in VR with words, and they are worth a look: [Vibe Cod
 
 Google calls its tool a workflow for rapid prototyping: a sentence becomes an app, in under a minute. If that is what you need, use it. The goal here is a place you go back to with something that matters to you. The AI asks before it builds, and the room knows where you were.
 
-**Today** a room keeps your notes, your files and what was built. It does not tell you yet where you stopped, and no real AI has asked its questions inside a room so far. [The comparison in detail](ROADMAP.md#related-projects-and-a-different-goal).
+**Today** a room keeps your notes, your files and what was built, and tells you where you stopped. That part is new and ran only in an emulated headset. No real AI has asked its questions inside a room so far. [The comparison in detail](ROADMAP.md#related-projects-and-a-different-goal).
 
 ## What you can do
 
@@ -143,6 +143,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 
 - The server only accepts connections from your own PC. What is protected and what is not: [SECURITY.md](SECURITY.md).
 - `gast.json` stores where you are in the room and where you look. The `.log` files store frame rates and errors. Both stay in this folder.
+- Hand movements are recorded only if you [switch that on](docs/hands.md#recording), for 30 minutes at most, and never leave this folder.
 - On Windows, `draht.ps1` measures how loud the app using your microphone is, so that the companion can move while your AI speaks. It does not record or send audio. To stop that, delete the file.
 - Your rooms, with the files you put in, what was said there and a small picture of each, are in `raeume/`. With `node agent.mjs` running, the provider of your AI receives what you say in a room and the files in it. OpenCode can use free models whose providers [may keep what you send](https://opencode.ai/docs/zen/), so choose the model yourself.
 - Portals open websites in a separate Chrome profile without your logins. Speech is recognised on your PC. "Search" sends the resulting text to DuckDuckGo, and looking for studies sends the search words to OpenAlex.

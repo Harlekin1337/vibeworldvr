@@ -125,15 +125,22 @@ export const beginne = (h, id) => {
   namen = (h, id, getan, en = false) => benenne(getan, liesSzene(h, id), en);
 
 export function aendere(h, id, ops, by = 'agent') {
-  const s = liesSzene(h, id),
-    g = tue(s, ops, by);
+  const weg = [],
+    s = liesSzene(h, id),
+    g = tue(s, ops, by, weg);
   if (g.length) {
     schreibe(P(h, id), s);
     merk.delete(P(h, id));
     gedeihe(h, id);
     puls(h);
   }
-  return { getan: g, szene: s };
+  return { getan: g, szene: s, weg };
+}
+// tried out on a copy: what of these steps would the room not take, and why (nachbessern.mjs)
+export function probiere(h, id, ops, by = 'builder') {
+  const weg = [],
+    g = tue(liesSzene(h, id), ops, by, weg);
+  return g.length || weg.length ? weg : [{ why: 'no step came, nothing would be built' }];
 }
 // one sentence of his. frei: this is a room to create in, so naming a thing is enough. Gives back null when the sentence has nothing to do with it
 export function hoere(h, id, satz, { frei = true, by = 'visitor', en = false } = {}) {
