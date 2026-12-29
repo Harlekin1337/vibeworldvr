@@ -1,16 +1,31 @@
 # VibeWorldVR
 
-**Ein stiller Raum in VR. Die KI fragt. Die Antworten sind deine.**
+**Fang mit nichts an. Sag, was du brauchst. Komm zurück, wann du willst.**<br>
+Die KI fragt. Die Antworten sind deine.
 
-Eine VR-Umgebung für die Quest 3 (WebXR), in der du mit einem KI-Agenten Ideen entwickelst: Er fragt dich nach deinem Projekt, schreibt deine Antworten in eine Mindmap um dich herum und zeigt dir Ergebnisse, die du markieren und zurückgeben kannst. Frühe Tech-Demo.
+Du stehst in einem leeren Raum und sagst, was du brauchst: einen Ort, um für eine Prüfung zu lernen, eine erste Fassung deiner App oder einfach Ruhe. Der Raum entsteht um dich herum, und er bleibt deiner. Kommst du durch seine Tür zurück, sind deine Notizen, deine Dateien und das Gebaute noch da. Mit der Zeit entsteht eine Bibliothek aus Räumen, jeder für etwas, das du wirklich tust.
+
+VibeWorldVR läuft in Chrome auf deinem PC. Du siehst es in einer Quest 3 oder am normalen Bildschirm, und deinen KI-Agenten bringst du selbst mit. Es ist eine frühe Tech-Demo.
 
 ![Der weiße Raum in der Dämmerung mit acht Türen: ein See unter einem Nebel, eine Galaxie, der Studienraum, der Musikraum, der stille Raum, das Sternenmeer, der Spiele-Raum und eine leere Tür für einen neuen Raum](docs/white-room.jpg)
 
-Du beginnst in einem weißen Raum. Die leere Tür ist für dein eigenes Vorhaben. Mit der Pause kommst du von überall hierher zurück: in der Brille mit einem Tipp auf das Zifferblatt deiner Uhr, am Bildschirm mit Esc.
+Du beginnst im weißen Raum. Jede Tür führt in einen Raum, in den du zurückkehren kannst, die leere ist für etwas Neues. Die übrigen liegen zum Umsehen bei.
+
+**Was heute geht**
+- **Ohne KI:** Sag „ein kleiner Wald am See“, und sofort wächst eine grobe Fassung, zusammengesetzt aus rund zwanzig Arten von Dingen. Deine Räume speichern sich von selbst. Du findest sie als Tür oder im Verlauf mit einem kleinen Bild ([Anleitung](docs/creating.md), englisch).
+- **Mit einem Agenten, der in diesem Ordner arbeitet:** Er kann neuen Code schreiben, während du im Raum bist. So hat Claude Code eine Berglandschaft um mich herum gebaut, während ich die Brille aufhatte.
+- **Mit der KI, die im Raum antwortet:** Der Weg vom Satz zur App ist da, lief aber nur mit vorbereiteten Antworten. Diese KI hat noch nichts selbst gebaut.
+
+Was ein Agent neu baut, dauert Minuten, nicht Sekunden.
+
+**Was geplant ist**
+- Du sagst „Ich muss lernen“, und der passende Raum kommt zu dir. Heute suchst du die Tür selbst aus.
+- Ein Raum sagt dir, wo du aufgehört hast und was als Nächstes kommt.
+- Die KI im Raum baut Dinge, die es noch nicht gibt. Mehr in der [Roadmap](ROADMAP.md) (englisch).
 
 **[Trailer ansehen](docs/trailer.mp4)** (100 Sekunden, mit Ton, englische Untertitel) oder [in 4K auf YouTube](https://youtu.be/bcrTLWctf5w). Er zeigt den See hinter der ersten Tür und ist älter als der weiße Raum. Aufgenommen wurde er mit einer simulierten Quest 3, das Projekt ist erfunden, die Antworten sind vorbereitet.
 
-Ich habe das mit Claude gebaut, das meiste davon in einer Nacht (27. Dezember 2026). Ich habe beschrieben, was ich haben will, Claude hat den Code geschrieben. Erwarte bitte eine Tech-Demo: Die Steuerung ist noch ungelenk, nichts ist fertig, und ein guter Teil lief bisher nur in einer simulierten Quest. Ich veröffentliche es, weil ich hoffe, dass es andere auf Ideen bringt.
+Ich habe das mit Claude gebaut, das meiste davon in einer Nacht (27. Dezember 2026). Ich habe beschrieben, was ich haben will, Claude hat den Code geschrieben. Die Steuerung ist noch ungelenk, nichts ist fertig, und ein guter Teil lief bisher nur in einer simulierten Quest. Ich veröffentliche es, weil ich hoffe, dass es andere auf Ideen bringt.
 
 **Das hier ist ein Nebenprojekt**, neue Fassungen erscheinen also unregelmäßig. Jeder darf sich eingeladen fühlen, daran mitzuarbeiten: [so geht es](CONTRIBUTING.md) (englisch).
 
@@ -31,11 +46,10 @@ Mit deiner KI redest du in jeder Sprache, die sie versteht. Die Texte im Raum si
 
 ![Die Mindmap mit einem Beispielprojekt](docs/mindmap.jpg)
 
-- **Mit Worten erschaffen:** Ein neuer Raum ist leer und dunkel. Sag „ein kleiner Wald am See“, und er wächst aus Funken, auch ohne KI ([Anleitung](docs/creating.md), englisch).
-- **Von der Idee zur App:** Sag „Ich will eine App, die mir sagt, wann der Regen aufhört“. Sofort steht ein großes Handy mit einem Umriss vor dir, und wenn `node agent.mjs` läuft, baut deine KI es Teil für Teil, während du weitererzählst. Heraus kommt eine Seite zum Ausprobieren mit Beispielinhalten, ohne echte Daten, und nichts wird veröffentlicht. Bisher nur mit vorbereiteten Antworten geprüft ([wie es geht](docs/making.md), englisch, [Bild](docs/app.jpg)).
+- **Von der Idee zur App:** Sag „Ich will eine App, die mir sagt, wann der Regen aufhört“. Sofort steht ein großes Handy mit einem Umriss vor dir, und wenn `node agent.mjs` läuft, baut deine KI es Teil für Teil, während du weitererzählst. Heraus kommt eine Seite zum Ausprobieren mit Beispielinhalten, ohne echte Daten, und nichts wird veröffentlicht ([wie es geht](docs/making.md), englisch, [Bild](docs/app.jpg)).
 - **Spiele-Raum:** Du denkst dir mit fünf Fragen ein kleines Flugspiel aus und kannst nach zwei Antworten abheben. „Schneller“ oder „mehr Ringe“ ändert es im Flug, sofort und ohne KI. Eine neue Regel schreibt deine KI, sie kommt ins laufende Spiel. Bisher nur in einer simulierten Quest 3 geprüft, die KI nur mit vorbereiteten Antworten ([Bild](docs/game.jpg)).
 - **Mindmap:** Dein Agent legt für jede Idee einen Punkt an, während ihr redet, und verbindet, was voneinander abhängt. Widerspricht eine neue Idee einer älteren, wird die ältere orange und nennt den Grund. Zeigst du auf einen Punkt, fliegst du hin und kannst die Einzelheiten lesen. Das Bild zeigt das erfundene Beispiel, das beiliegt.
-- **Stiller Raum:** Alles andere verschwindet, nur deine Hände oder Controller bleiben. Vor dir steht eine einzige Frage. Du antwortest laut im Gespräch mit deiner KI, und dein Satz wird zu einem kleinen Licht am Horizont. Die KI soll immer nur eine Frage stellen, deine Worte benutzen, nichts ungefragt vorschlagen und aufhören, sobald du genug hast. [Diese Regeln](docs/ask-me.md) (englisch) kannst du in jede KI kopieren, auch ohne Brille. Bisher nur in einer simulierten Quest 3 und an Gesprächen geprüft, in denen eine KI den Menschen gespielt hat.
+- **Stiller Raum:** Ein stiller Raum in VR. Die KI fragt. Die Antworten sind deine. Alles andere verschwindet, nur deine Hände oder Controller bleiben. Vor dir steht eine einzige Frage. Du antwortest laut im Gespräch mit deiner KI, und dein Satz wird zu einem kleinen Licht am Horizont. Die KI soll immer nur eine Frage stellen, deine Worte benutzen, nichts ungefragt vorschlagen und aufhören, sobald du genug hast. [Diese Regeln](docs/ask-me.md) (englisch) kannst du in jede KI kopieren, auch ohne Brille. Bisher nur in einer simulierten Quest 3 und an Gesprächen geprüft, in denen eine KI den Menschen gespielt hat.
 - **Rückfragen:** Der Agent stellt dir zwei bis vier Antworten als leuchtende Kugeln hin. Du zeigst auf eine und hältst den Trigger eine Sekunde.
 - **Runden:** Du hältst eine geplante Aufgabe eine Sekunde und gibst sie damit dem Agenten. Das Ergebnis öffnet sich als Fenster. Du markierst die Stellen, die anders werden sollen, sagst zu jeder einen Satz und gibst es zurück. Die nächste Fassung hängt dann neben der alten. Bisher nur in einer simulierten Quest 3 geprüft ([Anleitung für den Agenten](docs/rounds.md), englisch).
 - **Studienraum:** PDFs, Texte, Tabellen und Bilder stehen als Seiten um dich, nach Themen sortiert. Worum es geht, zeigt der Raum als Netz aus Begriffen, als Zeitstrahl, Maßstab oder Landschaft. Einen Absatz berühren und danach fragen, oder Studien suchen lassen. Zitiert die KI eine Quelle, leuchtet nur auf, was dort wirklich steht.

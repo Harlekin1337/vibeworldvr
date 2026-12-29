@@ -18,6 +18,7 @@ What works, what I want to do next, and what is still open. This is a side proje
 
 ## Next
 
+- **The right room for what you need.** You say "I have to study", and that room comes to you. It tells you where you stopped and what comes next. Today you choose the door yourself.
 - **Better controls.** The pause and the display of the controls are new and have to prove themselves in a real headset. Pointing still has to be too precise.
 - **Codex and OpenCode.** Both programs start and answer in a room, but only with a made-up model behind them. Missing: a real answer, Windows and macOS, and working in the folder for a whole project. [What was checked](docs/connect-an-agent.md#what-was-checked).
 - **Stable 72 frames per second** on the PC.

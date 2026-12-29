@@ -4,6 +4,7 @@ Newest first. What was taken out counts as much as what came in.
 
 ## 29 December 2026
 - The [roadmap](ROADMAP.md#what-this-project-is-waiting-for) now says which new technologies this project is waiting for, and how one agent could become several.
+- The README begins with what this is about: start with nothing, say what you need, come back whenever you want. It separates what works today from what is planned.
 
 ## 28 December 2026, 0.9.6
 - **Game room**, a seventh door beside the empty one. Five questions make a small flying game, and after two answers you can take off. Numbers and building blocks change while you fly, without an AI. A new rule comes from your AI and is checked before it joins the game. If a wish turns the idea around, the room says what else it touches and recommends going back to the concept. [How it works](docs/rooms.md#a-room-in-which-a-game-is-made). Not tried in a real headset or with a real AI yet.

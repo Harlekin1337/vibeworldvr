@@ -1,16 +1,31 @@
 # VibeWorldVR
 
-**A quiet room in VR. The AI asks. The answers are yours.**
+**Start with nothing. Say what you need. Come back whenever you want.**<br>
+The AI asks. The answers are yours.
 
-A VR environment for the Quest 3 (WebXR). You develop ideas with an AI agent: it asks you about your project, writes your answers into a mind map around you, and shows you results you can mark and send back. Early tech demo.
+You stand in an empty room and say what you need: a place to study for an exam, a first version of your app, or just some quiet. The room takes shape around you, and it stays yours. When you come back through its door, your notes, your files and what was built are still there. Over time you get a library of rooms, each for something you actually do.
+
+VibeWorldVR runs in Chrome on your PC. You see it in a Quest 3 or on a normal screen, and you bring your own AI agent. It is an early tech demo.
 
 ![The white room at dusk with eight doors: a lake under a nebula, a galaxy, the study room, the music room, the quiet room, the sea of stars, the game room, and an empty one for a new room](docs/white-room.jpg)
 
-You start in a white room. The empty door is for your own project.
+You start in the white room. Every door is a room you can go back to, and the empty one is for something new. The others are included so that you can look around.
+
+**What works today**
+- **Without an AI:** say "a small forest by the lake" and a rough version grows at once, put together from about twenty kinds of things. Your rooms are saved by themselves. You find them as doors, or in the history with a small picture. [Creating with words](docs/creating.md).
+- **With an agent working in this folder:** it can write new code while you are in the room. That is how Claude Code built a mountain landscape around me while I was wearing the headset.
+- **With the AI that answers inside the room:** the way from a sentence to an app is there, but it ran only with prepared answers. This AI has not built anything by itself yet.
+
+What an agent builds new takes minutes, not seconds.
+
+**What is planned**
+- Say "I have to study" and the right room comes to you. Today you choose the door yourself.
+- A room tells you where you stopped and what comes next.
+- The AI inside the room builds things that do not exist yet. More in the [roadmap](ROADMAP.md).
 
 [![You talk and your AI agent maps the idea as points of light. It asks a question and shows what each answer would change. You mark a spot on the first result and say what should be different. The next round hangs beside the last one.](docs/trailer-loop.webp)](docs/trailer.mp4)
 
-**[Watch the trailer](docs/trailer.mp4)** (100 seconds, with sound), or [in 4K on YouTube](https://youtu.be/bcrTLWctf5w). It is older than the white room and shows only the lake behind the first door. It was recorded with a simulated Quest 3, with an invented project and prepared answers.
+**[Watch the trailer](docs/trailer.mp4)** (100 seconds, with sound), or [in 4K on YouTube](https://youtu.be/bcrTLWctf5w). It is older than the white room and shows only the lake, recorded with a simulated Quest 3, an invented project and prepared answers.
 
 I built this with Claude, most of it in one night (27 December 2026). I described what I wanted, Claude wrote the code. I'm publishing it because I hope it gives other people ideas. It´s kinda Fun to use it.
 
@@ -39,9 +54,9 @@ Speak my language. If something does not work with you, say so plainly.
 
 ## The AI is not included
 
-VibeWorldVR is a translation layer. It displays what you and your AI are working on, and the AI changes the room by writing small files into this folder. You need your own agent and account, and its provider bills the usage. Without an AI you can look around, play the music room, make a small flying game, read your own sources and fill an empty room with a few words.
+VibeWorldVR is a translation layer. It displays what you and your AI are working on, and the AI changes the room by writing small files into this folder. You need your own agent and account, and its provider bills the usage. Without an AI you can also play the music room, make a small flying game and read your own sources.
 
-You can talk to your AI in its own app, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for what you say in a room. In the headset you lift your left wrist, look at the watch and speak, and the room can [read the answer aloud](docs/voice.md). There the AI only gets the files of that room and what you asked it to remember. It can neither run commands nor change files. For a longer conversation, use the [voice call of Claude Code](docs/voice-call.md).
+You can talk to your AI in its own app, or let it answer inside: `node agent.mjs` starts Claude Code, Codex or OpenCode for what you say in a room. [You speak to your watch](docs/voice.md), and the room can read the answer aloud. There the AI only gets the files of that room and what you asked it to remember, and can neither run commands nor change files. For longer conversations there is the [voice call of Claude Code](docs/voice-call.md).
 
 | | Works in this folder | Answers inside the room |
 |---|---|---|
@@ -53,23 +68,21 @@ You can talk to your AI in its own app, or let it answer inside: `node agent.mjs
 
 ## What you can do
 
-**Create with words.** A new room is empty and dark. Say "a small forest by the lake" and it grows out of sparks, even without an AI. [How it works](docs/creating.md).
-
-**From an idea to an app.** Say "I want an app that tells me when the rain stops". With `node agent.mjs` running, your AI builds it part by part while you go on talking. You get a page you can try, with example contents. So far this ran only with prepared answers, as in the picture. [How it works, and how much it asks your AI](docs/making.md).
+**From an idea to an app.** Say "I want an app that tells me when the rain stops". With `node agent.mjs` running, your AI builds a page you can try, part by part, while you go on talking. [How it works, and how much it asks your AI](docs/making.md).
 
 ![A large phone made of light shows an app about the next dry gap in the rain, and the companion asks a question about it](docs/app.jpg)
 
-**The game room.** Five questions make a small flying game, and after two answers you can take off. While you fly, "faster" or "add rings" changes the game at once, without an AI. A new rule such as "every third ring turns the flock into a ball" is written by your AI and joins the running game. [How it works](docs/rooms.md#a-room-in-which-a-game-is-made).
+**The game room.** Five questions make a small flying game, and after two answers you can take off. "Faster" or "add rings" changes it at once while you fly, a new rule is written by your AI. [How it works](docs/rooms.md#a-room-in-which-a-game-is-made).
 
 ![Flying above clouds at sunset with a flock of white birds, rings of light ahead](docs/game.jpg)
 
-**Rooms.** A room remembers one project: its purpose, its files, its map, its [style](docs/rooms.md#style) and the conversation. It can be [handed on as a file](docs/rooms.md) without what lies in it.
+**Rooms.** Each one also keeps its [style](docs/rooms.md#style) and the conversation, and can be [handed on as a file](docs/rooms.md) without what lies in it.
 
 **Mind map and questions.** Each idea becomes a point while you talk. If a new one contradicts an older one, the older one turns orange and shows the reason.
 
 ![The mind map with an example project](docs/mindmap.jpg)
 
-**The quiet room.** Everything disappears except one question. The AI is told to use your words, suggest nothing unasked and stop when you have had enough. [These rules](docs/ask-me.md) work in any AI, even without a headset.
+**The quiet room.** A quiet room in VR. The AI asks. The answers are yours. Everything disappears except one question. The [rules for the AI](docs/ask-me.md) work anywhere: use your words, suggest nothing unasked, stop when you have had enough.
 
 **The study room.** Your PDFs, texts, tables and pictures stand around you as [readable pages](docs/sources.md), sorted by topic. A topic appears as a net of terms, a timeline, a scale or [a landscape](docs/landscape.md). Touch a paragraph and ask about it. A quotation lights up only if it really stands in the source.
 
@@ -77,7 +90,7 @@ You can talk to your AI in its own app, or let it answer inside: `node agent.mjs
 
 ![The music room: glowing trees, northern lights and mountains above still water, in front a row of strings made of light](docs/music-room.jpg)
 
-**The universe and the sea of stars.** You travel from an atomic nucleus to the largest structures we know, or join stars until the figure in the sky wakes up.
+**The universe and the sea of stars.** Travel from an atomic nucleus to the largest structures we know, or join stars until the figure in the sky wakes up.
 
 **Rounds and portals.** You mark what should change in a result, and the next version hangs beside the old one. Pictures and websites open as floating windows.
 
@@ -112,7 +125,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 ## What has been tested
 
 - **In a real Quest 3**, through Virtual Desktop, on 28 December 2026: the white room, the universe, the music room, the study room, an empty new room with a landscape growing in it, and the raven on the hand. It mostly ran at 65 frames per second instead of 72, never below 60. I don't know why yet.
-- **Only in an emulated Quest 3:** everything newer or not named above, such as creating with words, building an app, the game room, topics, speaking by lifting the wrist, reading aloud, rounds, the quiet room and the English version.
+- **Only in an emulated Quest 3:** everything else, such as creating with words, building an app, the game room, speaking to the watch, reading aloud, rounds, the quiet room and the English version.
 - **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Windows, Linux and macOS:** with every change, [automatic tests](https://github.com/Harlekin1337/vibeworldvr/actions/workflows/tests.yml) start the server, open the room in Chrome without a headset and show a portal.
 
@@ -126,11 +139,11 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 
 ## Contributing
 
-The [roadmap](ROADMAP.md) lists what I have in mind, and which [new technologies](ROADMAP.md#what-this-project-is-waiting-for) it is waiting for. If you have an idea of your own, open an issue, send a pull request or fork the project. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+The [roadmap](ROADMAP.md) lists what I have in mind, and which [new technologies](ROADMAP.md#what-this-project-is-waiting-for) it is waiting for. For your own ideas open an issue, send a pull request or fork the project: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What it is written in
 
-Plain JavaScript, on top of Meta's Immersive Web SDK and three.js. One part is written in [Blood](https://github.com/anomalyco/blood), a young programming language: the flight of the sparks that draw a new object into the air ([`blood/funken.blood`](blood/funken.blood)). It is included as WebAssembly, so you do not need Blood.
+Plain JavaScript, on top of Meta's Immersive Web SDK and three.js. The [flight of the sparks](blood/funken.blood) that draw a new object into the air is written in [Blood](https://github.com/anomalyco/blood), a young programming language, and included as WebAssembly.
 
 ## Licence
 
