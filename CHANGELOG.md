@@ -11,6 +11,7 @@ Newest first. What was taken out counts as much as what came in.
 - Not tried in a real headset yet.
 
 ## 29 December 2026
+- Related projects by others, and [how the goal here differs](ROADMAP.md#related-projects-and-a-different-goal).
 - The [roadmap](ROADMAP.md#what-this-project-is-waiting-for) now says which new technologies this project is waiting for, and how one agent could become several.
 - The README begins with what this is about: start with nothing, say what you need, come back whenever you want. It separates what works today from what is planned.
 

@@ -44,6 +44,16 @@ Am schnellsten geht es so: Gib Claude Code, Codex, OpenCode oder einem anderen A
 
 Mit deiner KI redest du in jeder Sprache, die sie versteht. Die Texte im Raum sind deutsch oder englisch, und „Suchen“ an der Uhr hört in derselben Sprache zu.
 
+## Ein anderes Ziel
+
+Auch andere erschaffen in VR Dinge mit Worten, und es lohnt sich, sie anzusehen: [Vibe Coding XR](https://research.google/blog/vibe-coding-xr-accelerating-ai-xr-prototyping-with-xr-blocks-and-gemini/) von Google, [Conjure](https://github.com/Daniel-Oberlin/Conjure) und [School of the Ancients](http://schooloftheancients.com/).
+
+Google nennt sein Werkzeug einen Ablauf für schnelle Prototypen: Aus einem Satz wird eine App, in weniger als einer Minute. Wenn du das brauchst, nimm es. Hier ist das Ziel ein Ort, an den du mit einem Anliegen zurückkehrst. Die KI fragt, bevor sie baut, und der Raum weiß, woran du warst.
+
+**Heute** behält ein Raum deine Notizen, deine Dateien und das Gebaute. Er sagt dir noch nicht, wo du aufgehört hast, und im Raum hat bisher keine echte KI ihre Fragen gestellt. [Der Vergleich im Einzelnen](ROADMAP.md#related-projects-and-a-different-goal) (englisch).
+
+Hände und Controller sollen beide immer möglich bleiben, je nach Aufgabe. Hände sind bisher nur in einer simulierten Quest 3 geprüft, über Virtual Desktop kamen bis jetzt nur die Controller an.
+
 ## Was du tun kannst
 
 ![Die Mindmap mit einem Beispielprojekt](docs/mindmap.jpg)

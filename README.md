@@ -68,6 +68,14 @@ You can talk to your AI in its own app, or let it answer inside: `node agent.mjs
 
 [What exactly was checked](docs/connect-an-agent.md). If you try one, please [tell me how it went](CONTRIBUTING.md).
 
+## A different goal
+
+Others also create things in VR with words, and they are worth a look: [Vibe Coding XR](https://research.google/blog/vibe-coding-xr-accelerating-ai-xr-prototyping-with-xr-blocks-and-gemini/) by Google, [Conjure](https://github.com/Daniel-Oberlin/Conjure) and [School of the Ancients](http://schooloftheancients.com/).
+
+Google calls its tool a workflow for rapid prototyping: a sentence becomes an app, in under a minute. If that is what you need, use it. The goal here is a place you go back to with something that matters to you. The AI asks before it builds, and the room knows where you were.
+
+**Today** a room keeps your notes, your files and what was built. It does not tell you yet where you stopped, and no real AI has asked its questions inside a room so far. [The comparison in detail](ROADMAP.md#related-projects-and-a-different-goal).
+
 ## What you can do
 
 **From an idea to an app.** Say "I want an app that tells me when the rain stops". With `node agent.mjs` running, your AI builds a page you can try, part by part, while you go on talking. [How it works, and how much it asks your AI](docs/making.md).
@@ -128,7 +136,7 @@ In most rooms you walk with the left stick or W A S D, turn with the right stick
 
 - **In a real Quest 3**, through Virtual Desktop, on 28 December 2026: the white room, the universe, the music room, the study room, an empty new room with a landscape growing in it, and the raven on the hand. It mostly ran at 65 frames per second instead of 72, never below 60. I don't know why yet.
 - **Only in an emulated Quest 3:** everything else, such as creating with words, building an app, the game room, speaking to the watch, reading aloud, rounds, the quiet room and the English version.
-- **Hand tracking** works in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
+- **Hands or controllers:** both will always be possible, whichever fits the task. Hands work in the emulator. Through Virtual Desktop, only the controllers have arrived so far.
 - **Windows, Linux and macOS:** with every change, [automatic tests](https://github.com/Harlekin1337/vibeworldvr/actions/workflows/tests.yml) start the server, open the room in Chrome without a headset and show a portal.
 
 ## Privacy

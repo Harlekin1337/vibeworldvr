@@ -46,6 +46,26 @@ What works, what I want to do next, and what is still open. This is a side proje
 - A place to share rooms. Handing on a file works already.
 - Two people in the same room. Not looked into yet.
 
+## Related projects and a different goal
+
+This is neither the first nor the only project in which a room listens and things come into being. What I know of, as of 29 December 2026:
+
+- **[Vibe Coding XR](https://research.google/blog/vibe-coding-xr-accelerating-ai-xr-prototyping-with-xr-blocks-and-gemini/)** by Google turns a typed or spoken sentence into an interactive app for headsets, by its own account in under a minute. You can refine it and share it with a link. It is made for trying out ideas quickly, for developers and teachers, and it needs no knowledge of XR. The framework below it, [XR Blocks](https://github.com/google/xrblocks), is open source. At creating things quickly it is far ahead of this project.
+- **[Conjure](https://github.com/Daniel-Oberlin/Conjure)** is a holodeck for the Quest 3. You speak, and an AI places objects, pictures and surroundings. Worlds are kept there too, and a room can have an agent of its own.
+- **[School of the Ancients](http://schooloftheancients.com/)** is about learning. You ask, an AI professor answers aloud, and an exhibit is built for it. Lessons and progress are kept. It is open by invitation.
+
+What I am after is a place for something that matters to you, whatever it is:
+
+| The goal | Today |
+|---|---|
+| **A place you go back to.** The room knows where you were and picks you up there | notes, files, map and what was built are kept. Being picked up is in the making |
+| **The AI asks and thinks along** before it builds something | the questions and the rules for them are there. Inside a room only prepared answers have used them so far |
+| **Very different rooms**, one for each thing you do | study, music, quiet, a game, stars and empty ones. You still look for the right one yourself |
+| **Your own agent** | Claude Code has worked in this folder for real. Codex and OpenCode are only partly checked |
+| **Hands or controllers**, whichever fits the task: controllers where precision counts, as in flying, hands for thinking, reading and pointing. Both always stay possible | controllers work in a real Quest 3. Hands work in the emulator and have not arrived through Virtual Desktop yet |
+
+If you know a project that belongs here, please open an issue.
+
 ## What this project is waiting for
 
 Part of what I imagine depends on technology that other people are building right now. It is on its way, and I look forward to it. None of it is built into the room yet, unless it says so here. As of 29 December 2026:
