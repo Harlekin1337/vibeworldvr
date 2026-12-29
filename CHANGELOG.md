@@ -2,6 +2,10 @@
 
 Newest first. What was taken out counts as much as what came in.
 
+## 29 December 2026, 0.10.5
+- Fixed: "Move the trees further away" removed the trees. Now they move further away.
+- "Work the mountains out further" and "Define the mountains further" draw the mountains finer, instead of adding a second range.
+
 ## 29 December 2026, 0.10.4
 - **A real AI has built inside the room**, in a real Quest 3, with Claude Code and in German. It put up a mountain landscape within seconds, asked one question about it, and changed the flying game in about four seconds per sentence. What went wrong there is fixed below. The fixes themselves have not been in a headset yet.
 - **The AI only reports what really changed.** Asked to raise the clouds, it had raised the visitor instead and said it was done. Now the room compares before and after, turns down changes nobody would see, and the AI says openly what it cannot do.

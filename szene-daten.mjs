@@ -516,7 +516,10 @@ const WEG = M('ohne|kein|keine[nrms]?|weg|entfern\\p{L}*|lösch\\p{L}*|nimm|with
     [M('dunkler|schwächer|dezenter|sanfter|blasser|darker|dimmer|softer|fainter'), (d) => ({ glow: d.glow * 0.6 })],
     [M('schneller|lebhafter|faster|livelier'), (d) => ({ speed: Math.max(0.3, d.speed) * 1.7 })],
     [M('langsamer|ruhiger|slower|calmer'), (d) => ({ speed: d.speed * 0.55 })],
-    [M('weiter|breiter|wider|broader'), (d) => ({ spread: d.spread * 1.5 })],
+    [
+      M('weiter(?!\\s+(?:weg|raus|hinaus|hinten|vorne?|links|rechts|oben|unten))|breiter|wider|broader'),
+      (d) => ({ spread: d.spread * 1.5 }),
+    ],
     [M('enger|schmaler|narrower|tighter'), (d) => ({ spread: d.spread * 0.65 })],
     [
       M('weiter weg|weiter hinten|ferner|farther|further away'),
@@ -540,7 +543,12 @@ const WEG = M('ohne|kein|keine[nrms]?|weg|entfern\\p{L}*|lösch\\p{L}*|nimm|with
   ];
 // „Definier die Berge weiter aus“ is neither wider nor more of them: it wants the same thing drawn finer
 const FEINER = M(
-  `(?:noch\\s+)?(?:viel\\s+|etwas\\s+|weiter\\s+)?(?:aus|heraus)?(?:definier\\p{L}*|zuarbeiten|arbeite\\p{L}*|gearbeitet\\p{L}*|gestalte\\p{L}*)(?:\\s+(?:weiter|besser|genauer|mehr))?|weiter\\s+aus|(?:mehr|weitere)\\s+(?:details?|einzelheiten|struktur|kontur\\p{L}*)|(?:viel\\s+)?(?:detaillierter|detailreicher|genauer|feiner|schärfer|plastischer|realistischer|schöner|deutlicher)\\p{L}*|(?:more\\s+)?(?:details?|detailed|defined|realistic|refined)|(?:flesh|work)\\s+out|refine|finer|sharper`,
+  `(?:noch\\s+)?(?:viel\\s+|etwas\\s+|weiter\\s+)?(?:aus|heraus)?(?:definier\\p{L}*|zuarbeiten|arbeite\\p{L}*|gearbeitet\\p{L}*|gestalte\\p{L}*)(?:\\s+(?:weiter|besser|genauer|mehr))?|weiter\\s+aus|(?:mehr|weitere)\\s+(?:details?|einzelheiten|struktur|kontur\\p{L}*)|(?:viel\\s+)?(?:detaillierter|detailreicher|genauer|feiner|schärfer|plastischer|realistischer|schöner|deutlicher)\\p{L}*|(?:more\\s+)?(?:details?|detailed|defined|realistic|refined)|(?:flesh|work)(?:\\s+(?:it|them))?\\s+out|out\\s+further|(?:re|further\\s+)?define|elaborate|refine|further(?!\\s+(?:away|back|left|right|up|down|apart|to))|finer|sharper`,
+  'g',
+);
+// „weiter weg“ is a place, not „weg“: what he only wants farther off must never vanish
+const ORT = M(
+  '(?:weit(?:er)?|noch weiter|ein (?:stück|bisschen) weiter|etwas weiter)\\s+(?:weg|raus|draußen|hinaus)|(?:far|further|farther|a bit|a little)\\s+(?:away|out)',
   'g',
 );
 const STIMMUNG = [
@@ -597,30 +605,31 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
   for (const f of funde) if (!l.length || f.von >= l.at(-1).bis) l.push(f);
   // "bei Mondschein", "im Regen" describe; what they need is there anyway. A word right after "wie" is only a comparison
   let grenze_ = false;
-  const nach = (f) => {
-    const i = l.indexOf(f),
-      a = i ? l[i - 1].bis : 0,
-      davor = t.slice(a, f.von),
-      schnitt = Math.max(
-        davor.lastIndexOf(','),
-        davor.lastIndexOf(' und '),
-        davor.lastIndexOf(' and '),
-        davor.lastIndexOf(' mit '),
-        davor.lastIndexOf(' with '),
-        davor.lastIndexOf('.'),
-      );
-    return {
-      davor: schnitt >= 0 ? davor.slice(schnitt) : davor,
-      danach: t.slice(f.bis, l[i + 1]?.von ?? t.length).split(/[,.;]| und | and | mit | with /)[0],
+  const ohne_ = (x) => x.replace(ORT, ' '),
+    nach = (f) => {
+      const i = l.indexOf(f),
+        a = i ? l[i - 1].bis : 0,
+        davor = t.slice(a, f.von),
+        schnitt = Math.max(
+          davor.lastIndexOf(','),
+          davor.lastIndexOf(' und '),
+          davor.lastIndexOf(' and '),
+          davor.lastIndexOf(' mit '),
+          davor.lastIndexOf(' with '),
+          davor.lastIndexOf('.'),
+        );
+      return {
+        davor: schnitt >= 0 ? davor.slice(schnitt) : davor,
+        danach: t.slice(f.bis, l[i + 1]?.von ?? t.length).split(/[,.;]| und | and | mit | with /)[0],
+      };
     };
-  };
   for (const f of l) {
     const { davor, danach } = nach(f),
       k = KINDS[f.w.kind],
       um = davor + ' ' + danach;
     if (M('wie(?: ein\\p{L}*)?|like(?: an?)?').test(davor.slice(-9))) continue;
     const steht = s.things.findLast((d) => d.kind === f.w.kind && (f.w.kind !== 'shape' || d.name === FORMEN[f.w.forme].name)),
-      weg = WEG.test(davor) || M('weg|raus|entfernen|löschen|away').test(danach);
+      weg = WEG.test(ohne_(davor)) || M('weg|raus|entfernen|löschen|away').test(ohne_(danach));
     if (weg) {
       if (steht) ops.push(f.w.kind === 'shape' ? { op: 'remove', id: steht.id } : { op: 'remove', kind: f.w.kind, all: true });
       continue;
@@ -727,7 +736,8 @@ export function deute(satz, s = leer(), { frei = true } = {}) {
         for (const [, g] of aend) Object.assign(v, g({ ...y, ...v }));
         ops.push(v);
       }
-    else if (WEG.test(t) && t.length < 40 && M('das|es|den|die|that|it|this').test(t)) ops.push({ op: 'remove', id: d.id });
+    else if (fein && t.length < 80) grenze_ = true;
+    else if (WEG.test(ohne_(t)) && t.length < 40 && M('das|es|den|die|that|it|this').test(t)) ops.push({ op: 'remove', id: d.id });
   }
   for (let i = ops.length - 1; i >= 0; i--) {
     const o = ops[i],

@@ -97,6 +97,25 @@ test('"define it further" draws the same thing finer, and what cannot be seen is
   assert.equal(ding({ kind: 'moon', detail: 3 }).detail, undefined);
   assert.equal(ding({ kind: 'trees', detail: 99 }).detail, 3);
 });
+test('"further away" moves a thing and never takes it away', () => {
+  const s = leer();
+  tue(s, deute('Berge mit Bäumen und ein Mond', s).ops);
+  for (const t of [
+    'Schieb die Bäume weiter weg',
+    'Mach die Bäume weit weg',
+    'Die Bäume ein bisschen weiter weg',
+    'Move the trees further away',
+  ]) {
+    const o = deute(t, s).ops;
+    assert.equal(o.length, 1, t);
+    assert.equal(o[0].op, 'change', t);
+    assert.ok(o[0].at.at(-1) > 9, t);
+  }
+  for (const t of ['Mach die Bäume weg', 'Bäume raus', 'Take the trees away'])
+    assert.deepEqual(deute(t, s).ops, [{ op: 'remove', kind: 'trees', all: true }], t);
+  for (const t of ['Define the mountains further', 'Work the mountains out further', 'Flesh out the mountains'])
+    assert.deepEqual(deute(t, s).ops, [{ op: 'change', id: 'mountains', detail: 2 }], t);
+});
 test('a description is data: odd values are bent into shape, secrets and unknown things stay out', () => {
   assert.equal(ding({ kind: 'constructor' }), null);
   assert.equal(ding({ kind: 'trees', count: 1e9 }).count, 90);

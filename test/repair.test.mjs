@@ -10,6 +10,7 @@ import * as A from '../agent.mjs';
 import * as w from '../werden.mjs';
 import * as Z from '../szene.mjs';
 import * as spiel from '../spiel.mjs';
+import { saetze } from '../gespraech.mjs';
 import { tue, leer as leereSzene, MAX } from '../szene-daten.mjs';
 const leer = () => {
     const h = fs.mkdtempSync(join(os.tmpdir(), 'nach-'));
@@ -263,6 +264,17 @@ test('nobody could see it: the room says so instead of what the AI believes to h
   const s = await sage(x, { answer: 'Sie sind höher.', build: [{ op: 'change', id: 'mountains', size: 26 }] });
   assert.equal(s.wort, 'Sie sind höher.');
 }); // the room itself had already done what he said: the same number again is no failure
+test('what he says while the AI still looks at a file stays open', () => {
+  const x = raum('Was meinst du dazu?'),
+    wer = R.liesRaum(x.h, x.id).agents[0].id,
+    nr = saetze(x.h, x.id).findLast((s) => s.by === 'visitor').nr,
+    beantwortet = () => saetze(x.h, x.id).some((s) => s.by === wer && s.auf === nr);
+  R.antworte(x.h, x.id, wer, 'In der Datei steht etwas.', 0);
+  assert.equal(beantwortet(), false);
+  R.antworte(x.h, x.id, wer, 'Dazu meine ich dies.', nr);
+  assert.equal(beantwortet(), true);
+  assert.match(fs.readFileSync(join(import.meta.dirname, '..', 'agent.mjs'), 'utf8'), /'--von', rolle, '--auf', nr\)/);
+});
 test('it does not work out, or he has gone on: nothing is forced, and the AI hears it once with his next sentence', async () => {
   const x = raum(),
     c = { ops: [LEER], weg: [{ step: LEER, why: 'GRUND' }] };

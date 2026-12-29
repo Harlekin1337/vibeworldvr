@@ -744,7 +744,7 @@ async function wache() {
         .then(async () => {
           const nr = /--von \S+ --auf (\d+)/.exec(r.aus)?.[1] ?? '0',
             sag = (t) => raeume('sag', id, t, '--von', rolle, '--auf', nr);
-          /* what he says while the AI still looks at a file is not answered by that answer: it comes next */ while (
+          /* the answer belongs to what was handed over. 0: it was a file or a drawing, and what he says meanwhile is not answered by it */ while (
             wann.length &&
             Date.now() - wann[0] > 3600000
           )
